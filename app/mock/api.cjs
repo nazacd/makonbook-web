@@ -256,9 +256,11 @@ const libraryApi = require('./library.cjs');
 const vocabSocial = require('./vocab-social.cjs');
 const gamification = require('./gamification.cjs');
 const roomApi = require('./room.cjs');
+let ratingApi = () => false; // mock/rating.cjs, once people and the roster exist
 vocabSocial.init((l) => reviews.get(l) || []);
 const answerLog = new Map(); // login -> [{ question_id, assessment_id, correct, seconds, at }] (spec 22.8)
 const shared = { people, roster, assessments, attempts, packages, courses, prog, findLesson, assessmentOut, json, err, answerLog };
+ratingApi = require('./rating.cjs')({ people, roster });
 const assignmentsApi = require('./assignments.cjs')(shared);
 competitionsApi = require('./competitions.cjs')(shared);
 http.createServer(async (req, res) => {
@@ -381,6 +383,7 @@ http.createServer(async (req, res) => {
     if (me.status === 'enrolled') gamification.seed(login);
     return json(res, 200, gamification.state(login));
   }
+  if (ratingApi(url, req, res, json, err, me, body, new URL(req.url, 'http://x').searchParams)) return;
   if (url.startsWith('/v1/me/room')) {
     if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
     if (me.status === 'enrolled') gamification.seed(login);

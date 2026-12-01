@@ -33,6 +33,7 @@ const PracticeHistory = page(() => import('@/screens/PracticeHistory'), 'Practic
 const Words = page(() => import('@/screens/Words'), 'Words');
 const ProgressPage = page(() => import('@/screens/Progress'), 'Progress');
 const RoomPage = page(() => import('@/screens/Room'), 'Room');
+const RatingPage = page(() => import('@/screens/Rating'), 'Rating');
 const WordsList = page(() => import('@/screens/WordsList'), 'WordsList');
 const Study = page(() => import('@/screens/Study'), 'Study');
 const Pairs = page(() => import('@/screens/vocab/Pairs'), 'Pairs');
@@ -140,6 +141,7 @@ export function App() {
                   <Route path="/words" element={<Words />} />
                   <Route path="/progress" element={<ProgressPage />} />
                   <Route path="/room" element={<RoomPage />} />
+                  <Route path="/rating" element={<RatingPage />} />
                   <Route path="/library" element={<Library />} />
                   <Route path="/universities" element={<Universities />} />
                   <Route path="/competitions" element={<Competitions />} />

@@ -1,4 +1,4 @@
-import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Dumbbell, FileStack, GraduationCap, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, Search, Signpost, SpellCheck, Sun, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, Search, Signpost, SpellCheck, Sun, Trophy, User, Users, X, Zap } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
@@ -42,6 +42,7 @@ const STUDENT: Item[] = [
   { to: '/roadmaps', label: 'Roadmaps', icon: Signpost },
   { to: '/progress', label: 'Progress', icon: Medal },
   { to: '/room', label: 'Mako’s room', icon: Armchair },
+  { to: '/rating', label: 'Rating', icon: Crown, enrolledOnly: true },
   ...ASSESSMENTS,
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/training-hall', label: 'Training Hall', icon: Dumbbell },
@@ -59,6 +60,7 @@ const TEACHER: Item[] = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/assignments', label: 'Assignments', icon: FileStack },
   { to: '/groups', label: 'Groups', icon: Users },
+  { to: '/rating', label: 'Rating', icon: Crown },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/words', label: 'Vocabulary', icon: SpellCheck },
   { to: '/competitions', label: 'Competitions', icon: Trophy },

@@ -330,6 +330,32 @@ key, so anything that earns XP refetches it. A new item needs a line in the
 API's catalogue, the mock's (`mock/room.cjs`) and a drawing in `items.tsx`
 under the same code. Cosmetic only: nothing is bought, no score changes.
 
+The teachers' rating (spec §29; `api/rating.ts`; sidebar Rating, `/rating`,
+`screens/Rating` for students and `screens/teacher/Rating` for teachers): a
+teacher rates each student after a lesson on five things (`CRITERIA`:
+homework, progress, activity, attendance, behavior), 0 to 10 in halves, with
+a comment the student reads; a month of ratings gives each student a figure
+and, with enough of them, a place on the school's board. **The API computes
+all of it and tells the rules** (`rules`: the newest rating's weight, how
+many ratings make a group count, how many groups make a place, the board's
+length, how long a lesson stays open): the web repeats none of them. The
+student's page: the month's figure and place (or what is still missing, in
+words), the five things as bars and a five-sided chart
+(`components/rating/Radar`), the groups it comes from, the board
+(`components/rating/Board`: a podium and a list, by a first name and an
+initial) and each lesson with its scores and comment; a month menu. Enrolled
+students only (`enrolledOnly` in the sidebar; the API answers `enrolled_only`
+otherwise). The teacher's page: a group, the last week's days (lesson days
+marked, rated ones ticked), then one sheet for the lesson: five `Score`
+inputs a student (typed, or stepped by a half), All five to set a row at
+once, Fill for the empty rows, a comment each, the app's attendance as a
+chip that suggests the attendance score (`SUGGEST`), and Save for all the
+complete rows together; a saved rating can be taken back while the lesson is
+open. Nothing is sent until Save; leaving with unsaved scores asks first.
+The Board tab is the same board for any of the last six months. The mock is
+`mock/rating.cjs`. Not here yet: the old "operations" (lesson calendars,
+deadlines, reminders, reports, penalties).
+
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
