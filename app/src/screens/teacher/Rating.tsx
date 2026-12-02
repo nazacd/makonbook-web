@@ -1,9 +1,9 @@
-import { CalendarDays, Check, Crown, MessageSquare, Minus, Plus, Save, Trash2, Users } from 'lucide-react';
-import { useState } from 'react';
+import { AlarmClock, CalendarDays, CalendarOff, Check, CircleCheck, Crown, MessageSquare, Minus, Plus, Save, Trash2, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import { CRITERIA, monthName, points, useRatingBoard, useRatingSheet, useRemoveRating, useSaveRatings, type Criterion, type RatingInput, type RatingSheet, type SheetStudent } from '@/api/rating';
+import { CRITERIA, monthName, points, useMissedRatings, useRatingBoard, useRatingSheet, useRemoveRating, useSaveRatings, uzs, type Criterion, type MissedRating, type RatingInput, type RatingRules, type RatingSheet, type SheetStudent } from '@/api/rating';
 import type { Profile } from '@/api/types';
 import { Notice } from '@/components/Notice';
 import { RatingBoard } from '@/components/rating/Board';
@@ -14,13 +14,16 @@ import { confirm } from '@/lib/confirm';
 import { addDays, formatDate, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
 
-// The teacher's "/rating" (spec 29): rate a lesson, or look at the board.
-// A lesson is one sheet: the group's students, five scores each, saved
-// together. The days are the last week's (a lesson can be rated on its day
-// and for a week after); the group's lesson days are marked, the ones
-// already rated ticked. Where the app's attendance was taken, the sheet says
-// who was late or absent and suggests the attendance score from it; the
-// teacher decides. Nothing is sent until Save.
+// The teacher's "/rating" (spec 29): rate a lesson, look at the board, or
+// see what was missed. A lesson is one sheet: the group's students, five
+// scores each, saved together. The days are the last week's, to look at; a
+// lesson is rated on a lesson day of the group, on that day until midnight
+// unless the office allows longer (the sheet says: `lesson`, `editable`,
+// `closes_on`). Some lessons must be rated (`required`, the students `due`):
+// the sheet says so, and what is left at the deadline is a fine (the Missed
+// tab, 29.8). Where the app's attendance was taken, the sheet says who was
+// late or absent and suggests the attendance score from it; the teacher
+// decides. Nothing is sent until Save.
 
 type Row = Record<Criterion, number | null> & { comment: string };
 type Draft = Record<number, Row>;
@@ -43,7 +46,8 @@ export function TeacherRating() {
   useTitle('Rating');
   const me = useMe().data as Profile;
   const groups = me.groups;
-  const [tab, setTab] = useState<'rate' | 'board'>('rate');
+  const [tab, setTab] = useState<'rate' | 'board' | 'missed'>('rate');
+  const toPay = useMissedRatings(null).data?.items.filter((i) => i.status === 'open').length;
   return (
     <div className="mx-auto w-full max-w-[1100px]">
       <PageHeader
@@ -58,24 +62,32 @@ export function TeacherRating() {
             options={[
               { value: 'rate', label: 'Rate a lesson' },
               { value: 'board', label: 'The board' },
+              { value: 'missed', label: 'Missed', count: toPay || undefined },
             ]}
           />
         }
       />
-      {tab === 'board' ? <BoardTab /> : groups.length === 0 ? <EmptyState icon={Users} title="No groups yet" message="Your groups appear here once the office puts you on their schedule." /> : <RateTab groups={groups} />}
+      {tab === 'board' ? <BoardTab /> : tab === 'missed' ? <MissedTab /> : groups.length === 0 ? <EmptyState icon={Users} title="No groups yet" message="Your groups appear here once the office puts you on their schedule." /> : <RateTab groups={groups} />}
     </div>
   );
 }
 
-function BoardTab() {
-  const now = useNow();
-  const current = schoolDate(now).slice(0, 7);
-  const months = Array.from({ length: 6 }, (_, i) => {
+/** This month in school time and the five before it, newest first. */
+function useLastMonths(): string[] {
+  const current = schoolDate(useNow()).slice(0, 7);
+  return Array.from({ length: 6 }, (_, i) => {
     const d = new Date(`${current}-01T00:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() - i);
     return d.toISOString().slice(0, 7);
   });
-  const [month, setMonth] = useState(current);
+}
+
+/** When a lesson's ratings are due, in words. */
+const deadline = (rules: RatingRules) => (rules.edit_days === 0 ? 'on the lesson’s own day, before midnight' : `within ${rules.edit_days} ${rules.edit_days === 1 ? 'day' : 'days'} of the lesson`);
+
+function BoardTab() {
+  const months = useLastMonths();
+  const [month, setMonth] = useState(months[0]!);
   const q = useRatingBoard(month);
   return (
     <section className="widget">
@@ -85,6 +97,86 @@ function BoardTab() {
       </div>
       {q.isPending ? <Skeleton height={260} radius={12} /> : q.isError || !q.data ? <ErrorState title="The board didn’t load" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} /> : <RatingBoard rows={q.data.board} participants={q.data.participants} rules={q.data.rules} />}
     </section>
+  );
+}
+
+// The teacher's own fines: every student of a lesson that had to be rated and
+// wasn't by its deadline, lesson by lesson. The office waives a fine, not the
+// teacher; a waived one stays in the list, struck from the sum.
+function MissedTab() {
+  const months = useLastMonths();
+  const [month, setMonth] = useState(months[0]!);
+  const q = useMissedRatings(month);
+  const d = q.data;
+  const lessons = new Map<string, MissedRating[]>();
+  for (const i of d?.items ?? []) lessons.set(`${i.date}:${i.group_id}`, [...(lessons.get(`${i.date}:${i.group_id}`) ?? []), i]);
+  const open = d?.items.filter((i) => i.status === 'open').length ?? 0;
+  return (
+    <section className="widget">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="t-headline text-ink">Ratings that were due</h2>
+        <SelectMenu icon={CalendarDays} name="Month" label={monthName(month)} value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthName(m) }))} />
+      </div>
+      {q.isPending ? (
+        <Skeleton height={220} radius={12} />
+      ) : q.isError || !d ? (
+        <ErrorState title="The list didn’t load" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} />
+      ) : (
+        <>
+          <p className="t-footnote max-w-[720px] text-ink-2">
+            In the groups the office switched on, the first {d.rules.required_per_week} lessons of each week must be rated {deadline(d.rules)}. Each student left without a rating is a fine of {uzs(d.rules.fine_uzs)}; teachers who share a lesson share its fines. The office can waive one.
+          </p>
+          {d.items.length === 0 ? (
+            <div className="mt-4 flex items-center gap-3 rounded-control bg-good-tint px-4 py-3.5 text-good">
+              <CircleCheck size={20} aria-hidden="true" className="shrink-0" />
+              <p className="t-subhead font-semibold">Nothing missed in {monthName(d.month)}.</p>
+            </div>
+          ) : (
+            <>
+              <dl className="mt-4 grid grid-cols-3 gap-2.5">
+                <Figure label="To pay" value={uzs(d.open_uzs)} tone={d.open_uzs > 0 ? 'text-bad' : 'text-ink'} />
+                <Figure label="Not rated" value={String(open)} />
+                <Figure label="Waived" value={String(d.items.length - open)} />
+              </dl>
+              <ul className="mt-4 divide-y divide-line">
+                {[...lessons.values()].map((items) => {
+                  const first = items[0]!;
+                  const sum = items.reduce((n, i) => n + (i.status === 'open' ? i.share_uzs : 0), 0);
+                  return (
+                    <li key={`${first.date}:${first.group_id}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
+                      <div className="min-w-0 sm:w-[250px] sm:shrink-0">
+                        <p className="t-subhead font-semibold text-ink">{formatDate(first.date)}</p>
+                        <p className="t-caption truncate font-medium text-ink-2">{first.group_name}</p>
+                      </div>
+                      <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                        {items.map((i) => (
+                          <li key={i.id}>
+                            <Pill tone={i.status === 'open' ? 'watch' : 'neutral'}>
+                              <span className={i.status === 'open' ? '' : 'line-through'}>{i.student_name}</span>
+                              {i.status === 'waived' && <span className="font-semibold"> waived</span>}
+                            </Pill>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className={`t-number shrink-0 text-[15px] sm:w-[110px] sm:text-right ${sum > 0 ? 'text-ink' : 'text-ink-3'}`}>{uzs(sum)}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Figure({ label, value, tone = 'text-ink' }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="min-w-0 rounded-control border border-line px-3 py-2.5">
+      <dt className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3">{label}</dt>
+      <dd className={`t-number truncate text-[19px] leading-7 ${tone}`}>{value}</dd>
+    </div>
   );
 }
 
@@ -108,6 +200,14 @@ function RateTab({ groups }: { groups: Profile['groups'] }) {
     });
   };
   const frame = todays.data;
+  // The chosen day is in view in the strip, which scrolls sideways on phones.
+  const strip = useRef<HTMLDivElement>(null);
+  const framed = frame != null;
+  useEffect(() => {
+    const box = strip.current;
+    const chip = box?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (box && chip) box.scrollLeft = chip.offsetLeft - box.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
+  }, [day, framed]);
   const rated = new Map((sheet.data ?? frame)?.rated_days.map((d) => [d.date, d.students]) ?? []);
   const days: string[] = [];
   if (frame) for (let d = frame.window.from; d <= frame.window.to; d = addDays(d, 1)) days.push(d);
@@ -135,24 +235,27 @@ function RateTab({ groups }: { groups: Profile['groups'] }) {
       </div>
 
       {frame && (
-        <div className="mb-3.5 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="The lesson’s day">
+        <div ref={strip} className="mb-3.5 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="The lesson’s day">
           {days.map((d) => {
             const on = d === day;
             const lesson = frame.lesson_days.includes(d);
             const n = rated.get(d);
+            const due = d === frame.date && frame.editable && frame.required ? frame.students.filter((s) => s.due && !s.rating).length : 0;
             return (
               <button
                 key={d}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                aria-label={`${formatDate(d)}${lesson ? ', a lesson day' : ''}${n ? `, ${n} rated` : ''}`}
+                aria-label={`${formatDate(d)}${lesson ? ', a lesson day' : ''}${n ? `, ${n} rated` : ''}${due ? `, ${due} due today` : ''}`}
                 onClick={() => leave(() => setDate(d))}
                 className={`flex min-w-[84px] shrink-0 flex-col items-center rounded-control border px-2 py-1.5 transition-colors ${on ? 'border-primary bg-accent-tint text-accent' : lesson ? 'border-line bg-surface text-ink hover:border-line-strong' : 'border-line bg-surface-2 text-ink-3 hover:text-ink-2'}`}>
                 <span className="text-[11.5px] font-bold uppercase tracking-wide">{d === frame.window.to ? 'Today' : formatDate(d).slice(0, 3)}</span>
                 <span className="t-number text-[17px] leading-6">{formatDate(d).slice(5)}</span>
-                <span className="flex h-4 items-center gap-1 text-[10.5px] font-semibold">
-                  {n ? (
+                <span className={`flex h-4 items-center gap-1 text-[10.5px] font-semibold ${due && !on ? 'text-watch' : ''}`}>
+                  {due ? (
+                    `${due} due`
+                  ) : n ? (
                     <>
                       <Check size={11} strokeWidth={3} aria-hidden="true" /> {n} rated
                     </>
@@ -178,6 +281,12 @@ function RateTab({ groups }: { groups: Profile['groups'] }) {
         </div>
       ) : sheet.data.students.length === 0 ? (
         <EmptyState icon={Users} title="Nobody in this group yet" message="Students appear here once they are enrolled in it." />
+      ) : !sheet.data.editable && !sheet.data.students.some((s) => s.rating) ? (
+        sheet.data.lesson ? (
+          <EmptyState icon={AlarmClock} title="This lesson wasn’t rated" message={`It could be rated until the end of ${formatDate(sheet.data.closes_on)}.${sheet.data.required ? ' It was one that had to be: see Missed.' : ''}`} />
+        ) : (
+          <EmptyState icon={CalendarOff} title={`No lesson on ${formatDate(sheet.data.date)}`} message="Ratings are given on the group’s lesson days. For an extra lesson, ask the office to add the day." />
+        )
       ) : (
         <Sheet key={`${group}:${sheet.data.date}`} group={group} sheet={sheet.data} onDirty={setDirty} />
       )}
@@ -197,6 +306,8 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
   const ready = changed.filter((s) => complete(draft[s.client_id]!));
   const partial = sheet.students.filter((s) => touched(draft[s.client_id] ?? EMPTY) && !complete(draft[s.client_id] ?? EMPTY));
   const blank = sheet.students.filter((s) => !touched(draft[s.client_id] ?? EMPTY));
+  const dueLeft = sheet.required ? sheet.students.filter((s) => s.due && !s.rating).length : 0;
+  const until = sheet.closes_on === sheet.date ? 'today, before midnight' : `by the end of ${formatDate(sheet.closes_on)}`;
 
   const update = (next: Draft) => {
     setDraft(next);
@@ -249,7 +360,9 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
         {sheet.editable && blank.length > 0 && (
           <div className="flex items-center gap-2">
             <span className="t-footnote text-ink-2">Fill the {blank.length === sheet.students.length ? '' : `${blank.length} `}empty with</span>
-            <Score value={fill} onChange={(v) => setFill(v ?? 8)} label="The score to fill with" />
+            <span className="w-[96px] shrink-0">
+              <Score value={fill} onChange={(v) => setFill(v ?? 8)} label="The score to fill with" />
+            </span>
             <button type="button" onClick={() => update(blank.reduce((d, s) => setAll(s, fill, d), draft))} className="t-subhead h-9 rounded-control border border-line-strong px-3 font-semibold text-ink hover:bg-surface-2">
               Fill
             </button>
@@ -257,10 +370,21 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
         )}
       </div>
 
-      {!sheet.editable && (
+      {!sheet.editable ? (
         <div className="px-4 pt-3">
-          <Notice tone="info" message="This lesson is more than a week old: its ratings can be read but no longer changed." />
+          <Notice tone="info" message={sheet.lesson ? `This lesson closed at the end of ${formatDate(sheet.closes_on)}: its ratings can be read but no longer changed.` : 'The group has no lesson on this day: these ratings can only be read.'} />
         </div>
+      ) : sheet.required ? (
+        <div className={`mx-4 mt-3 flex items-start gap-2.5 rounded-control px-3 py-2.5 ${dueLeft > 0 ? 'bg-watch-tint text-watch' : 'bg-good-tint text-good'}`} role="status">
+          {dueLeft > 0 ? <AlarmClock size={17} aria-hidden="true" className="mt-0.5 shrink-0" /> : <CircleCheck size={17} aria-hidden="true" className="mt-0.5 shrink-0" />}
+          <p className="t-footnote font-semibold">
+            {dueLeft > 0
+              ? `This lesson must be rated ${until}. ${dueLeft} ${dueLeft === 1 ? 'student is' : 'students are'} still to rate; each one left is a fine of ${uzs(sheet.rules.fine_uzs)}.`
+              : `Everyone due is rated. You can still change the scores ${until}.`}
+          </p>
+        </div>
+      ) : (
+        <p className="t-caption px-4 pt-3 font-medium text-ink-3">Open {until}.</p>
       )}
 
       <ul className="divide-y divide-line">
@@ -282,6 +406,7 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
                       {s.rating && !isChanged && <Check size={14} strokeWidth={3} className="shrink-0 text-good" aria-label="Rated" />}
                     </span>
                     <span className="t-caption flex flex-wrap items-center gap-x-2 font-medium text-ink-2">
+                      {s.due && !s.rating && <Pill tone={sheet.editable ? 'watch' : 'bad'} className="!h-5 !px-2 !text-[11px]">{sheet.editable ? 'Due' : 'Missed'}</Pill>}
                       {att && <Pill tone={att.tone} className="!h-5 !px-2 !text-[11px]">{att.label}</Pill>}
                       {s.month.rating != null ? `Month ${points(s.month.rating)} · ${s.month.ratings}` : 'No ratings this month'}
                     </span>

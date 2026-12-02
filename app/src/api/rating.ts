@@ -5,7 +5,10 @@ import { api, call, type Schemas } from './client';
 // The teachers' rating (spec 29): teachers rate each lesson on five things;
 // a month of ratings gives every student a figure and, with enough of them,
 // a place on the school's board. All of it is computed by the API, which
-// also tells the rules (`rules`): nothing here repeats them.
+// also tells the rules (`rules`): nothing here repeats them. Some lessons
+// must be rated (29.7: the first of each week in the groups the office
+// switched on), on their own day; what was due and not given is a fine, which
+// the teacher sees here and the office decides in the admin panel.
 
 export type MyRating = Schemas['MyRating'];
 export type RatingRules = Schemas['RatingRules'];
@@ -15,6 +18,9 @@ export type RatingGroup = Schemas['RatingGroup'];
 export type RatingEntry = MyRating['history'][number];
 export type RatingSheet = Schemas['RatingSheet'];
 export type SheetStudent = RatingSheet['students'][number];
+export type TermGrade = Schemas['TermGrade'];
+export type MissedRatings = NonNullable<Awaited<ReturnType<typeof fetchMissed>>>;
+export type MissedRating = MissedRatings['items'][number];
 
 export type Criterion = keyof RatingScores;
 /** The five things, in the order they are shown, with what each is about. */
@@ -49,6 +55,16 @@ export function useRatingBoard(month: string | null, enabled = true) {
   });
 }
 
+const fetchMissed = (month: string | null) => call(api.GET('/v1/teacher/rating/missed', { params: { query: month ? { month } : {} } }));
+
+/** The teacher's own fines for ratings that were due and not given (spec 29.8). */
+export function useMissedRatings(month: string | null, enabled = true) {
+  return useQuery({ queryKey: ['rating', 'missed', month], enabled, placeholderData: (prev) => prev, queryFn: () => fetchMissed(month) });
+}
+
+/** "5,000 UZS". */
+export const uzs = (n: number) => `${n.toLocaleString('en-US')} UZS`;
+
 const sheetKey = (group: number, date: string | null) => ['rating', 'sheet', group, date] as const;
 
 /** A group's lesson to rate; without a date, today's. */
@@ -69,6 +85,8 @@ export function useSaveRatings(group: number, date: string) {
     mutationFn: (ratings: RatingInput[]) => call(api.PUT('/v1/teacher/groups/{id}/ratings/{date}', { params: { path: { id: group, date } }, body: { ratings } })),
     onSuccess: (sheet) => {
       queryClient.setQueryData(sheetKey(group, date), sheet);
+      // Today's sheet without a date is the day strip's frame: what is still due comes from it.
+      void queryClient.invalidateQueries({ queryKey: sheetKey(group, null), exact: true });
       void queryClient.invalidateQueries({ queryKey: ['rating', 'board'] });
     },
   });

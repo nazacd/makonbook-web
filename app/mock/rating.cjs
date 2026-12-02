@@ -1,9 +1,18 @@
 // Fictional teachers' rating (spec 29) for the mock: lesson ratings on five
 // things, the month's figure per group (the newest rating weighs 0.4), the
 // board, and the teacher's lesson sheet. Made-up classmates and numbers; the
-// rules and the shapes are the API's.
+// rules and the shapes are the API's. The operations too (29.6 on): a lesson
+// is rated on a lesson day of the group, on that day; the first lessons of
+// each week of the groups switched on must be rated, and what wasn't is a
+// fine. Here every group is switched on, group 502 since long ago (so its
+// unrated days of the past weeks are the teacher's fines) and the others
+// from today. Term grades (spec 30) are made up for the students.
 
-const RULES = { alpha: 0.4, min_ratings: 2, min_groups: 2, top: 30, edit_days: 7 };
+const RULES = { alpha: 0.4, min_ratings: 2, min_groups: 2, top: 30, edit_days: 0, required_per_week: 3, fine_uzs: 5000 };
+/** Days the sheet lists to look at. */
+const WINDOW = 7;
+/** The group whose past lessons had to be rated. */
+const REQUIRED_BEFORE = 502;
 const KEYS = ['homework', 'progress', 'activity', 'attendance', 'behavior'];
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const TASHKENT = 'Asia/Tashkent';
@@ -25,6 +34,39 @@ module.exports = function rating({ people, roster }) {
     return list.sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name));
   };
   const lessonDay = (gid, day) => (groupOf(gid)?.schedule || []).some((s) => s.weekdays.includes(weekday(day)));
+  const monday = (day) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+  // One of the first lessons of its Monday-to-Sunday week.
+  const mandatory = (gid, day) => {
+    if (!lessonDay(gid, day)) return false;
+    let before = 0;
+    for (let d = monday(day); d < day; d = addDays(d, 1)) if (lessonDay(gid, d)) before++;
+    return before < RULES.required_per_week;
+  };
+  const required = (gid, day) => mandatory(gid, day) && (gid === REQUIRED_BEFORE || day >= today());
+  const closesOn = (day) => addDays(day, RULES.edit_days);
+  const open = (gid, day) => lessonDay(gid, day) && day <= today() && today() <= closesOn(day);
+  const academicYear = (day) => { const y = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) >= 9 ? 0 : 1); return `${y}/${y + 1}`; };
+  const termGrades = (me) => {
+    const now = today(); const year = academicYear(now); const last = academicYear(addDays(now, -365));
+    const made = [[0, year, 'midterm', 82, -12], [1, year, 'midterm', 74.5, -10], [0, last, 'final', 68, -190]];
+    return made.filter(([i]) => me.groups[i]).map(([i, academic_year, term, score, back]) => ({ group_id: me.groups[i].id, group_name: me.groups[i].name, academic_year, term, score, maximum: 100, percent: score, awarded_on: addDays(now, back) }));
+  };
+  // A teacher's fines: the students of the lessons that had to be rated and weren't, once the lesson closed.
+  const missed = (me, m) => {
+    const items = []; const now = today();
+    for (const g of me.groups) {
+      for (let d = `${m}-01`; d.startsWith(m) && closesOn(d) < now; d = addDays(d, 1)) {
+        if (!required(g.id, d)) continue;
+        for (const s of rosterOf(g.id)) {
+          if (ratings.has(`${g.id}:${s.client_id}:${d}`)) continue;
+          const id = Number(d.replaceAll('-', '').slice(2)) * 10000 + s.client_id % 10000;
+          items.push({ id, date: d, group_id: g.id, group_name: g.name, student_name: `${s.last_name} ${s.first_name}`, status: (Number(d.slice(8)) + s.client_id) % 5 === 0 ? 'waived' : 'open', share_uzs: RULES.fine_uzs });
+        }
+      }
+    }
+    items.sort((a, b) => b.date.localeCompare(a.date) || a.student_name.localeCompare(b.student_name));
+    return { month: m, rules: RULES, items, open_uzs: items.reduce((n, i) => n + (i.status === 'open' ? i.share_uzs : 0), 0) };
+  };
   const names = new Map(); // client id -> [first, last]
   const put = (gid, client, day, scores, comment = '', teacher = teacherOf(gid)) => ratings.set(`${gid}:${client}:${day}`, { group_id: gid, client_id: client, date: day, teacher, comment, updated_at: new Date().toISOString(), ...scores });
 
@@ -87,9 +129,9 @@ module.exports = function rating({ people, roster }) {
     const months = new Set([today().slice(0, 7), m]);
     for (const r of ratings.values()) if (r.client_id === me.id) months.add(r.date.slice(0, 7));
     return {
-      month: m, months: [...months].sort().reverse(), rules: RULES,
-      mine: st ? { rating: st.rating, rank: st.eligible ? st.rank : null, eligible: st.eligible, ratings: st.ratings, criteria: Object.fromEntries(KEYS.map((k, i) => [k, round2(st.sums[i] / st.ratings)])), groups: st.streams }
-        : { rating: null, rank: null, eligible: false, ratings: 0, criteria: null, groups: [] },
+      month: m, months: [...months].sort().reverse(), rules: RULES, term_grades: termGrades(me),
+      mine: st ? { rating: st.rating, rank: st.eligible ? st.rank : null, eligible: st.eligible, hidden: false, ratings: st.ratings, criteria: Object.fromEntries(KEYS.map((k, i) => [k, round2(st.sums[i] / st.ratings)])), groups: st.streams }
+        : { rating: null, rank: null, eligible: false, hidden: false, ratings: 0, criteria: null, groups: [] },
       participants: mo.ranked.length, board: board(mo, me.id),
       history: [...ratings.values()].filter((r) => r.client_id === me.id && r.date.startsWith(m)).sort((a, b) => b.date.localeCompare(a.date))
         .map((r, i) => ({ id: i + 1, date: r.date, group_id: r.group_id, group_name: groupOf(r.group_id)?.name || '', teacher_name: r.teacher, ...Object.fromEntries(KEYS.map((k) => [k, r[k]])), mean: round2(mean(r)), comment: r.comment })),
@@ -97,19 +139,20 @@ module.exports = function rating({ people, roster }) {
   }
 
   function sheet(gid, day) {
-    const now = today(); const from = addDays(now, -RULES.edit_days);
+    const now = today(); const from = addDays(now, -WINDOW);
     const mo = month(day.slice(0, 7));
     const lesson_days = []; for (let d = from; d <= now; d = addDays(d, 1)) if (lessonDay(gid, d)) lesson_days.push(d);
     const counts = new Map();
     for (const r of ratings.values()) if (r.group_id === gid && r.date >= addDays(now, -35) && r.date <= now) counts.set(r.date, (counts.get(r.date) || 0) + 1);
     return {
-      group: { id: gid, name: groupOf(gid).name }, date: day, editable: day <= now && day >= from, window: { from, to: now }, lesson_days,
+      group: { id: gid, name: groupOf(gid).name }, date: day, lesson: lessonDay(gid, day), editable: open(gid, day), closes_on: closesOn(day), required: required(gid, day), rules: RULES,
+      window: { from, to: now }, lesson_days,
       rated_days: [...counts].sort().map(([date, students]) => ({ date, students })),
       students: rosterOf(gid).map((s, i) => {
         const r = ratings.get(`${gid}:${s.client_id}:${day}`); const g = mo.by.get(s.client_id)?.groups.get(gid);
         // The app's attendance, made up: taken on lesson days, one student late and one absent.
         const attendance = lessonDay(gid, day) ? (i === 1 ? 'late' : i === 3 ? 'absent' : 'present') : null;
-        return { client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, attendance,
+        return { client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, attendance, due: required(gid, day),
           rating: r ? { ...Object.fromEntries(KEYS.map((k) => [k, r[k]])), comment: r.comment, teacher_name: r.teacher, updated_at: r.updated_at } : null,
           month: { rating: g ? round2(g.value) : null, ratings: g ? g.ratings : 0 } };
       }),
@@ -131,16 +174,25 @@ module.exports = function rating({ people, roster }) {
       if (!validMonth(m)) { err(res, 422, 'invalid_date', 'month is YYYY-MM'); return true; }
       const mo = month(m); json(res, 200, { month: m, rules: RULES, participants: mo.ranked.length, board: board(mo, 0) }); return true;
     }
+    if (url === '/v1/teacher/rating/missed') {
+      if (!validMonth(m)) { err(res, 422, 'invalid_date', 'month is YYYY-MM'); return true; }
+      json(res, 200, missed(me, m)); return true;
+    }
     const sm = /^\/v1\/teacher\/groups\/(\d+)\/ratings(?:\/(\d{4}-\d{2}-\d{2}))?(?:\/(\d+))?$/.exec(url);
     if (!sm) return false;
     const gid = Number(sm[1]);
     if (!groupOf(gid)) { err(res, 404, 'not_found', 'no such group'); return true; }
     if (!me.groups.some((g) => g.id === gid)) { err(res, 403, 'forbidden', 'not your group'); return true; }
     const now = today();
-    const open = (d) => d <= now && d >= addDays(now, -RULES.edit_days);
+    // Why a day can't be rated, answered; false when it can.
+    const shut = (d) => {
+      if (d > now || now > closesOn(d)) { err(res, 409, 'rating_closed', "this lesson's time to be rated is over, or hasn't come"); return true; }
+      if (!lessonDay(gid, d)) { err(res, 409, 'not_lesson_day', 'the group has no lesson on that day'); return true; }
+      return false;
+    };
     if (!sm[2] && req.method === 'GET') { json(res, 200, sheet(gid, query.get('date') || now)); return true; }
     if (sm[2] && !sm[3] && req.method === 'PUT') {
-      if (!open(sm[2])) { err(res, 409, 'rating_closed', 'a lesson can be rated on its day and for a week after'); return true; }
+      if (shut(sm[2])) return true;
       const list = body.ratings || []; const inGroup = new Set(rosterOf(gid).map((s) => s.client_id));
       if (!list.length) { err(res, 422, 'invalid_rating', 'no ratings to save'); return true; }
       for (const r of list) {
@@ -152,7 +204,7 @@ module.exports = function rating({ people, roster }) {
       json(res, 200, sheet(gid, sm[2])); return true;
     }
     if (sm[2] && sm[3] && req.method === 'DELETE') {
-      if (!open(sm[2])) { err(res, 409, 'rating_closed', 'a lesson can be rated on its day and for a week after'); return true; }
+      if (shut(sm[2])) return true;
       if (!ratings.delete(`${gid}:${Number(sm[3])}:${sm[2]}`)) { err(res, 404, 'not_found', 'no rating'); return true; }
       json(res, 204); return true;
     }

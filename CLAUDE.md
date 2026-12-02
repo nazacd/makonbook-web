@@ -353,8 +353,27 @@ chip that suggests the attendance score (`SUGGEST`), and Save for all the
 complete rows together; a saved rating can be taken back while the lesson is
 open. Nothing is sent until Save; leaving with unsaved scores asks first.
 The Board tab is the same board for any of the last six months. The mock is
-`mock/rating.cjs`. Not here yet: the old "operations" (lesson calendars,
-deadlines, reminders, reports, penalties).
+`mock/rating.cjs`.
+
+The rating's operations (spec §29.6 to §29.11; the office's side is the
+admin panel in the API repo, `web/admin`: lesson calendars, missed ratings,
+the rules, term grades, who uses the platform). What the web shows of it: a
+lesson is rated only on a lesson day of the group (HolliHop's schedule with
+the office's changes) and, by default, on that day until midnight school
+time; the sheet says so itself (`lesson`, `editable`, `closes_on`), and a
+save outside that answers 409 `rating_closed` or `not_lesson_day`. In the
+groups the office switched on, the first lessons of each week **must** be
+rated (`required`, each student `due`): the sheet shows a deadline banner
+and Due marks, today's chip counts what is left, and what is still missing
+at the deadline is a fine. The teacher's Missed tab (`useMissedRatings`,
+`GET /v1/teacher/rating/missed`) lists their own fines by lesson, with what
+is to pay; only the office waives one. Every figure in those sentences
+(lessons a week, the fine, the days a lesson stays open) comes from `rules`.
+The student's page also shows the official term grades (spec §30,
+`term_grades`: mid-term and final, entered in the admin panel) when there
+are any, and says so when the office keeps them off the board
+(`mine.hidden`). Parents read the same through `GET /v1/parent/rating`,
+which the phone app has yet to show.
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as

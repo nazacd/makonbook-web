@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, Crown, MessageSquareText, Sparkles, Star, Users } from 'lucide-react';
+import { CalendarDays, ChevronDown, Crown, GraduationCap, MessageSquareText, Sparkles, Star, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { describeError } from '@/api/errors';
@@ -16,9 +16,10 @@ import { TeacherRating } from '@/screens/teacher/Rating';
 // month's lessons. Their figure and their place, the five things it is made
 // of, where it comes from group by group, every rating with its comment, and
 // the school's board. One signal next to the test scores, and the page says
-// so. Teachers get the lesson sheet (screens/teacher/Rating).
+// so. Under it, the official term grades (spec 30), when the office has
+// entered any. Teachers get the lesson sheet (screens/teacher/Rating).
 
-const ACCENT = { mine: 'var(--color-primary)', five: 'var(--color-teal)', groups: 'var(--color-violet)', board: 'var(--color-amber)', history: 'var(--color-slate)' };
+const ACCENT = { mine: 'var(--color-primary)', five: 'var(--color-teal)', groups: 'var(--color-violet)', board: 'var(--color-amber)', history: 'var(--color-slate)', terms: 'var(--color-teal)' };
 
 export function Rating() {
   const me = useMe().data;
@@ -105,8 +106,8 @@ function Loaded({ d }: { d: MyRating }) {
                 </>
               ) : (
                 <>
-                  <p className="t-headline text-ink">{m.rating != null ? 'Not on the board yet' : 'No ratings yet this month'}</p>
-                  <p className="t-footnote mt-1 text-ink-2">{m.rating != null ? toPlace(d) : `Your teachers rate each lesson. ${toPlace(d)}`}</p>
+                  <p className="t-headline text-ink">{m.hidden ? 'Not shown on the board' : m.rating != null ? 'Not on the board yet' : 'No ratings yet this month'}</p>
+                  <p className="t-footnote mt-1 text-ink-2">{m.hidden ? 'The office keeps your name off the board. Your figure and your lessons are still here for you.' : m.rating != null ? toPlace(d) : `Your teachers rate each lesson. ${toPlace(d)}`}</p>
                 </>
               )}
             </div>
@@ -164,6 +165,30 @@ function Loaded({ d }: { d: MyRating }) {
         )}
         <p className="t-caption mt-3 font-medium text-ink-3">In each group the newest lesson weighs most, so one hard day doesn’t decide the month.</p>
       </Widget>
+
+      {d.term_grades.length > 0 && (
+        <Widget accent={ACCENT.terms} className="mt-3.5">
+          <WidgetLabel icon={GraduationCap} label="Term grades" accent={ACCENT.terms} right={<span className="t-caption text-ink-2">Official results</span>} />
+          <ul className="grid gap-2.5 sm:grid-cols-2">
+            {d.term_grades.map((g) => (
+              <li key={`${g.group_id}:${g.academic_year}:${g.term}`} className="min-w-0 rounded-control border border-line p-3">
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="t-subhead block truncate font-semibold text-ink">{g.group_name}</span>
+                    <span className="t-caption font-medium text-ink-2">
+                      {g.term === 'midterm' ? 'Mid-term' : 'Final'} · {g.academic_year} · {formatDate(g.awarded_on).slice(5)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="t-number text-[22px] text-ink">{points(g.score)}</span> <span className="t-caption font-semibold text-ink-3">of {points(g.maximum)}</span>
+                  </span>
+                </div>
+                <Bar value={g.percent / 100} tone={g.percent >= 80 ? 'good' : g.percent >= 60 ? 'primary' : 'watch'} className="mt-2" />
+              </li>
+            ))}
+          </ul>
+        </Widget>
+      )}
 
       <div className="mt-3.5 grid items-start gap-3.5 lg:grid-cols-2">
         <Widget accent={ACCENT.board}>
