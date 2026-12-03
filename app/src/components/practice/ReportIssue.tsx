@@ -2,7 +2,7 @@ import { Check, Flag, Send, Wrench, type LucideIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { describeError } from '@/api/errors';
-import { REPORT_REASONS, useReportQuestion, type ReportReason } from '@/api/learning';
+import { REPORT_REASONS, useReportQuestion, useReportSetQuestion, type ReportReason } from '@/api/learning';
 import { Spinner } from '@/components/Button';
 import { Modal } from '@/components/ui';
 import { uuid } from '@/lib/device-id';
@@ -12,19 +12,26 @@ import type { QuestionRef } from './AskLater';
 
 type Kind = 'question' | 'technical';
 
+/** A question of a set of bank questions: the assessment, the question, and how to name it ("Question 5"). */
+export type SetQuestionRef = { assessment: string; question_id: string; label: string };
+
 const KINDS: { value: Kind; icon: LucideIcon; title: string; text: string }[] = [
   { value: 'question', icon: Flag, title: 'Question issue', text: 'Something is wrong with this question' },
-  { value: 'technical', icon: Wrench, title: 'Technical issue', text: 'The app or the test itself is not working' },
+  { value: 'technical', icon: Wrench, title: 'Technical issue', text: 'The app or the page itself is not working' },
 ];
 
 /** How long the thank-you stays before the dialog closes by itself. */
 const THANKS_MS = 2600;
 
-// The test screen's "Issue": a problem with this question (which kind) or
-// with the app, and a few words; it goes to the teachers who check the
-// content. Saved under one id per opening, so a retry never sends it twice.
-export function ReportIssue({ question, onClose }: { question: QuestionRef; onClose: () => void }) {
-  const report = useReportQuestion();
+// "Report an issue" on the test screen and in a set of bank questions: a
+// problem with this question (which kind) or with the app, and a few words;
+// it goes to the teachers who check the content. Saved under one id per
+// opening, so a retry never sends it twice.
+export function ReportIssue({ question, onClose }: { question: QuestionRef | SetQuestionRef; onClose: () => void }) {
+  const fromTest = useReportQuestion();
+  const fromSet = useReportSetQuestion();
+  const inSet = 'assessment' in question;
+  const report = inSet ? fromSet : fromTest;
   const [id] = useState(uuid);
   const [kind, setKind] = useState<Kind>('question');
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -57,18 +64,9 @@ export function ReportIssue({ question, onClose }: { question: QuestionRef; onCl
 
   const send = () => {
     if (!canSend || report.isPending) return;
-    report.mutate({
-      id,
-      test: question.test,
-      version: question.version,
-      subject: question.subject,
-      module: question.module,
-      position: question.position,
-      question_id: question.question_id,
-      kind,
-      reason: kind === 'question' ? reason : null,
-      text: text.trim(),
-    });
+    const words = { id, kind, reason: kind === 'question' ? reason : null, text: text.trim() };
+    if ('assessment' in question) fromSet.mutate({ assessment: question.assessment, question_id: question.question_id, ...words });
+    else fromTest.mutate({ test: question.test, version: question.version, subject: question.subject, module: question.module, position: question.position, question_id: question.question_id, ...words });
   };
 
   return (
@@ -103,9 +101,7 @@ export function ReportIssue({ question, onClose }: { question: QuestionRef; onCl
           <>
             <p id="issue-reason" className="t-footnote mt-5 font-bold text-ink">
               What is wrong with this question?{' '}
-              <span className="font-medium text-ink-3">
-                Q{question.position} · {testName(question.title)} · {SUBJECT_LABEL[question.subject]} · Module {question.module}
-              </span>
+              <span className="font-medium text-ink-3">{'assessment' in question ? question.label : `Q${question.position} · ${testName(question.title)} · ${SUBJECT_LABEL[question.subject]} · Module ${question.module}`}</span>
             </p>
             <div role="radiogroup" aria-labelledby="issue-reason" className="mt-2.5 flex flex-col gap-2">
               {REPORT_REASONS.map((r) => {

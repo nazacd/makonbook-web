@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Calculator as CalculatorIcon, Check, ChevronDown, ChevronLeft, ChevronUp, EllipsisVertical, Highlighter, LayoutGrid, ListChecks, Lock, Pause, Play, RotateCcw, ScrollText, Star, Strikethrough, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Calculator as CalculatorIcon, Check, ChevronDown, ChevronLeft, ChevronUp, EllipsisVertical, Flag, Highlighter, LayoutGrid, ListChecks, Lock, Pause, Play, RotateCcw, ScrollText, Star, Strikethrough, Trophy, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,6 +21,7 @@ import { CalcPane, MenuItem, MoreMenu, Tool, useWide } from '@/components/practi
 import { Directions } from '@/components/practice/Directions';
 import { GridInInput } from '@/components/practice/GridInInput';
 import { Reference } from '@/components/practice/Reference';
+import { ReportIssue } from '@/components/practice/ReportIssue';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
 import { useNow } from '@/lib/clock';
 import { usePerson } from '@/lib/practice/hooks';
@@ -142,6 +143,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   const [grouped, setGrouped] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [showDirections, setShowDirections] = useState(false);
   const [showReference, setShowReference] = useState(false);
   const [showCalculator, setShowCalculator] = useState(false);
@@ -317,7 +319,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   // The arrow keys turn the questions, unless something is being typed or a panel is open.
   const onArrow = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || paused || showNav || showMore || confirm || showReference || showDirections) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || paused || showNav || showMore || reporting || confirm || showReference || showDirections) return;
     const t = e.target instanceof HTMLElement ? e.target : null;
     if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.closest('[role="dialog"], [role="radiogroup"]'))) return;
     goto(i + (e.key === 'ArrowRight' ? 1 : -1));
@@ -467,6 +469,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                 <MenuItem icon={ScrollText} label="Directions" className="md:hidden" onClick={() => (setShowMore(false), setShowDirections(true))} />
                 {math && <MenuItem icon={BookOpen} label="Reference" className="sm:hidden" onClick={() => (setShowMore(false), setShowReference(true))} />}
                 <MenuItem icon={LayoutGrid} label="All questions" onClick={() => (setShowMore(false), setShowNav(true))} />
+                <MenuItem icon={Flag} label="Report an issue" onClick={() => (setShowMore(false), setReporting(true))} />
                 <MenuItem icon={ListChecks} label={ownPace ? 'Finish the set' : 'Finish and check'} onClick={askFinish} />
               </MoreMenu>
             )}
@@ -567,6 +570,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
 
       {hasMath && !wide && <Calculator visible={showCalculator && math} runId={a.id} onClose={() => setShowCalculator(false)} />}
       {showReference && <Reference onClose={() => setShowReference(false)} />}
+      {reporting && <ReportIssue question={{ assessment: a.id, question_id: q.id, label: `Question ${i + 1} of this set` }} onClose={() => setReporting(false)} />}
       {confirm && (
         <Sheet title="Finish now?" onClose={() => setConfirm(false)}>
           <p className="t-subhead text-ink-2">
@@ -687,7 +691,7 @@ function Result({ a, skew }: { a: Assessment; skew: number }) {
         <ol className="flex flex-col gap-3">
           {a.questions.map((q, k) => {
             const item = r.items.find((x) => x.question_id === q.id);
-            return <Review key={q.id} q={q} n={k + 1} item={item} images={images} links={links} />;
+            return <Review key={q.id} assessment={a.id} q={q} n={k + 1} item={item} images={images} links={links} />;
           })}
         </ol>
       </div>
@@ -695,8 +699,9 @@ function Result({ a, skew }: { a: Assessment; skew: number }) {
   );
 }
 
-function Review({ q, n, item, images, links }: { q: AssessmentQuestion; n: number; item?: AssessmentResult['items'][number]; images: Record<string, PackageImage>; links: ImageLinks }) {
+function Review({ assessment, q, n, item, images, links }: { assessment: string; q: AssessmentQuestion; n: number; item?: AssessmentResult['items'][number]; images: Record<string, PackageImage>; links: ImageLinks }) {
   const [open, setOpen] = useState(!item?.correct);
+  const [reporting, setReporting] = useState(false);
   const ok = !!item?.correct;
   return (
     <li className={`rounded-card border bg-surface ${ok ? 'border-line' : 'border-bad/30'}`}>
@@ -731,8 +736,12 @@ function Review({ q, n, item, images, links }: { q: AssessmentQuestion; n: numbe
               <RichContent text={item.explanation} images={images} links={links} className="rich t-subhead text-ink" />
             </div>
           )}
+          <button type="button" onClick={() => setReporting(true)} className="t-footnote mt-3 flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+            <Flag size={14} aria-hidden="true" /> Report an issue with this question
+          </button>
         </div>
       )}
+      {reporting && <ReportIssue question={{ assessment, question_id: q.id, label: `Question ${n}` }} onClose={() => setReporting(false)} />}
     </li>
   );
 }
@@ -809,7 +818,7 @@ function CompetitionResult({ a, hidden, images, links }: { a: Assessment; hidden
         ) : (
           <ol className="flex flex-col gap-3">
             {a.questions.map((q, k) => (
-              <Review key={q.id} q={q} n={k + 1} item={r.items.find((x) => x.question_id === q.id)} images={images} links={links} />
+              <Review key={q.id} assessment={a.id} q={q} n={k + 1} item={r.items.find((x) => x.question_id === q.id)} images={images} links={links} />
             ))}
           </ol>
         )}

@@ -203,8 +203,11 @@ with a phone, no paid tier. A set is an assessment of kind `practice` in
 `AssessmentRun`: a rush is timed and handed in at zero; at one's own pace each
 question is checked (`checkQuestion`) with its answer and explanation, once
 (the choices turn green and red with a tick and a cross), and can be saved
-(the star; the bookmark is Mark for Review, for this set only). Issue reports
-aren't offered here yet: the API's reports point at a test's question. One open set at a time: starting another
+(the star; the bookmark is Mark for Review, for this set only). "Report an
+issue" is in every set's More menu and under each question of its review
+(`components/practice/ReportIssue`, the test screen's dialog: given a
+`SetQuestionRef` it sends `POST /v1/me/assessments/{id}/reports`, spec 9.6;
+the admins see it with the reports from tests). One open set at a time: starting another
 answers `practice_open` with it (`PracticeOpenError`). The trend's colours:
 right green, wrong red, harder darker (`TREND`), with a legend, tooltips and a
 table.

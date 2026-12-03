@@ -527,6 +527,12 @@ http.createServer(async (req, res) => {
     if (!body.id || !['question', 'technical'].includes(body.kind)) return err(res, 422, 'invalid_report', 'bad report');
     const seen = reports.has(body.id); reports.set(body.id, { ...body, login }); return json(res, seen ? 200 : 201, { id: body.id });
   }
+  const setReport = /^\/v1\/me\/assessments\/([^/]+)\/reports$/.exec(url);
+  if (setReport && req.method === 'POST') {
+    if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
+    if (!body.id || !body.question_id || !['question', 'technical'].includes(body.kind) || (!body.reason && !(body.text || '').trim())) return err(res, 422, 'invalid_report', 'bad report');
+    const seen = reports.has(body.id); reports.set(body.id, { ...body, assessment: setReport[1], login }); return json(res, seen ? 200 : 201, { id: body.id });
+  }
   if (url === '/v1/me/parked' && req.method === 'GET') {
     if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
     return json(res, 200, { items: [...parked.values()].filter((p) => p.login === login).map(({ login: _l, ...p }) => p).sort((a, b) => b.created_at.localeCompare(a.created_at)) });
