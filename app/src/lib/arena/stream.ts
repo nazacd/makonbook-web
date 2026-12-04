@@ -93,3 +93,23 @@ export function noteServerTime(iso: string | null | undefined): void {
 export function serverNow(): number {
   return Date.now() + skew;
 }
+
+// Which cup a match belongs to (the `cup` event says), so its result can lead
+// back to the cup. Kept for the tab's life.
+const CUP_MATCHES = 'mb.arena.cupMatches';
+export function noteCupMatch(match: string, cup: string): void {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(CUP_MATCHES) ?? '{}') as Record<string, string>;
+    all[match] = cup;
+    sessionStorage.setItem(CUP_MATCHES, JSON.stringify(all));
+  } catch {
+    // Not kept: the result leads to the list of cups.
+  }
+}
+export function cupOfMatch(match: string): string | null {
+  try {
+    return (JSON.parse(sessionStorage.getItem(CUP_MATCHES) ?? '{}') as Record<string, string>)[match] ?? null;
+  } catch {
+    return null;
+  }
+}

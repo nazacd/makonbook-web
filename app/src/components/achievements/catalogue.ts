@@ -5,7 +5,7 @@
 // icon. Icons are item names from `public/achievements/items/<name>.png`,
 // the owner's set, and only from there: a new achievement picks one of those.
 
-export type Group = 'start' | 'xp' | 'streak' | 'answers' | 'tests' | 'words' | 'clock' | 'quests' | 'world' | 'sharp';
+export type Group = 'start' | 'xp' | 'streak' | 'answers' | 'tests' | 'words' | 'clock' | 'quests' | 'world' | 'sharp' | 'arena';
 
 export const GROUPS: { key: Group; label: string }[] = [
   { key: 'start', label: 'Getting started' },
@@ -18,6 +18,7 @@ export const GROUPS: { key: Group; label: string }[] = [
   { key: 'quests', label: 'Quests' },
   { key: 'world', label: 'Out in the world' },
   { key: 'sharp', label: 'Sharpshooters' },
+  { key: 'arena', label: 'The Arena' },
 ];
 
 export type Entry = { code: string; icon: string; group: Group; col: number; row: number; parent?: string };
@@ -72,6 +73,22 @@ export const CATALOGUE: Entry[] = [
   { code: 'podium', icon: 'golden_helmet', group: 'world', col: 1, row: 8, parent: 'contender' },
   // the sharpshooters
   { code: 'sniper', icon: 'spyglass', group: 'sharp', col: 6, row: 6, parent: 'answers_2000' },
+  // the Arena, below the competitions
+  { code: 'en_garde', icon: 'wooden_sword', group: 'arena', col: 2, row: 9, parent: 'contender' },
+  { code: 'quick_draw', icon: 'wind_charge', group: 'arena', col: 1, row: 9, parent: 'en_garde' },
+  { code: 'bot_tamer', icon: 'lead', group: 'arena', col: 0, row: 9, parent: 'quick_draw' },
+  { code: 'flawless', icon: 'end_crystal', group: 'arena', col: 1, row: 10, parent: 'quick_draw' },
+  { code: 'bracket_debut', icon: 'armor_stand', group: 'arena', col: 2, row: 10, parent: 'en_garde' },
+  { code: 'champion', icon: 'netherite_helmet', group: 'arena', col: 2, row: 11, parent: 'bracket_debut' },
+  { code: 'first_victory', icon: 'stone_sword', group: 'arena', col: 3, row: 9, parent: 'en_garde' },
+  { code: 'gladiator', icon: 'diamond_sword', group: 'arena', col: 3, row: 10, parent: 'first_victory' },
+  { code: 'gold_tier', icon: 'golden_sword', group: 'arena', col: 3, row: 11, parent: 'gladiator' },
+  { code: 'hat_trick', icon: 'firework_rocket', group: 'arena', col: 4, row: 9, parent: 'first_victory' },
+  { code: 'unstoppable', icon: 'mace', group: 'arena', col: 5, row: 9, parent: 'hat_trick' },
+  { code: 'giant_slayer', icon: 'netherite_axe', group: 'arena', col: 4, row: 10, parent: 'gladiator' },
+  { code: 'diamond_tier', icon: 'diamond_chestplate', group: 'arena', col: 4, row: 11, parent: 'gold_tier' },
+  { code: 'photo_finish', icon: 'clock_00', group: 'arena', col: 5, row: 10, parent: 'giant_slayer' },
+  { code: 'beat_the_teacher', icon: 'prize_pottery_sherd', group: 'arena', col: 5, row: 11, parent: 'photo_finish' },
 ];
 
 const BY_CODE = new Map(CATALOGUE.map((e) => [e.code, e]));

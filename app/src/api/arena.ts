@@ -336,3 +336,73 @@ export function markRead(channel: string, lastId: number) {
 export function useReport() {
   return useMutation({ mutationFn: (input: ReportInput) => call(api.POST('/v1/arena/reports', { body: input })) });
 }
+
+// Cups (§32.12) ---------------------------------------------------------------
+
+export type ArenaCupSummary = Schemas['ArenaCupSummary'];
+export type ArenaCup = Schemas['ArenaCup'];
+export type ArenaCupTie = Schemas['ArenaCupTie'];
+export type ArenaCupInput = Schemas['ArenaCupInput'];
+export type ArenaCupEvent = Schemas['ArenaCupEvent'];
+export type CupFormat = ArenaCupInput['format'];
+
+export const cupsKey = (person: string) => ['arena', person, 'cups'] as const;
+export const cupKey = (person: string, id: string) => ['arena', person, 'cups', id] as const;
+
+export const CUP_STATUS_LABEL: Record<ArenaCupSummary['status'], string> = {
+  registration: 'Open to join', groups: 'Groups', knockout: 'Knockout', finished: 'Finished', cancelled: 'Called off',
+};
+
+/** The listed cups and the reader's own. */
+export function useCups() {
+  const person = usePerson();
+  return useQuery({ queryKey: cupsKey(person), refetchInterval: 20_000, queryFn: () => call(api.GET('/v1/arena/cups')) });
+}
+
+/** A cup's page; read every few seconds while it is being played (the stream
+ *  only tells its players). */
+export function useCup(id: string) {
+  const person = usePerson();
+  return useQuery({
+    queryKey: cupKey(person, id),
+    refetchInterval: (q) => {
+      const s = q.state.data?.status;
+      return s === 'groups' || s === 'knockout' ? 4_000 : s === 'registration' ? 15_000 : false;
+    },
+    queryFn: () => call(api.GET('/v1/arena/cups/{id}', { params: { path: { id } } })),
+  });
+}
+
+function useCupWrite<T>(fn: (input: T) => Promise<ArenaCup>) {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (c) => {
+      queryClient.setQueryData(cupKey(person, c.id), c);
+      void queryClient.invalidateQueries({ queryKey: cupsKey(person), exact: true });
+      void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'me'] });
+    },
+  });
+}
+
+export const useMakeCup = () => useCupWrite((input: ArenaCupInput) => call(api.POST('/v1/arena/cups', { body: input })));
+export const useJoinCup = () =>
+  useCupWrite(({ id, password }: { id: string; password?: string }) =>
+    call(api.POST('/v1/arena/cups/{id}/join', { params: { path: { id } }, body: password ? { password } : {} })));
+export const useJoinCupByCode = () =>
+  useCupWrite(({ code, password }: { code: string; password?: string }) => call(api.POST('/v1/arena/cups/join', { body: { code, ...(password ? { password } : {}) } })));
+export const useLeaveCup = () => useCupWrite((id: string) => call(api.DELETE('/v1/arena/cups/{id}/join', { params: { path: { id } } })));
+export const useStartCup = () => useCupWrite((id: string) => call(api.POST('/v1/arena/cups/{id}/start', { params: { path: { id } } })));
+
+export function useCancelCup() {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (id: string) => call(api.DELETE('/v1/arena/cups/{id}', { params: { path: { id } } })),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: cupsKey(person) });
+      void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'me'] });
+    },
+  });
+}

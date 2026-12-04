@@ -2,24 +2,26 @@ import '@fontsource-variable/newsreader/index.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, MessageSquare, Moon, Radio, Swords, Sun, Trophy, Users } from 'lucide-react';
+import { ArrowLeft, Award, MessageSquare, Moon, Radio, Swords, Sun, Trophy, Users } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
-import { arenaKey, chatsKey, friendsKey, matchKey, mergeMessage, messagesKey, queueKey, roomsKey, useArenaMe, useChats, useCloseRoom, useJoinRoom, FORMAT_LABEL, SUBJECT_LABEL, type ArenaMatch, type ArenaMessage, type ArenaRoom, type QueueStatus } from '@/api/arena';
+import { arenaKey, chatsKey, cupsKey, friendsKey, matchKey, mergeMessage, messagesKey, queueKey, roomsKey, useArenaMe, useChats, useCloseRoom, useJoinRoom, FORMAT_LABEL, SUBJECT_LABEL, type ArenaCupEvent, type ArenaMatch, type ArenaMessage, type ArenaRoom, type QueueStatus } from '@/api/arena';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useTitle } from '@/lib/title';
 import { usePerson } from '@/lib/practice/hooks';
-import { noteServerTime, openArenaStream, type StreamState } from '@/lib/arena/stream';
+import { noteCupMatch, noteServerTime, openArenaStream, type StreamState } from '@/lib/arena/stream';
 
 import { ArenaAvatar, Muted, StreamContext, useArenaTheme } from './parts';
 
 // The Arena (spec 32): its own frame, full screen. A top bar (back to
 // SATMAKON, the wordmark, the theme, the player) and a bottom tab bar; the
-// match pages drop both. The stream is opened here once for every Arena page.
+// match pages drop both. The stream is opened here once for every Arena page;
+// a cup's match (the `cup` event) is followed to its duel wherever one is.
 
 const TABS = [
   { to: '/arena', label: 'Play', icon: Swords, end: true },
+  { to: '/arena/cups', label: 'Cups', icon: Award },
   { to: '/arena/live', label: 'Live', icon: Radio },
   { to: '/arena/friends', label: 'Friends', icon: Users },
   { to: '/arena/chat', label: 'Chat', icon: MessageSquare },
@@ -33,7 +35,7 @@ export function ArenaShell() {
   const watch = useMatch('/arena/watch/:id')?.params.id ?? null;
   const [challenges, setChallenges] = useState<ArenaRoom[]>([]);
   const state = useArenaStream(watch, setChallenges);
-  const wide = pathname.startsWith('/arena/chat');
+  const wide = pathname.startsWith('/arena/chat') || /^\/arena\/cups\/[^/]+/.test(pathname);
   const immersive = /^\/arena\/(duel|search|result|watch)\b/.test(pathname);
   // The canvas colours the whole window, not only the page.
   useEffect(() => {
@@ -98,7 +100,7 @@ function BottomTabs() {
     <nav aria-label="Arena" className="fixed inset-x-0 bottom-0 z-30 h-[65px] border-t border-a-line bg-a-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-[576px] items-stretch justify-around px-2">
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `flex min-w-[64px] flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-a-ink' : 'text-a-soft hover:text-a-ink'}`}>
+          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-a-ink' : 'text-a-soft hover:text-a-ink'}`}>
             <span className="relative">
               <t.icon size={18} strokeWidth={1.75} aria-hidden="true" />
               {t.to === '/arena/chat' && unread > 0 && <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-a-brand px-1 text-center text-[10px] font-bold leading-4 text-a-canvas">{unread}</span>}
@@ -161,6 +163,15 @@ function useArenaStream(watch: string | null, setChallenges: (f: (l: ArenaRoom[]
           const r = data as { room_id: string; match_id?: string };
           void queryClient.invalidateQueries({ queryKey: roomsKey(person) });
           if (r.match_id) navigate(`/arena/duel/${r.match_id}`);
+        } else if (kind === 'cup') {
+          // A cup the reader plays in moved on; with a match, theirs has started.
+          const c = data as ArenaCupEvent;
+          void queryClient.invalidateQueries({ queryKey: cupsKey(person) });
+          void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'me'] });
+          if (c.match_id) {
+            noteCupMatch(c.match_id, c.cup_id);
+            if (where.current !== `/arena/duel/${c.match_id}`) navigate(`/arena/duel/${c.match_id}`);
+          }
         }
       },
       setState,

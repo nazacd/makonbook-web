@@ -1,14 +1,15 @@
 import { useMemo } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
-import { useArenaMatch, useJoinQueue, usePlayBot, type ArenaSeat } from '@/api/arena';
+import { useArenaMatch, useArenaMe, useJoinQueue, usePlayBot, type ArenaSeat } from '@/api/arena';
 import { describeError } from '@/api/errors';
+import { cupOfMatch } from '@/lib/arena/stream';
 
 import { usePrefs } from './Lobby';
 import { NameLine } from './parts';
 
 // After a match (spec 32.2): who won, the score, the rating's change, and on
-// to the review, another match, or the lobby.
+// to the review, another match (a cup's: back to the cup), or the lobby.
 
 export function Result() {
   const { id = '' } = useParams();
@@ -17,6 +18,7 @@ export function Result() {
   const [prefs] = usePrefs();
   const queue = useJoinQueue();
   const bot = usePlayBot();
+  const myCup = useArenaMe().data?.cup?.id;
   if (match.isPending) return <div className="min-h-dvh" />;
   if (match.isError)
     return (
@@ -50,7 +52,7 @@ export function Result() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
       {outcome === 'won' && <Confetti />}
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-a-soft">{m.kind === 'ranked' ? 'Ranked' : m.kind === 'bot' ? 'Casual · bot' : m.kind}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-a-soft">{m.kind === 'ranked' ? 'Ranked' : m.kind === 'bot' ? 'Casual · bot' : m.kind === 'cup' ? 'Cup match' : m.kind}</p>
       <h1 className={`ar-pop mt-2 font-serif text-[46px] leading-[52px] tracking-[-0.02em] ${outcome === 'won' ? 'text-a-green' : outcome === 'lost' ? 'text-a-red' : 'text-a-ink'}`}>
         {outcome === 'won' ? 'You won' : outcome === 'lost' ? 'You lost' : outcome === 'draw' ? 'Draw' : 'Called off'}
       </h1>
@@ -81,9 +83,13 @@ export function Result() {
       )}
       <div className="mt-8 grid w-full max-w-[362px] grid-cols-2 gap-2.5">
         <Link to={`/arena/review/${m.id}`} className="ar-btn">Review</Link>
-        <button type="button" className="ar-btn" onClick={again} disabled={busy}>
-          {busy ? 'Starting…' : m.kind === 'bot' ? 'Rematch' : 'New match'}
-        </button>
+        {m.kind === 'cup' ? (
+          <Link to={(() => { const c = cupOfMatch(m.id) ?? myCup; return c ? `/arena/cups/${c}` : '/arena/cups'; })()} className="ar-btn">Back to the cup</Link>
+        ) : (
+          <button type="button" className="ar-btn" onClick={again} disabled={busy}>
+            {busy ? 'Starting…' : m.kind === 'bot' ? 'Rematch' : 'New match'}
+          </button>
+        )}
         <Link to="/arena" className="ar-btn col-span-2">Home</Link>
       </div>
       {(queue.isError || bot.isError) && <p className="mt-3 text-[13px] text-a-red">{describeError(queue.error ?? bot.error)}</p>}

@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, ChevronDown, Eye, Flame, Hourglass, Target, Users, Zap } from 'lucide-react';
+import { ArrowRight, Award, Bot, ChevronDown, Eye, Flame, Hourglass, Target, Users, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useGamification } from '@/api/gamification';
 
+import { CupBanner } from './Cups';
 import { Muted, Seg, SubjectIcon, Switch, TierPill } from './parts';
 
 // Play (spec 32.5): the rating, the choices, the three time controls (a row
@@ -73,6 +74,7 @@ export function Lobby() {
           You’re in a match <span className="inline-flex items-center gap-1 text-a-brand">Back to it <ArrowRight size={15} aria-hidden="true" /></span>
         </Link>
       )}
+      {m.cup && !m.playing && <CupBanner cup={m.cup} />}
 
       <section aria-label={`${SUBJECT_LABEL[prefs.subject]} rating`}>
         <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-a-soft">
@@ -164,6 +166,7 @@ export function Lobby() {
           </span>
           <ArrowRight size={16} className="text-a-soft" aria-hidden="true" />
         </Link>
+        <ActionRow to="/arena/cups" icon={Award} title="Cups" sub="Tournaments, live, round by round" />
         <ActionRow to="/arena/live" icon={Eye} title="Watch live duels" sub="Spectate matches in progress" />
       </div>
 

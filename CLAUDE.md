@@ -298,7 +298,7 @@ self-hosted, toasts and slabs only). Calls that earn XP invalidate
 `['gamification']` so the toast comes at once. The Progress page's
 achievements are a tree (`components/achievements/Tree`, no window frame): a
 pit of blocks (the owner's picture, dimmed by `--mc-pit` in the dark theme,
-else drawn on a canvas), the 40 achievements joined by arrows, frames by tier
+else drawn on a canvas), the 55 achievements joined by arrows, frames by tier
 (`tier` from the API: advancement, goal, challenge; the six frame images in
 `public/achievements`; frames are the tree's only), the ones up next
 glowing, secrets as sacks, a slab tooltip; and a List toggle (`List`: by
@@ -420,13 +420,29 @@ after each reveal, which the server enforces), `Live` and the spectator view
 `?watch=`). The stream's `chat`, `friends`, `challenge` (a toast to accept or
 decline, `ChallengeToasts`) and `room` (a room someone joined goes to the
 match) events land in the shell. `MatchSetup` (`Setup.tsx`) is the one
-dialog for a match's settings (bots, rooms, challenges). The `.ar-*` classes
+dialog for a match's settings (bots, rooms, challenges). **Cups** (spec
+§32.12, `screens/arena/Cups.tsx`, the Cups tab): tournaments any player makes
+(a teacher's is official), listed or joined by a code, with an optional
+password; `/arena/cups` lists them (being played, starting soon, finished
+this week; all, official, yours; Make a cup, join by code), `/arena/cups/:id`
+is a cup's page (join, leave, Start now and Call off for its maker, the code
+to share; then the round and its clock, the reader's own match, the bracket,
+the groups' tables, the players; the podium at the end; Report). **The server
+runs the cup**: seeds, groups from twelve players, the knockout, a walkover
+for whoever isn't there 30 s into a round. The page reads the cup every 4 s
+while it is played; a player's match comes as the stream's `cup` event, and
+the shell goes to it wherever they are in the Arena (`noteCupMatch`, so the
+result leads back to the cup). The lobby shows the cup one is in
+(`CupBanner`, from `me.cup`). The Arena's fifteen achievements are in the
+Progress tree under the competitions (the `arena` group of `catalogue.ts`). The `.ar-*` classes
 are in `@layer components`, so size utilities beside them win. Teachers play too and carry a **Teacher** badge
 everywhere (`TeacherBadge`); a player shows as their username, else "Madina
 K."; bots carry a Bot badge. Free accounts play once they have a phone
 (`RequirePhone`). The mock is `mock/arena.cjs` (the same rules, a bot after
 6 s, made-up players on the board; demo.student and demo.teacher can play
-each other in two browsers).
+each other in two browsers) with `mock/arena-cups.cjs` (the cups' rules;
+made-up players are always there and play each other in seconds; a cup being
+played, two starting soon and one finished).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless

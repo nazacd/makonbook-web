@@ -66,6 +66,22 @@ const ACHIEVEMENTS = [
   ['graduation', 'Graduation', 'A whole roadmap course finished.', 'graduations', 1, C],
   ['sniper', 'Sniper', 'Twenty right in a row in one test or assessment.', 'best_run', 20, C],
   ['pair_of_aces', 'Pair of Aces', 'A round of Pairs with no mistakes.', 'perfect_pairs', 1, A],
+  // The Arena (spec 32.13); the mock's duels don't count towards them.
+  ['en_garde', 'En Garde', 'Play your first duel in the Arena.', 'duels', 1, A],
+  ['first_victory', 'First Victory', 'Win a duel against a person.', 'duel_wins', 1, A],
+  ['hat_trick', 'Hat Trick', 'Win three duels in a row.', 'duel_win_run', 3, G],
+  ['unstoppable', 'Unstoppable', 'Win ten ranked duels in a row.', 'ranked_win_run', 10, C, true],
+  ['gladiator', 'Gladiator', 'Win fifty duels against people.', 'duel_wins', 50, C],
+  ['giant_slayer', 'Giant Slayer', 'Win a ranked duel against someone rated 200 or more above you.', 'giant_wins', 1, G],
+  ['flawless', 'Flawless', 'Win a duel with every answer right.', 'flawless_duels', 1, G],
+  ['quick_draw', 'Quick Draw', 'A right answer within three seconds.', 'quick_draw', 1, A],
+  ['gold_tier', 'Gold Tier', 'Reach a rating of 1100.', 'best_duel_rating', 1100, G],
+  ['diamond_tier', 'Diamond Tier', 'Reach a rating of 1500.', 'best_duel_rating', 1500, C],
+  ['beat_the_teacher', 'Beat the Teacher', 'Win a duel against a teacher.', 'teacher_wins', 1, G, true],
+  ['photo_finish', 'Photo Finish', 'Win a duel by ten points or fewer.', 'photo_finishes', 1, A, true],
+  ['bot_tamer', 'Bot Tamer', 'Beat ten different bots.', 'bots_beaten', 10, G],
+  ['bracket_debut', 'Bracket Debut', 'Play a match in a cup.', 'cup_matches', 1, A],
+  ['champion', 'Champion', 'Win a cup of four players or more.', 'cups_won', 1, C],
 ].map(([code, title, description, key, target, tier, secret]) => ({ code, title, description, key, target, tier, secret: !!secret }));
 
 const ledgers = new Map(); // login -> { events: Map(source_key -> event), quests: Map(code:period -> row), unlocked: Map(code -> at), right: number }

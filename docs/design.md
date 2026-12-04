@@ -80,6 +80,10 @@ behind, wrong and lost; SATMAKON purple only for the brand (the wordmark's
 dot, the rating chart, the activity squares). Motion is quick and quiet
 (150 ms), with a little play only in waiting and celebrating: the breathing
 search circle, the reveal badge popping in, the result's drifting dots.
+Cups keep the same voice: gold marks what is official and the podium (gold,
+then a neutral second, then the red-brown third), a cup being played has the
+green breathing dot, and the bracket is plain hairline boxes in columns, the
+reader's own tie edged in the brand's purple.
 
 ## Building blocks (`components/ui.tsx`)
 `PageHeader` (icon tile, title, actions) · `Card` · `Widget` + `WidgetLabel`

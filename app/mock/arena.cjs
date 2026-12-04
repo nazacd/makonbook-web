@@ -115,8 +115,8 @@ module.exports = function arena(ctx) {
     phase(m, 'question', m.seconds * 1000, () => timeUp(m)); m.qStart = Date.now();
     const q = m.games[m.game - 1].qs[m.index]; const seq = m.seq;
     m.seats.forEach((s, i) => {
-      if (!s.bot) return;
-      const r = s.bot[m.subject]; const p = Math.max(0.15, Math.min(0.95, 1 / (1 + 10 ** (((DIFF_RATING[q.difficulty] || 1050) - r) / 400))));
+      const brain = s.bot || s.ai; if (!brain) return;
+      const r = brain[m.subject]; const p = Math.max(0.15, Math.min(0.95, 1 / (1 + 10 ** (((DIFF_RATING[q.difficulty] || 1050) - r) / 400))));
       const right = Math.random() < p; const wrong = Object.keys(q.choices).filter((k) => k !== q.correct);
       const choice = right ? q.correct : wrong[Math.floor(Math.random() * wrong.length)];
       const delay = m.seconds * 1000 * Math.max(0.08, Math.min(0.95, (0.25 + Math.random() * 0.5) * (1 + (1050 - r) / 2500)));
@@ -157,6 +157,7 @@ module.exports = function arena(ctx) {
     for (const s of m.seats) if (s.player && inMatch.get(s.player) === m.id) inMatch.delete(s.player);
     history.unshift(m);
     publish(m);
+    if (m.onFinish) m.onFinish(m);
   }
   function start(spec) {
     const f = FORMATS.find((x) => x.code === spec.format);
@@ -165,7 +166,8 @@ module.exports = function arena(ctx) {
     const qs = draw(spec.subject, spec.topics || [], questions, mixFor(spec.format, questions), new Set());
     if (!qs.length) return { error: [409, 'no_questions', 'no questions for those topics'] };
     const m = { id: uuid(), subject: spec.subject, format: spec.format, questions, seconds, best_of: spec.best_of === 3 ? 3 : 1, kind: spec.kind, topics: spec.topics || [], created: Date.now(),
-      seats: spec.seats.map((s) => ({ player: s.player || null, bot: s.bot || null, rating: s.bot ? s.bot[spec.subject] : ratingsOf(s.player)[spec.subject].rating, total: 0, won: 0 })),
+      seats: spec.seats.map((s) => ({ player: s.player || null, bot: s.bot || null, ai: s.ai || null, rating: s.bot ? s.bot[spec.subject] : ratingsOf(s.player)[spec.subject].rating, total: 0, won: 0 })),
+      onFinish: spec.onFinish || null,
       games: [{ qs, done: false }], game: 1, index: 0, answers: {}, status: 'playing', phase: 'countdown', seq: 0, ends: 0 };
     matches.set(m.id, m);
     for (const s of m.seats) if (s.player) { inMatch.set(s.player, m.id); queue.delete(s.player); }
@@ -228,6 +230,8 @@ module.exports = function arena(ctx) {
     else { const mt = matches.get(m.channel.slice(6)); if (mt) mt.seats.forEach((s) => s.player && to.add(s.player)); for (const r of watchers.get(m.channel.slice(6)) || []) send(r, 'chat', msgOut(m, 0)); }
     for (const id of to) if (!m.player || !blockedEither(id, m.player)) toPlayer(id, 'chat', msgOut(m, id));
   };
+  const systemCard = (data) => { const m = { id: nextMsg++, channel: 'global', player: null, body: '', data, created: Date.now() }; messages.push(m); deliver(m); };
+  const cupsApi = require('./arena-cups.cjs')({ card, ratingsOf, fake, start, matches, inMatch, conns, toPlayer, systemCard, json, err, iso, uuid, blockedEither: (a, b) => blockedEither(a, b) });
   const roomOut = (r) => ({ id: r.id, code: r.code, host: card(r.host), invited: r.invited ? card(r.invited) : null, subject: r.subject, format: r.format, questions: r.questions, seconds: r.seconds, best_of: r.best_of, topics: r.topics, open: r.open, created_at: iso(r.created), expires_at: iso(r.created + 30 * 60e3) });
   const mayChallenge = (me, other) => { if (blockedEither(me, other)) return false; const c = (settings.get(other) || { challenge: 'everyone' }).challenge; return c === 'everyone' || (c === 'friends' && areFriends(me, other)); };
 
@@ -334,7 +338,7 @@ module.exports = function arena(ctx) {
       if (url === '/v1/arena/me' && req.method === 'GET') {
         const page = playerPage(id, id);
         return json(res, 200, { player: page.player, settings: page.settings, ratings: page.ratings, record: page.record, queue: qstatus(id), playing: inMatch.get(id) ?? null,
-          online: conns.size, live: [...matches.values()].filter((m) => m.status === 'playing').length, formats: FORMATS.map(({ mix, ...f }) => f) });
+          online: conns.size, live: [...matches.values()].filter((m) => m.status === 'playing').length, formats: FORMATS.map(({ mix, ...f }) => f), cup: cupsApi.myCup(id) });
       }
       if (url === '/v1/arena/me/settings' && req.method === 'PUT') {
         if (!['everyone', 'friends', 'nobody'].includes(body.challenge)) return err(res, 422, 'invalid_arena', 'challenge is everyone, friends or nobody');
@@ -394,6 +398,7 @@ module.exports = function arena(ctx) {
         return json(res, 200, { matches: history.filter((m) => m.seats.some((s) => s.player === who) && m.finished < before).slice(0, 20).map((m) => summary(m, who)) });
       }
       if (social(url, req, res, id, body, q) !== false) return true;
+      if (cupsApi.route(url, req, res, id, me, body) !== false) return true;
       if (url === '/v1/arena/leaderboard') {
         const subject = q.get('subject'); if (!['math', 'english'].includes(subject)) return err(res, 422, 'invalid_arena', 'subject is math or english');
         const text = (q.get('q') || '').toLowerCase(); const offset = Number(q.get('offset')) || 0;
