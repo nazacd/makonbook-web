@@ -263,6 +263,7 @@ const shared = { people, roster, assessments, attempts, packages, courses, prog,
 ratingApi = require('./rating.cjs')({ people, roster });
 const assignmentsApi = require('./assignments.cjs')(shared);
 competitionsApi = require('./competitions.cjs')(shared);
+const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream, bots
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
@@ -503,6 +504,7 @@ http.createServer(async (req, res) => {
   if (libraryApi.route(url, req, res, body, login, json, err)) return;
   if (vocabSocial.route(url, req, res, body, me, json, err)) return;
   if (competitionsApi.route(url, req, res, me) !== false) return;
+  if (arenaApi.route(url, req, res, me, body, new URL(req.url, 'http://x').searchParams) !== false) return;
   if (assignmentsApi(req, res, url, body, me) !== false) return;
   if (url === '/v1/me/attendance') return me.kind === 'student' ? json(res, 200, attendance) : err(res, 403, 'forbidden', 'not a student');
   if (url === '/v1/practice/tests') {

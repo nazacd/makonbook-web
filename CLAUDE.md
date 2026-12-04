@@ -14,7 +14,7 @@ its own), not the phone's. The API contract is `app/api/openapi.yaml` (a copy
 of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
-§25 the Library).
+§25 the Library, §32 the Arena).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -382,6 +382,37 @@ Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
 are named in one row at the bottom to bring back). No dragging, no editor.
+
+The Arena (spec §32; `api/arena.ts`; sidebar Arena, `/arena/*`,
+`screens/arena/`): live 1-on-1 duels on approved multiple-choice bank
+questions, SatTashkent's Duels built into the app. It has **its own frame and
+look** (`ArenaShell`: a top bar with the way back to SATMAKON, its own theme
+switch kept per device as `mb.arena.theme`, dark unless set to light, and
+bottom tabs; the match pages drop both): the `--color-a-*` tokens in
+`styles.css` (defined on `.arena`, so they don't follow the app's theme; read
+them only inside it), the `.ar-*` classes, Newsreader for numbers and titles
+and JetBrains Mono for clocks (`font-serif`, `font-mono`, loaded with the
+Arena's pages only). **The server plays every match**; the web only draws
+what it is sent and sends a choice. `lib/arena/stream.ts` reads
+`GET /v1/arena/stream` (server-sent events, through fetch for the bearer
+token; it reconnects by itself) and `ArenaShell` writes each `match` event
+into that match's query and each `queue` event into the queue's, and goes to
+a match the search found; clocks run on the server's time (`serverNow()`).
+`Lobby` (the rating, Math/English, Ranked, topics, a bot if nobody comes,
+single or best of three, the three time controls that start the search),
+`Searching`, `Bots` (thirty, with a setup: format tiles, custom count and
+time), `Duel` (`/arena/duel/:id`, full screen: the two seats with the
+reader's on the left, the clock ring, Tied/Leading/Behind, the question with
+`RichContent`, choices numbered 1–4, keys 1–4 and Enter, the reveal badge,
+Resign, the calculator for math as on the test screen; while the stream is
+down it asks every 2 s), `Result`, `Review`, `Ranks` and `Player` (ratings,
+record, rating history, 26 weeks of activity, match history; on one's own
+page the two settings). Teachers play too and carry a **Teacher** badge
+everywhere (`TeacherBadge`); a player shows as their username, else "Madina
+K."; bots carry a Bot badge. Free accounts play once they have a phone
+(`RequirePhone`). The mock is `mock/arena.cjs` (the same rules, a bot after
+6 s, made-up players on the board; demo.student and demo.teacher can play
+each other in two browsers).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless

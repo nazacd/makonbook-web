@@ -77,6 +77,15 @@ const NewAssignment = page(() => import('@/screens/teacher/NewAssignment'), 'New
 const AssignmentDetail = page(() => import('@/screens/teacher/AssignmentDetail'), 'AssignmentDetail');
 const TeacherGroups = page(() => import('@/screens/teacher/Groups'), 'TeacherGroups');
 const GroupHub = page(() => import('@/screens/teacher/Groups'), 'GroupHub');
+const ArenaShell = page(() => import('@/screens/arena/ArenaShell'), 'ArenaShell');
+const ArenaLobby = page(() => import('@/screens/arena/Lobby'), 'Lobby');
+const ArenaSearching = page(() => import('@/screens/arena/Searching'), 'Searching');
+const ArenaBots = page(() => import('@/screens/arena/Bots'), 'Bots');
+const ArenaDuel = page(() => import('@/screens/arena/Duel'), 'Duel');
+const ArenaResult = page(() => import('@/screens/arena/Result'), 'Result');
+const ArenaReview = page(() => import('@/screens/arena/Review'), 'Review');
+const ArenaRanks = page(() => import('@/screens/arena/Ranks'), 'Ranks');
+const ArenaPlayer = page(() => import('@/screens/arena/Player'), 'Player');
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,6 +131,18 @@ export function App() {
                   <Route path="/words/play/unscramble" element={<Unscramble />} />
                   <Route path="/words/play/gap" element={<FillGap />} />
                   <Route path="/training-hall/drill" element={<Drill />} />
+                  {/* The Arena (spec 32): its own frame and look. */}
+                  <Route path="/arena" element={<ArenaShell />}>
+                    <Route index element={<ArenaLobby />} />
+                    <Route path="search" element={<ArenaSearching />} />
+                    <Route path="bots" element={<ArenaBots />} />
+                    <Route path="duel/:id" element={<ArenaDuel />} />
+                    <Route path="result/:id" element={<ArenaResult />} />
+                    <Route path="review/:id" element={<ArenaReview />} />
+                    <Route path="ranks" element={<ArenaRanks />} />
+                    <Route path="players/:id" element={<ArenaPlayer />} />
+                    <Route path="*" element={<Navigate to="/arena" replace />} />
+                  </Route>
                 </Route>
                 <Route element={<AppShell />}>
                   <Route path="/" element={<Home />} />
