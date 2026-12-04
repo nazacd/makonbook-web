@@ -68,6 +68,23 @@ rule-based and short, from what the page already shows; he is a companion,
 not an assistant, and never claims to be an AI. He wears the season (a
 blossom, a cap, a chinar leaf, a scarf) and celebrates into its particles.
 
+## The Arena
+
+The one place that doesn't look like the rest, on purpose (as SatTashkent's
+Duels didn't): a competitive corner in a neutral, editorial "chess site"
+style. Dark by default whatever the app's theme, with its own switch; near
+black and off white, hairline borders, square corners (6–8 px), almost no
+shadows. Ratings, scores and titles in Newsreader, clocks and counts in
+JetBrains Mono, the rest in Nunito. Green is ahead, right and won; red is
+behind, wrong and lost; SATMAKON purple only for the brand (the wordmark's
+dot, the rating chart, the activity squares). Motion is quick and quiet
+(150 ms), with a little play only in waiting and celebrating: the breathing
+search circle, the reveal badge popping in, the result's drifting dots.
+Cups keep the same voice: gold marks what is official and the podium (gold,
+then a neutral second, then the red-brown third), a cup being played has the
+green breathing dot, and the bracket is plain hairline boxes in columns, the
+reader's own tie edged in the brand's purple.
+
 ## Building blocks (`components/ui.tsx`)
 `PageHeader` (icon tile, title, actions) · `Card` · `Widget` + `WidgetLabel`
 (top-tinted card, uppercase label with icon chip) · `Pill` · `Segmented`

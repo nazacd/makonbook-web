@@ -83,6 +83,28 @@
   --font-title: "Nunito Variable", "Nunito", system-ui, sans-serif;
   --font-sans: "Nunito Variable", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-pixel: "Mojang", "Courier New", monospace;
+  /* The Arena's display type (loaded with its pages only). */
+  --font-serif: "Newsreader Variable", "Newsreader", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  /* The Arena's palette (spec 32): its own neutral, editorial look, dark by
+     default whatever the app's theme; the light values are on .arena below. */
+  --color-a-canvas: #191919;
+  --color-a-surface: #202020;
+  --color-a-surface2: #2a2a2a;
+  --color-a-line: #383838;
+  --color-a-ink: #ededec;
+  --color-a-soft: #a3a3a0;
+  --color-a-red: #e0625e;
+  --color-a-red-pale: #3a2020;
+  --color-a-gold: #d6aa55;
+  --color-a-gold-pale: #2e2610;
+  --color-a-green: #7cc080;
+  --color-a-green-pale: #1a281b;
+  --color-a-blue: #6fb0e0;
+  --color-a-blue-pale: #142836;
+  --color-a-brand: #b59cff;
+  --color-a-brand-pale: #2a2140;
 
   /* Radius 10 (nav rows, chips) · 12 (controls, tiles) · 16 (cards) · 20 (panels, modals). */
   --radius-chip: 10px;
@@ -807,3 +829,54 @@ html[data-season="winter"] { --mbs-accent: #3a86c8; }
 @keyframes room-drop { 0% { opacity: 0; transform: translateY(-18px) scale(.94); } 100% { opacity: 1; transform: none; } }
 @keyframes room-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) { .room-drop, .room-fade, .room-shake, .room-mako { animation: none; } }
+
+/* The Arena (spec 32; screens/arena): a dark, editorial "chess site" look,
+   deliberately unlike the rest of the app; serif numbers, mono clocks, square
+   corners. Its own theme switch (Arena's top bar, kept per device) sets
+   data-arena on the root; dark unless set to light. Red means behind, wrong
+   or lost; SATMAKON purple is the brand. */
+.arena {
+  color-scheme: dark;
+  background: var(--color-a-canvas);
+  color: var(--color-a-ink);
+}
+.arena[data-arena="light"] {
+  --color-a-canvas: #fbfbfa; --color-a-surface: #ffffff; --color-a-surface2: #f4f3f0; --color-a-line: #e4e3df;
+  --color-a-ink: #1a1a1a; --color-a-soft: #66655f;
+  --color-a-red: #9f2f2d; --color-a-red-pale: #fdebec; --color-a-gold: #855900; --color-a-gold-pale: #fbf3db;
+  --color-a-green: #2f5f33; --color-a-green-pale: #edf3ec; --color-a-blue: #1f6c9f; --color-a-blue-pale: #e1f3fe;
+  --color-a-brand: #3e008e; --color-a-brand-pale: #efe7fb;
+  color-scheme: light;
+}
+.arena ::selection { background: var(--color-a-brand-pale); }
+.arena .rich { color: inherit; }
+@layer components {
+  .ar-num { font-family: var(--font-serif); font-variant-numeric: lining-nums tabular-nums; }
+  .ar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 8px; border: 1px solid var(--color-a-line); background: transparent; color: var(--color-a-ink); font-weight: 600; font-size: 15px; transition: background-color .15s cubic-bezier(.4, 0, .2, 1), transform .15s cubic-bezier(.4, 0, .2, 1), border-color .15s; }
+  .ar-btn:hover { background: var(--color-a-surface2); }
+  .ar-btn:active { transform: scale(.98); }
+  .ar-btn:disabled { color: var(--color-a-soft); cursor: not-allowed; transform: none; background: transparent; }
+  .ar-btn-solid { background: var(--color-a-ink); color: var(--color-a-canvas); border-color: var(--color-a-ink); }
+  .ar-btn-solid:hover { background: color-mix(in srgb, var(--color-a-ink) 82%, var(--color-a-canvas)); }
+  .ar-row { transition: background-color .15s cubic-bezier(.4, 0, .2, 1); border-radius: 6px; }
+  .ar-row:hover { background: var(--color-a-surface2); }
+  .ar-tile { transition: all .15s; }
+  .ar-tile:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-a-ink) 30%, transparent); }
+  .ar-tile:active:not(:disabled) { transform: scale(.995); }
+}
+.ar-focus:focus-visible, .arena button:focus-visible, .arena a:focus-visible, .arena input:focus-visible { outline: 2px solid var(--color-a-brand); outline-offset: 2px; }
+.ar-breathe { animation: ar-breathe 2.4s ease-in-out infinite; }
+.ar-ring { animation: ar-ring 2.4s cubic-bezier(.2, .6, .4, 1) infinite; }
+.ar-ping { animation: ar-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+.ar-pop { animation: ar-pop .32s cubic-bezier(.3, 1.4, .5, 1) both; }
+.ar-rise { animation: ar-rise .4s ease both; }
+.ar-fade { animation: fade .2s ease both; }
+.ar-confetti { position: absolute; width: 5px; height: 5px; border-radius: 50%; opacity: .75; animation: ar-drift 9s linear infinite; }
+@keyframes ar-breathe { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes ar-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.8); } }
+@keyframes ar-ping { 0% { opacity: .7; transform: scale(1); } 75%, 100% { opacity: 0; transform: scale(2); } }
+@keyframes ar-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes ar-rise { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+@keyframes ar-drift { 0% { transform: translateY(0); } 100% { transform: translateY(-110vh); } }
+@media (prefers-reduced-motion: reduce) { .ar-breathe, .ar-ring, .ar-ping, .ar-pop, .ar-rise, .ar-confetti { animation: none; } .ar-ring, .ar-confetti { display: none; } }
+

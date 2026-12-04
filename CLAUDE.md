@@ -14,7 +14,7 @@ its own), not the phone's. The API contract is `app/api/openapi.yaml` (a copy
 of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
-§25 the Library).
+§25 the Library, §32 the Arena).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -298,7 +298,7 @@ self-hosted, toasts and slabs only). Calls that earn XP invalidate
 `['gamification']` so the toast comes at once. The Progress page's
 achievements are a tree (`components/achievements/Tree`, no window frame): a
 pit of blocks (the owner's picture, dimmed by `--mc-pit` in the dark theme,
-else drawn on a canvas), the 40 achievements joined by arrows, frames by tier
+else drawn on a canvas), the 55 achievements joined by arrows, frames by tier
 (`tier` from the API: advancement, goal, challenge; the six frame images in
 `public/achievements`; frames are the tree's only), the ones up next
 glowing, secrets as sacks, a slab tooltip; and a List toggle (`List`: by
@@ -382,6 +382,67 @@ Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
 are named in one row at the bottom to bring back). No dragging, no editor.
+
+The Arena (spec §32; `api/arena.ts`; sidebar Arena, `/arena/*`,
+`screens/arena/`): live 1-on-1 duels on approved multiple-choice bank
+questions, SatTashkent's Duels built into the app. It has **its own frame and
+look** (`ArenaShell`: a top bar with the way back to SATMAKON, its own theme
+switch kept per device as `mb.arena.theme`, dark unless set to light, and
+bottom tabs; the match pages drop both): the `--color-a-*` tokens in
+`styles.css` (defined on `.arena`, so they don't follow the app's theme; read
+them only inside it), the `.ar-*` classes, Newsreader for numbers and titles
+and JetBrains Mono for clocks (`font-serif`, `font-mono`, loaded with the
+Arena's pages only). **The server plays every match**; the web only draws
+what it is sent and sends a choice. `lib/arena/stream.ts` reads
+`GET /v1/arena/stream` (server-sent events, through fetch for the bearer
+token; it reconnects by itself) and `ArenaShell` writes each `match` event
+into that match's query and each `queue` event into the queue's, and goes to
+a match the search found; clocks run on the server's time (`serverNow()`).
+`Lobby` (the rating, Math/English, Ranked, topics, a bot if nobody comes,
+single or best of three, the three time controls that start the search),
+`Searching`, `Bots` (thirty, with a setup: format tiles, custom count and
+time), `Duel` (`/arena/duel/:id`, full screen: the two seats with the
+reader's on the left, the clock ring, Tied/Leading/Behind, the question with
+`RichContent`, choices numbered 1–4, keys 1–4 and Enter, the reveal badge,
+Resign, the calculator for math as on the test screen; while the stream is
+down it asks every 2 s), `Result`, `Review`, `Ranks` and `Player` (ratings,
+record, rating history, 26 weeks of activity, match history; on one's own
+page the two settings; on another's, Add friend/Accept, Challenge, Message,
+Watch, Report and Block). The social side (spec §32.6–32.8): `Friends`
+(search, requests both ways, friends with Challenge/Message/Watch, the
+blocked), `Rooms` (Play a friend: a room's code, open rooms, challenges to
+you; a challenge is a room for one player, by their "who can challenge you"),
+`Chat` (`ChatPane`: the global chat and one per friend, two panes on wide
+screens; edit or delete your own, report or block others; the same pane is
+the duel's chat drawer, where a spectator's message reaches the players only
+after each reveal, which the server enforces), `Live` and the spectator view
+(`/arena/watch/:id`, `Duel` with `spectator`; the shell opens the stream with
+`?watch=`). The stream's `chat`, `friends`, `challenge` (a toast to accept or
+decline, `ChallengeToasts`) and `room` (a room someone joined goes to the
+match) events land in the shell. `MatchSetup` (`Setup.tsx`) is the one
+dialog for a match's settings (bots, rooms, challenges). **Cups** (spec
+§32.12, `screens/arena/Cups.tsx`, the Cups tab): tournaments any player makes
+(a teacher's is official), listed or joined by a code, with an optional
+password; `/arena/cups` lists them (being played, starting soon, finished
+this week; all, official, yours; Make a cup, join by code), `/arena/cups/:id`
+is a cup's page (join, leave, Start now and Call off for its maker, the code
+to share; then the round and its clock, the reader's own match, the bracket,
+the groups' tables, the players; the podium at the end; Report). **The server
+runs the cup**: seeds, groups from twelve players, the knockout, a walkover
+for whoever isn't there 30 s into a round. The page reads the cup every 4 s
+while it is played; a player's match comes as the stream's `cup` event, and
+the shell goes to it wherever they are in the Arena (`noteCupMatch`, so the
+result leads back to the cup). The lobby shows the cup one is in
+(`CupBanner`, from `me.cup`). The Arena's fifteen achievements are in the
+Progress tree under the competitions (the `arena` group of `catalogue.ts`). The `.ar-*` classes
+are in `@layer components`, so size utilities beside them win. Teachers play too and carry a **Teacher** badge
+everywhere (`TeacherBadge`); a player shows as their username, else "Madina
+K."; bots carry a Bot badge. Free accounts play once they have a phone
+(`RequirePhone`). The mock is `mock/arena.cjs` (the same rules, a bot after
+6 s, made-up players on the board; demo.student and demo.teacher can play
+each other in two browsers) with `mock/arena-cups.cjs` (the cups' rules;
+made-up players are always there and play each other in seconds; a cup being
+played, two starting soon and one finished).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless

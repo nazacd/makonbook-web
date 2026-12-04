@@ -77,6 +77,22 @@ const NewAssignment = page(() => import('@/screens/teacher/NewAssignment'), 'New
 const AssignmentDetail = page(() => import('@/screens/teacher/AssignmentDetail'), 'AssignmentDetail');
 const TeacherGroups = page(() => import('@/screens/teacher/Groups'), 'TeacherGroups');
 const GroupHub = page(() => import('@/screens/teacher/Groups'), 'GroupHub');
+const ArenaShell = page(() => import('@/screens/arena/ArenaShell'), 'ArenaShell');
+const ArenaLobby = page(() => import('@/screens/arena/Lobby'), 'Lobby');
+const ArenaSearching = page(() => import('@/screens/arena/Searching'), 'Searching');
+const ArenaBots = page(() => import('@/screens/arena/Bots'), 'Bots');
+const ArenaDuel = page(() => import('@/screens/arena/Duel'), 'Duel');
+const ArenaResult = page(() => import('@/screens/arena/Result'), 'Result');
+const ArenaReview = page(() => import('@/screens/arena/Review'), 'Review');
+const ArenaRanks = page(() => import('@/screens/arena/Ranks'), 'Ranks');
+const ArenaPlayer = page(() => import('@/screens/arena/Player'), 'Player');
+const ArenaRooms = page(() => import('@/screens/arena/Rooms'), 'Rooms');
+const ArenaLive = page(() => import('@/screens/arena/Live'), 'Live');
+const ArenaFriends = page(() => import('@/screens/arena/Friends'), 'Friends');
+const ArenaChat = page(() => import('@/screens/arena/Chat'), 'Chat');
+const ArenaCups = page(() => import('@/screens/arena/Cups'), 'Cups');
+const ArenaCup = page(() => import('@/screens/arena/Cups'), 'CupPage');
+const ArenaWatch = lazy(() => import('@/screens/arena/Duel').then((m) => ({ default: () => <m.Duel spectator /> })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,6 +138,26 @@ export function App() {
                   <Route path="/words/play/unscramble" element={<Unscramble />} />
                   <Route path="/words/play/gap" element={<FillGap />} />
                   <Route path="/training-hall/drill" element={<Drill />} />
+                  {/* The Arena (spec 32): its own frame and look. */}
+                  <Route path="/arena" element={<ArenaShell />}>
+                    <Route index element={<ArenaLobby />} />
+                    <Route path="search" element={<ArenaSearching />} />
+                    <Route path="bots" element={<ArenaBots />} />
+                    <Route path="duel/:id" element={<ArenaDuel />} />
+                    <Route path="result/:id" element={<ArenaResult />} />
+                    <Route path="review/:id" element={<ArenaReview />} />
+                    <Route path="ranks" element={<ArenaRanks />} />
+                    <Route path="players/:id" element={<ArenaPlayer />} />
+                    <Route path="rooms" element={<ArenaRooms />} />
+                    <Route path="live" element={<ArenaLive />} />
+                    <Route path="watch/:id" element={<ArenaWatch />} />
+                    <Route path="friends" element={<ArenaFriends />} />
+                    <Route path="chat" element={<ArenaChat />} />
+                    <Route path="chat/:channel" element={<ArenaChat />} />
+                    <Route path="cups" element={<ArenaCups />} />
+                    <Route path="cups/:id" element={<ArenaCup />} />
+                    <Route path="*" element={<Navigate to="/arena" replace />} />
+                  </Route>
                 </Route>
                 <Route element={<AppShell />}>
                   <Route path="/" element={<Home />} />
