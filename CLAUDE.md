@@ -407,7 +407,21 @@ reader's on the left, the clock ring, Tied/Leading/Behind, the question with
 Resign, the calculator for math as on the test screen; while the stream is
 down it asks every 2 s), `Result`, `Review`, `Ranks` and `Player` (ratings,
 record, rating history, 26 weeks of activity, match history; on one's own
-page the two settings). Teachers play too and carry a **Teacher** badge
+page the two settings; on another's, Add friend/Accept, Challenge, Message,
+Watch, Report and Block). The social side (spec §32.6–32.8): `Friends`
+(search, requests both ways, friends with Challenge/Message/Watch, the
+blocked), `Rooms` (Play a friend: a room's code, open rooms, challenges to
+you; a challenge is a room for one player, by their "who can challenge you"),
+`Chat` (`ChatPane`: the global chat and one per friend, two panes on wide
+screens; edit or delete your own, report or block others; the same pane is
+the duel's chat drawer, where a spectator's message reaches the players only
+after each reveal, which the server enforces), `Live` and the spectator view
+(`/arena/watch/:id`, `Duel` with `spectator`; the shell opens the stream with
+`?watch=`). The stream's `chat`, `friends`, `challenge` (a toast to accept or
+decline, `ChallengeToasts`) and `room` (a room someone joined goes to the
+match) events land in the shell. `MatchSetup` (`Setup.tsx`) is the one
+dialog for a match's settings (bots, rooms, challenges). The `.ar-*` classes
+are in `@layer components`, so size utilities beside them win. Teachers play too and carry a **Teacher** badge
 everywhere (`TeacherBadge`); a player shows as their username, else "Madina
 K."; bots carry a Bot badge. Free accounts play once they have a phone
 (`RequirePhone`). The mock is `mock/arena.cjs` (the same rules, a bot after

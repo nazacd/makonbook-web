@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, ChevronDown, Flame, Hourglass, Target, Zap } from 'lucide-react';
+import { ArrowRight, Bot, ChevronDown, Eye, Flame, Hourglass, Target, Users, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -155,6 +155,7 @@ export function Lobby() {
       {join.isError && !(join.error instanceof ApiError && join.error.code === 'in_match') && <p className="mt-3 text-[14px] text-a-red">{describeError(join.error)}</p>}
 
       <div className="mt-6 flex flex-col gap-2.5">
+        <ActionRow to="/arena/rooms" icon={Users} title="Play a friend" sub="Create a room or join with a code" />
         <Link to="/arena/bots" className="ar-tile flex h-[68px] items-center gap-4 rounded-[8px] border border-a-line px-4">
           <Bot size={19} strokeWidth={1.5} className="text-a-soft" aria-hidden="true" />
           <span className="min-w-0 flex-1">
@@ -163,6 +164,7 @@ export function Lobby() {
           </span>
           <ArrowRight size={16} className="text-a-soft" aria-hidden="true" />
         </Link>
+        <ActionRow to="/arena/live" icon={Eye} title="Watch live duels" sub="Spectate matches in progress" />
       </div>
 
       <footer className="mt-7 flex items-center justify-between text-[12px] text-a-soft">
@@ -178,6 +180,19 @@ export function Lobby() {
         </span>
       </footer>
     </div>
+  );
+}
+
+function ActionRow({ to, icon: I, title, sub }: { to: string; icon: typeof Bot; title: string; sub: string }) {
+  return (
+    <Link to={to} className="ar-tile flex h-[68px] items-center gap-4 rounded-[8px] border border-a-line px-4">
+      <I size={19} strokeWidth={1.5} className="text-a-soft" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-a-ink">{title}</span>
+        <span className="block text-[13px] text-a-soft">{sub}</span>
+      </span>
+      <ArrowRight size={16} className="text-a-soft" aria-hidden="true" />
+    </Link>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Calculator as CalculatorIcon, Check, Flag, X } from 'lucide-react';
+import { Calculator as CalculatorIcon, Check, Flag, MessageSquare, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -11,6 +11,7 @@ import { RichContent, type ImageLinks } from '@/components/practice/RichContent'
 import type { PackageImage } from '@/lib/practice/types';
 import { confirm } from '@/lib/confirm';
 
+import { ChatPane } from './Chat';
 import { ArenaAvatar, ClockRing, NameLine, seatName, useStreamState, useTimeLeft } from './parts';
 
 // A duel (spec 32.4): both seats see the same question at the same time; a
@@ -56,6 +57,7 @@ function sides(m: ArenaMatch): [ArenaSeat, ArenaSeat] {
 function Board({ m }: { m: ArenaMatch }) {
   const wide = useWide();
   const [calc, setCalc] = useState(false);
+  const [chat, setChat] = useState(false);
   const resign = useResign(m.id);
   const navigate = useNavigate();
   const [me, them] = sides(m);
@@ -75,6 +77,11 @@ function Board({ m }: { m: ArenaMatch }) {
           {m.best_of === 3 ? ` · game ${m.game} of 3` : ''}
           {m.spectators > 0 ? ` · ${m.spectators} watching` : ''}
         </span>
+        <span className="flex items-center gap-1">
+          <button type="button" onClick={() => setChat((v) => !v)} aria-pressed={chat} aria-label="Duel chat" title="Duel chat"
+            className={`flex size-8 items-center justify-center rounded-[6px] ${chat ? 'bg-a-ink text-a-canvas' : 'text-a-soft hover:bg-a-surface2 hover:text-a-ink'}`}>
+            <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
         {player && m.status === 'playing' ? (
           <span className="flex items-center gap-1">
             {math && (
@@ -92,6 +99,7 @@ function Board({ m }: { m: ArenaMatch }) {
             Leave
           </button>
         )}
+        </span>
       </header>
       <div className="flex flex-1">
         <main className="mx-auto flex w-full max-w-[506px] flex-1 flex-col px-4">
@@ -116,6 +124,15 @@ function Board({ m }: { m: ArenaMatch }) {
         )}
       </div>
       {math && !wide && player && <Calculator visible={calc} runId={`arena-${m.id}`} onClose={() => setCalc(false)} />}
+      {chat && (
+        <aside aria-label="Duel chat" className="fixed inset-x-0 bottom-0 z-40 flex h-[62dvh] flex-col border-t border-a-line bg-a-surface sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-12 sm:h-auto sm:w-[320px] sm:border-l sm:border-t-0">
+          <header className="flex h-11 shrink-0 items-center justify-between border-b border-a-line px-3">
+            <span className="text-[14px] font-semibold text-a-ink">Duel chat</span>
+            <button type="button" onClick={() => setChat(false)} aria-label="Close the chat" className="flex size-7 items-center justify-center rounded-[6px] text-a-soft hover:bg-a-surface2"><X size={16} aria-hidden="true" /></button>
+          </header>
+          <ChatPane channel={`match-${m.id}`} note={player ? 'Spectator messages reach you at each reveal, not while you’re answering.' : 'The players see your messages between questions.'} />
+        </aside>
+      )}
     </div>
   );
 }

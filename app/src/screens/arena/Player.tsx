@@ -1,12 +1,13 @@
-import { Flame, Share2 } from 'lucide-react';
+import { Ban, Check, Eye, Flag, Flame, MessageSquare, Share2, Swords, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { FORMAT_LABEL, KIND_LABEL, SUBJECT_LABEL, useArenaHistory, useArenaProfile, useSaveArenaSettings, type ArenaMatchSummary, type ArenaProfile, type ArenaSettings, type ArenaSeat, type Subject } from '@/api/arena';
+import { FORMAT_LABEL, KIND_LABEL, SUBJECT_LABEL, useArenaHistory, useArenaProfile, useBefriend, useBlock, useReport, useSaveArenaSettings, useUnblock, useUnfriend, type ArenaMatchSummary, type ArenaProfile, type ArenaSettings, type ArenaSeat, type Subject } from '@/api/arena';
 import { describeError } from '@/api/errors';
 import { useGamification } from '@/api/gamification';
 
 import { ArenaAvatar, Muted, NameLine, Seg, SubjectIcon, TeacherBadge, TierPill } from './parts';
+import { Challenge } from './Rooms';
 
 // A player's page (spec 32.10): ratings, record, rating history, the last
 // 26 weeks, match history; on one's own page, the two settings.
@@ -52,9 +53,7 @@ function Page({ p, id }: { p: ArenaProfile; id: string }) {
           </p>
         </div>
       </header>
-      {p.playing && !p.me && (
-        <p className="mt-4 rounded-[8px] border border-a-line px-4 py-3 text-[14px] text-a-soft">Playing a match right now.</p>
-      )}
+      {!p.me && <Actions p={p} />}
       {p.settings && <Settings s={p.settings} />}
 
       <div className="mt-6 grid grid-cols-2 gap-2.5">
@@ -246,5 +245,55 @@ function MatchRow({ m, first }: { m: ArenaMatchSummary; first: boolean }) {
         <span className="shrink-0 text-[12px] text-a-soft">{new Date(m.finished_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
       </Link>
     </li>
+  );
+}
+
+/** What the reader can do with another player. */
+function Actions({ p }: { p: ArenaProfile }) {
+  const befriend = useBefriend();
+  const unfriend = useUnfriend();
+  const block = useBlock();
+  const unblock = useUnblock();
+  const report = useReport();
+  const [challenge, setChallenge] = useState(false);
+  const [reported, setReported] = useState(false);
+  const id = p.player.id;
+  const err = befriend.error ?? unfriend.error ?? block.error ?? unblock.error ?? report.error;
+  if (p.blocked)
+    return (
+      <div className="mt-4 flex items-center justify-between rounded-[8px] border border-a-line px-4 py-3 text-[14px] text-a-soft">
+        You blocked {p.player.name}.
+        <button type="button" className="ar-btn h-8 px-3 text-[13px]" onClick={() => unblock.mutate(id)}>Unblock</button>
+      </div>
+    );
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap gap-2">
+        {p.relation === 'none' && <button type="button" className="ar-btn h-9 px-3 text-[13px]" onClick={() => befriend.mutate(id)}><UserPlus size={14} aria-hidden="true" /> Add friend</button>}
+        {p.relation === 'incoming' && <button type="button" className="ar-btn ar-btn-solid h-9 px-3 text-[13px]" onClick={() => befriend.mutate(id)}><Check size={14} aria-hidden="true" /> Accept request</button>}
+        {p.relation === 'requested' && <button type="button" className="ar-btn h-9 px-3 text-[13px]" onClick={() => unfriend.mutate(id)} title="Cancel the request">Requested</button>}
+        {p.relation === 'friends' && <button type="button" className="ar-btn h-9 px-3 text-[13px] text-a-green" onClick={() => window.confirm(`Remove ${p.player.name} from your friends?`) && unfriend.mutate(id)}><Check size={14} aria-hidden="true" /> Friends</button>}
+        {p.playing ? (
+          <Link to={`/arena/watch/${p.playing}`} className="ar-btn h-9 px-3 text-[13px]"><Eye size={14} aria-hidden="true" /> Watch</Link>
+        ) : p.can_challenge ? (
+          <button type="button" className="ar-btn h-9 px-3 text-[13px]" onClick={() => setChallenge(true)}><Swords size={14} aria-hidden="true" /> Challenge</button>
+        ) : null}
+        {p.relation === 'friends' && <Link to={`/arena/chat/dm-${id}`} className="ar-btn h-9 px-3 text-[13px]"><MessageSquare size={14} aria-hidden="true" /> Message</Link>}
+        <span className="ml-auto flex gap-1">
+          <button type="button" className="ar-btn h-9 w-9 px-0" aria-label="Report this player" title={reported ? 'Reported' : 'Report'} disabled={reported}
+            onClick={() => report.mutate({ kind: 'player', target: String(id), reason: 'rude' }, { onSuccess: () => setReported(true) })}>
+            <Flag size={14} aria-hidden="true" />
+          </button>
+          <button type="button" className="ar-btn h-9 w-9 px-0" aria-label="Block this player" title="Block"
+            onClick={() => window.confirm(`Block ${p.player.name}? They can’t challenge or message you, and you won’t see their messages.`) && block.mutate(id)}>
+            <Ban size={14} aria-hidden="true" />
+          </button>
+        </span>
+      </div>
+      {p.online && !p.playing && <p className="mt-2 text-[12px] text-a-green">Online now</p>}
+      {reported && <p className="mt-2 text-[12px] text-a-soft">Reported. The office will look at it.</p>}
+      {err && <p className="mt-2 text-[12px] text-a-red">{describeError(err)}</p>}
+      {challenge && <Challenge to={p.player} onClose={() => setChallenge(false)} />}
+    </div>
   );
 }

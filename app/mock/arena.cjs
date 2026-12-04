@@ -199,10 +199,121 @@ module.exports = function arena(ctx) {
     const days = new Map(); for (const m of mine) { const d = iso(m.finished).slice(0, 10); days.set(d, (days.get(d) || 0) + 1); }
     const since = new Date(); since.setUTCDate(since.getUTCDate() - 7 * 25 - ((since.getUTCDay() + 6) % 7));
     return { player: c, ratings: standings(id), record: rec, history: hist, activity: [...days].map(([day, matches]) => ({ day, matches })), since: iso(since).slice(0, 10),
-      me: id === viewer, playing: inMatch.get(id) ?? null, settings: id === viewer ? settings.get(id) || { challenge: 'everyone', show_live: true } : null };
+      me: id === viewer, playing: inMatch.get(id) ?? null, settings: id === viewer ? settings.get(id) || { challenge: 'everyone', show_live: true } : null,
+      relation: id === viewer ? 'none' : relation(viewer, id), blocked: blocks.has(`${viewer}>${id}`), can_challenge: id !== viewer && mayChallenge(viewer, id), online: online(id) };
   }
   const summary = (m, id) => { const you = m.seats.findIndex((s) => s.player === id) + 1; const v = view(m, you);
     return { id: m.id, subject: m.subject, format: m.format, kind: m.kind, best_of: m.best_of, finished_at: iso(m.finished), outcome: m.result === 0 ? 'draw' : m.result === you ? 'win' : 'loss', seats: v.seats, you }; };
+
+  // The social side (spec 32.6–32.8): friends, blocks, rooms, chat, live.
+  const friendsOf = new Map(); // `${a}:${b}` -> { requester, accepted }
+  const pairKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+  const blocks = new Set(); // `${blocker}>${blocked}`
+  const blockedEither = (a, b) => blocks.has(`${a}>${b}`) || blocks.has(`${b}>${a}`);
+  const areFriends = (a, b) => !!friendsOf.get(pairKey(a, b))?.accepted;
+  const relation = (me, other) => { const f = friendsOf.get(pairKey(me, other)); return !f ? 'none' : f.accepted ? 'friends' : f.requester === me ? 'requested' : 'incoming'; };
+  const rooms = new Map(); // id -> room
+  const messages = []; // { id, channel, player, body, data, created, edited, deleted }
+  let nextMsg = 1;
+  const reads = new Map(); // `${player}|${channel}` -> last id
+  const sent = new Map(); // player -> [times]
+  const online = (id) => !!conns.get(id)?.size;
+  const chanKey = (name, me) => { if (name === 'global') return 'global'; const d = /^dm-(\d+)$/.exec(name); if (d) { const o = Number(d[1]); return `dm:${Math.min(me, o)}:${Math.max(me, o)}`; } const m = /^match-(.+)$/.exec(name); return m ? `match:${m[1]}` : null; };
+  const nameFor = (key, reader) => { if (key.startsWith('dm:')) { const [, a, b] = key.split(':').map(Number); return `dm-${a === reader ? b : a}`; } return key.replace('match:', 'match-'); };
+  const msgOut = (m, reader) => ({ id: m.id, channel: nameFor(m.channel, reader), player: m.player ? card(m.player) : null, body: m.deleted ? '' : m.body, data: m.data || null, created_at: iso(m.created), edited_at: m.edited ? iso(m.edited) : null, deleted: !!m.deleted, mine: m.player === reader });
+  const deliver = (m) => {
+    const to = new Set();
+    if (m.channel === 'global') for (const id of conns.keys()) to.add(id);
+    else if (m.channel.startsWith('dm:')) m.channel.split(':').slice(1).map(Number).forEach((id) => to.add(id));
+    else { const mt = matches.get(m.channel.slice(6)); if (mt) mt.seats.forEach((s) => s.player && to.add(s.player)); for (const r of watchers.get(m.channel.slice(6)) || []) send(r, 'chat', msgOut(m, 0)); }
+    for (const id of to) if (!m.player || !blockedEither(id, m.player)) toPlayer(id, 'chat', msgOut(m, id));
+  };
+  const roomOut = (r) => ({ id: r.id, code: r.code, host: card(r.host), invited: r.invited ? card(r.invited) : null, subject: r.subject, format: r.format, questions: r.questions, seconds: r.seconds, best_of: r.best_of, topics: r.topics, open: r.open, created_at: iso(r.created), expires_at: iso(r.created + 30 * 60e3) });
+  const mayChallenge = (me, other) => { if (blockedEither(me, other)) return false; const c = (settings.get(other) || { challenge: 'everyone' }).challenge; return c === 'everyone' || (c === 'friends' && areFriends(me, other)); };
+
+  function social(url, req, res, id, body, q) {
+    const ok = () => { res.writeHead(204); res.end(); return true; };
+    const other = (s) => Number(s);
+    if (url === '/v1/arena/players' && req.method === 'GET') {
+      const text = (q.get('q') || '').toLowerCase(); if (text.length < 2) return json(res, 200, { players: [] });
+      const hits = [...ids.values()].filter((x) => x !== id && !blockedEither(id, x) && card(x) && `${card(x).name} ${card(x).username || ''}`.toLowerCase().includes(text)).slice(0, 20);
+      return json(res, 200, { players: hits.map((x) => ({ player: card(x), ratings: { math: ratingsOf(x).math.rating, english: ratingsOf(x).english.rating }, relation: relation(id, x), online: online(x) })) });
+    }
+    if (url === '/v1/arena/friends' && req.method === 'GET') {
+      const out = { friends: [], incoming: [], outgoing: [], blocked: [] };
+      for (const [k, f] of friendsOf) { const [a, b] = k.split(':').map(Number); if (a !== id && b !== id) continue; const o = a === id ? b : a; if (!card(o)) continue;
+        if (f.accepted) out.friends.push({ player: card(o), ratings: { math: ratingsOf(o).math.rating, english: ratingsOf(o).english.rating }, online: online(o), playing: inMatch.get(o) ?? null });
+        else (f.requester === id ? out.outgoing : out.incoming).push(card(o)); }
+      for (const b of blocks) { const [x, y] = b.split('>').map(Number); if (x === id && card(y)) out.blocked.push(card(y)); }
+      return json(res, 200, out);
+    }
+    const fm = /^\/v1\/arena\/(friends|blocks)\/(\d+)$/.exec(url);
+    if (fm) {
+      const o = other(fm[2]); if (o === id) return err(res, 422, 'yourself', 'that\'s you'); if (!card(o)) return err(res, 404, 'not_found', 'no such player');
+      if (fm[1] === 'friends' && req.method === 'PUT') {
+        if (blockedEither(id, o)) return err(res, 403, 'blocked', 'one of you blocked the other');
+        const k = pairKey(id, o); const f = friendsOf.get(k);
+        if (f && !f.accepted && f.requester === o) f.accepted = true; else if (!f) friendsOf.set(k, { requester: id, accepted: false });
+        toPlayer(o, 'friends', {}); return json(res, 200, { relation: friendsOf.get(k).accepted ? 'friends' : 'requested' });
+      }
+      if (fm[1] === 'friends' && req.method === 'DELETE') { friendsOf.delete(pairKey(id, o)); toPlayer(o, 'friends', {}); return ok(); }
+      if (fm[1] === 'blocks' && req.method === 'PUT') { blocks.add(`${id}>${o}`); friendsOf.delete(pairKey(id, o)); toPlayer(o, 'friends', {}); return ok(); }
+      if (fm[1] === 'blocks' && req.method === 'DELETE') { blocks.delete(`${id}>${o}`); return ok(); }
+    }
+    if (url === '/v1/arena/rooms' && req.method === 'GET') {
+      const list = [...rooms.values()].sort((a, b) => b.created - a.created);
+      return json(res, 200, { mine: (() => { const r = list.find((x) => x.host === id); return r ? roomOut(r) : null; })(), open: list.filter((r) => r.open && !r.invited && r.host !== id && !blockedEither(id, r.host)).map(roomOut), invites: list.filter((r) => r.invited === id).map(roomOut) });
+    }
+    if (url === '/v1/arena/rooms' && req.method === 'POST') {
+      if (inMatch.has(id)) return json(res, 409, { error: { code: 'in_match', message: 'you are in a match being played', request_id: 'req_demo' }, match_id: inMatch.get(id) });
+      if (!['math', 'english'].includes(body.subject) || !['bullet', 'blitz', 'rapid', 'custom'].includes(body.format)) return err(res, 422, 'invalid_arena', 'math or english; a format');
+      if (body.invite != null && !mayChallenge(id, Number(body.invite))) return err(res, 403, 'not_accepting', 'they don\'t take challenges from you');
+      for (const [k, r] of rooms) if (r.host === id) rooms.delete(k);
+      const f = FORMATS.find((x) => x.code === body.format);
+      const r = { id: uuid(), code: Math.random().toString(36).slice(2, 8).toUpperCase(), host: id, invited: body.invite != null ? Number(body.invite) : null, subject: body.subject, format: body.format,
+        questions: f ? f.questions : body.questions || 5, seconds: f ? f.seconds : body.seconds || 60, best_of: body.best_of === 3 ? 3 : 1, topics: body.topics || [], open: !!body.open && body.invite == null, created: Date.now() };
+      rooms.set(r.id, r); if (r.invited) toPlayer(r.invited, 'challenge', { room: roomOut(r) });
+      return json(res, 201, roomOut(r));
+    }
+    if (url === '/v1/arena/rooms/join' && req.method === 'POST') {
+      const r = [...rooms.values()].find((x) => x.code === String(body.code || '').trim().toUpperCase());
+      if (!r || r.host === id || (r.invited && r.invited !== id) || blockedEither(id, r.host)) return err(res, 404, 'no_room', 'no room with that code');
+      if (inMatch.has(id)) return json(res, 409, { error: { code: 'in_match', message: 'you are in a match being played', request_id: 'req_demo' }, match_id: inMatch.get(id) });
+      rooms.delete(r.id);
+      const st = start({ subject: r.subject, format: r.format, questions: r.questions, seconds: r.seconds, best_of: r.best_of, topics: r.topics, kind: 'friendly', seats: [{ player: r.host }, { player: id }] });
+      if (st.error) return err(res, ...st.error);
+      toPlayer(r.host, 'room', { room_id: r.id, match_id: st.match.id }); return json(res, 200, view(st.match, 2));
+    }
+    const rm = /^\/v1\/arena\/rooms\/([^/]+)$/.exec(url);
+    if (rm && req.method === 'DELETE') { const r = rooms.get(rm[1]); if (!r || (r.host !== id && r.invited !== id)) return err(res, 404, 'no_room', 'no such room'); rooms.delete(r.id);
+      if (r.host === id && r.invited) toPlayer(r.invited, 'challenge', { room_id: r.id, closed: true }); else if (r.invited === id) toPlayer(r.host, 'room', { room_id: r.id, declined: true }); return ok(); }
+    if (url === '/v1/arena/live') {
+      return json(res, 200, { matches: [...matches.values()].filter((m) => m.status === 'playing' && !m.seats.some((s) => s.player && blockedEither(id, s.player))).map((m) => { const v = view(m, 0);
+        return { id: m.id, subject: m.subject, format: m.format, kind: m.kind, best_of: m.best_of, seats: v.seats, game: m.game, index: m.index, count: v.count, spectators: v.spectators, created_at: iso(m.created) }; }) });
+    }
+    if (url === '/v1/arena/chat' && req.method === 'GET') {
+      const unread = (key) => messages.filter((m) => m.channel === key && !m.deleted && m.player !== id && m.id > (reads.get(`${id}|${key}`) || 0)).length;
+      const last = (key) => { const l = messages.filter((m) => m.channel === key && !m.deleted).pop(); return l ? msgOut(l, id) : null; };
+      const fr = [...friendsOf].filter(([k, f]) => f.accepted && k.split(':').map(Number).includes(id)).map(([k]) => k.split(':').map(Number).find((x) => x !== id));
+      return json(res, 200, { chats: [{ channel: 'global', player: null, online: false, last: last('global'), unread: 0 }, ...fr.map((o) => ({ channel: `dm-${o}`, player: card(o), online: online(o), last: last(pairKey(id, o).replace(/^/, 'dm:')), unread: unread(`dm:${pairKey(id, o)}`) }))] });
+    }
+    const cm = /^\/v1\/arena\/chat\/([^/]+)(\/read)?$/.exec(url);
+    if (cm) {
+      const key = chanKey(cm[1], id); if (!key) return err(res, 404, 'not_found', 'no such chat');
+      if (key.startsWith('dm:')) { const o = Number(cm[1].slice(3)); if (!areFriends(id, o) || blockedEither(id, o)) return err(res, 403, 'not_friends', 'direct messages are between friends'); }
+      if (cm[2]) { reads.set(`${id}|${key}`, Math.max(reads.get(`${id}|${key}`) || 0, Number(body.last_id) || 0)); return ok(); }
+      if (req.method === 'GET') { const before = Number(q.get('before')) || Infinity; const list = messages.filter((m) => m.channel === key && !m.deleted && m.id < before && !(m.player && blockedEither(id, m.player))).slice(-50); return json(res, 200, { messages: list.map((m) => msgOut(m, id)) }); }
+      const text = String(body.body || '').trim(); if (!text || text.length > 500) return err(res, 422, 'invalid_arena', 'a message of 1 to 500 characters');
+      const times = (sent.get(id) || []).filter((t) => Date.now() - t < 10e3); if (times.length >= 5) return err(res, 429, 'slow_down', 'slow down a little'); sent.set(id, [...times, Date.now()]);
+      const m = { id: nextMsg++, channel: key, player: id, body: text, created: Date.now() }; messages.push(m); deliver(m); return json(res, 201, msgOut(m, id));
+    }
+    const mm = /^\/v1\/arena\/messages\/(\d+)$/.exec(url);
+    if (mm) { const m = messages.find((x) => x.id === Number(mm[1]) && x.player === id && !x.deleted); if (!m) return err(res, 404, 'not_found', 'no such message');
+      if (req.method === 'DELETE') { m.deleted = true; deliver(m); return ok(); }
+      m.body = String(body.body || '').trim().slice(0, 500); m.edited = Date.now(); deliver(m); return json(res, 200, msgOut(m, id)); }
+    if (url === '/v1/arena/reports' && req.method === 'POST') return ok();
+    return false;
+  }
 
   return {
     route(url, req, res, me, body, q) {
@@ -282,6 +393,7 @@ module.exports = function arena(ctx) {
         const before = q.get('before') ? Date.parse(q.get('before')) : Infinity;
         return json(res, 200, { matches: history.filter((m) => m.seats.some((s) => s.player === who) && m.finished < before).slice(0, 20).map((m) => summary(m, who)) });
       }
+      if (social(url, req, res, id, body, q) !== false) return true;
       if (url === '/v1/arena/leaderboard') {
         const subject = q.get('subject'); if (!['math', 'english'].includes(subject)) return err(res, 422, 'invalid_arena', 'subject is math or english');
         const text = (q.get('q') || '').toLowerCase(); const offset = Number(q.get('offset')) || 0;

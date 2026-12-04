@@ -86,6 +86,11 @@ const ArenaResult = page(() => import('@/screens/arena/Result'), 'Result');
 const ArenaReview = page(() => import('@/screens/arena/Review'), 'Review');
 const ArenaRanks = page(() => import('@/screens/arena/Ranks'), 'Ranks');
 const ArenaPlayer = page(() => import('@/screens/arena/Player'), 'Player');
+const ArenaRooms = page(() => import('@/screens/arena/Rooms'), 'Rooms');
+const ArenaLive = page(() => import('@/screens/arena/Live'), 'Live');
+const ArenaFriends = page(() => import('@/screens/arena/Friends'), 'Friends');
+const ArenaChat = page(() => import('@/screens/arena/Chat'), 'Chat');
+const ArenaWatch = lazy(() => import('@/screens/arena/Duel').then((m) => ({ default: () => <m.Duel spectator /> })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -141,6 +146,12 @@ export function App() {
                     <Route path="review/:id" element={<ArenaReview />} />
                     <Route path="ranks" element={<ArenaRanks />} />
                     <Route path="players/:id" element={<ArenaPlayer />} />
+                    <Route path="rooms" element={<ArenaRooms />} />
+                    <Route path="live" element={<ArenaLive />} />
+                    <Route path="watch/:id" element={<ArenaWatch />} />
+                    <Route path="friends" element={<ArenaFriends />} />
+                    <Route path="chat" element={<ArenaChat />} />
+                    <Route path="chat/:channel" element={<ArenaChat />} />
                     <Route path="*" element={<Navigate to="/arena" replace />} />
                   </Route>
                 </Route>

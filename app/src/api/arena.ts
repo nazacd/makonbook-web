@@ -178,3 +178,161 @@ export function useLeaderboard(subject: Subject, scope: 'global' | 'friends', q:
     queryFn: () => call(api.GET('/v1/arena/leaderboard', { params: { query: { subject, scope, q: q || undefined, offset } } })),
   });
 }
+
+// The social side (spec 32.6–32.8) ------------------------------------------
+
+export type ArenaHit = Schemas['ArenaHit'];
+export type ArenaFriendList = Schemas['ArenaFriendList'];
+export type ArenaRoom = Schemas['ArenaRoom'];
+export type ArenaRooms = Schemas['ArenaRooms'];
+export type RoomInput = Schemas['ArenaRoomInput'];
+export type ArenaLiveMatch = Schemas['ArenaLiveMatch'];
+export type ArenaMessage = Schemas['ArenaMessage'];
+export type ArenaChatEntry = Schemas['ArenaChatEntry'];
+export type ReportInput = Schemas['ArenaReportInput'];
+
+export const friendsKey = (person: string) => ['arena', person, 'friends'] as const;
+export const roomsKey = (person: string) => ['arena', person, 'rooms'] as const;
+export const chatsKey = (person: string) => ['arena', person, 'chats'] as const;
+export const messagesKey = (person: string, channel: string) => ['arena', person, 'messages', channel] as const;
+
+export function useSearchPlayers(q: string) {
+  const person = usePerson();
+  return useQuery({
+    queryKey: [...arenaKey(person), 'search', q],
+    enabled: q.trim().length >= 2,
+    placeholderData: (prev) => prev,
+    queryFn: async () => (await call(api.GET('/v1/arena/players', { params: { query: { q } } }))).players,
+  });
+}
+
+export function useFriends() {
+  const person = usePerson();
+  return useQuery({ queryKey: friendsKey(person), refetchInterval: 30_000, queryFn: () => call(api.GET('/v1/arena/friends')) });
+}
+
+/** Changes where the reader stands with a player; refreshes the lists and pages. */
+function useRelationChange<T>(fn: (id: number) => Promise<T>) {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: friendsKey(person) });
+      void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'player'] });
+      void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'search'] });
+      void queryClient.invalidateQueries({ queryKey: chatsKey(person) });
+    },
+  });
+}
+
+export const useBefriend = () => useRelationChange((id) => call(api.PUT('/v1/arena/friends/{id}', { params: { path: { id } } })));
+export const useUnfriend = () => useRelationChange((id) => call(api.DELETE('/v1/arena/friends/{id}', { params: { path: { id } } })));
+export const useBlock = () => useRelationChange((id) => call(api.PUT('/v1/arena/blocks/{id}', { params: { path: { id } } })));
+export const useUnblock = () => useRelationChange((id) => call(api.DELETE('/v1/arena/blocks/{id}', { params: { path: { id } } })));
+
+export function useRooms() {
+  const person = usePerson();
+  return useQuery({ queryKey: roomsKey(person), refetchInterval: 15_000, queryFn: () => call(api.GET('/v1/arena/rooms')) });
+}
+
+export function useOpenRoom() {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (input: RoomInput) => call(api.POST('/v1/arena/rooms', { body: input })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: roomsKey(person) }),
+  });
+}
+
+export function useJoinRoom() {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (code: string) => call(api.POST('/v1/arena/rooms/join', { body: { code } })),
+    onSuccess: (m) => {
+      queryClient.setQueryData(matchKey(person, m.id), m);
+      void queryClient.invalidateQueries({ queryKey: roomsKey(person) });
+    },
+  });
+}
+
+export function useCloseRoom() {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (id: string) => call(api.DELETE('/v1/arena/rooms/{id}', { params: { path: { id } } })),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: roomsKey(person) }),
+  });
+}
+
+export function useLive() {
+  const person = usePerson();
+  return useQuery({ queryKey: [...arenaKey(person), 'live'], refetchInterval: 10_000, queryFn: async () => (await call(api.GET('/v1/arena/live'))).matches });
+}
+
+export function useChats() {
+  const person = usePerson();
+  return useQuery({ queryKey: chatsKey(person), refetchInterval: 60_000, queryFn: async () => (await call(api.GET('/v1/arena/chat'))).chats });
+}
+
+/** A chat's newest 50 messages, oldest first; the stream adds to them. */
+export function useMessages(channel: string, enabled = true) {
+  const person = usePerson();
+  return useQuery({
+    queryKey: messagesKey(person, channel),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => (await call(api.GET('/v1/arena/chat/{channel}', { params: { path: { channel } } }))).messages,
+  });
+}
+
+/** Earlier messages, before the oldest one shown. */
+export function olderMessages(channel: string, before: number) {
+  return call(api.GET('/v1/arena/chat/{channel}', { params: { path: { channel }, query: { before } } })).then((r) => r.messages);
+}
+
+/** Puts a message (new, edited or deleted) into its chat's list. */
+export function mergeMessage(list: ArenaMessage[] | undefined, m: ArenaMessage): ArenaMessage[] | undefined {
+  if (!list) return list;
+  if (m.deleted) return list.filter((x) => x.id !== m.id);
+  const at = list.findIndex((x) => x.id === m.id);
+  if (at >= 0) return list.map((x) => (x.id === m.id ? m : x));
+  return [...list, m];
+}
+
+export function useSend(channel: string) {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (body: string) => call(api.POST('/v1/arena/chat/{channel}', { params: { path: { channel } }, body: { body } })),
+    onSuccess: (m) => queryClient.setQueryData<ArenaMessage[]>(messagesKey(person, channel), (list) => mergeMessage(list, m)),
+  });
+}
+
+export function useEditMessage(channel: string) {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: string }) => call(api.PATCH('/v1/arena/messages/{id}', { params: { path: { id } }, body: { body } })),
+    onSuccess: (m) => queryClient.setQueryData<ArenaMessage[]>(messagesKey(person, channel), (list) => mergeMessage(list, m)),
+  });
+}
+
+export function useDeleteMessage(channel: string) {
+  const queryClient = useQueryClient();
+  const person = usePerson();
+  return useMutation({
+    mutationFn: (id: number) => call(api.DELETE('/v1/arena/messages/{id}', { params: { path: { id } } })),
+    onSuccess: (_, id) => queryClient.setQueryData<ArenaMessage[]>(messagesKey(person, channel), (list) => list?.filter((x) => x.id !== id)),
+  });
+}
+
+export function markRead(channel: string, lastId: number) {
+  return call(api.POST('/v1/arena/chat/{channel}/read', { params: { path: { channel } }, body: { last_id: lastId } }));
+}
+
+export function useReport() {
+  return useMutation({ mutationFn: (input: ReportInput) => call(api.POST('/v1/arena/reports', { body: input })) });
+}
