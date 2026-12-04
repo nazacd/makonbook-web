@@ -71,6 +71,10 @@ export function describeError(error: unknown): string {
       return 'Google sign-in isn’t available right now. Use your phone number.';
     case 'no_account':
       return 'No SATMAKON account has this number. Create one instead.';
+    case 'rating_closed':
+      return 'This lesson’s time to be rated is over.';
+    case 'not_lesson_day':
+      return 'The group has no lesson on that day.';
     case 'enrolled_only':
       return 'This is for SATMAKON students. Enrol at SATMAKON and it opens for you.';
     default:

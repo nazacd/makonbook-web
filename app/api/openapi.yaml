@@ -464,12 +464,19 @@ paths:
         Google sends the browser back to `/v1/auth/google/callback` on the
         web's origin (`WEB_ORIGIN`), which redirects to the web's
         `/auth/google` page.
+
+        The phone app opens this address in the phone's browser, on the web's
+        origin (`web_origin` in `/v1/app/config`: the cookie must be set where
+        the callback is read), with `return=app`; the callback then ends in a
+        link into the app instead.
       operationId: googleStart
       tags: [accounts]
       parameters:
         - name: return
           in: query
-          description: A path on the web's origin to go back to afterwards (anything else becomes `/`)
+          description: |
+            A path on the web's origin to go back to afterwards, or `app`:
+            back into the phone app. Anything else becomes `/`.
           schema: { type: string, example: /practice }
       responses:
         "302": { description: To Google }
@@ -487,6 +494,13 @@ paths:
         the ticket is single-use and good for 10 minutes, for
         `/v1/auth/google/ticket` — or `#error=google_denied` (cancelled at
         Google) or `#error=google_failed` (anything else).
+
+        Started with `return=app`: instead of the redirect, a small page
+        (`200`, HTML, not cached) that opens
+        `makonbookmobile://auth/google?ticket=<ticket>` (or `?error=…`, the
+        same two codes) by itself and offers it as a button, since browsers
+        don't always follow a redirect into another app. The ticket is traded
+        the same way.
       operationId: googleCallback
       tags: [accounts]
       parameters:
@@ -494,6 +508,9 @@ paths:
         - { name: state, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
+        "200":
+          description: "Started with `return=app`: a page that opens the phone app"
+          content: { text/html: { schema: { type: string } } }
         "302": { description: To the web's /auth/google page }
         "503":
           description: "`google_unavailable`"
@@ -531,6 +548,50 @@ paths:
           description: "`invalid_ticket`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
+  /v1/auth/apple:
+    post:
+      summary: Sign in with Apple (the phone app on iPhones)
+      description: |
+        No browser and no ticket: iOS shows Apple's own sheet and gives the
+        app an identity token (a JWT signed by Apple), sent here as it is.
+        Checked: Apple's signature (its published keys), issuer
+        `https://appleid.apple.com`, audience (the app's bundle id,
+        `APPLE_CLIENT_ID`), expiry. Then it always signs in: the Apple account
+        linked to someone active; else whoever active has its (verified)
+        email, with Apple linked to them; else a new registered student with
+        no phone (the names sent here, the email if Apple shared one, Apple
+        linked). Apple gives the names to the app only the first time, and
+        never in the token, so the app passes them on; without them the name
+        comes from the email, or is "Student". The email may be Apple's
+        private relay address.
+      operationId: appleSignIn
+      tags: [accounts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identity_token]
+              properties:
+                identity_token: { type: string, description: "Apple's identity token (`identityToken` of the credential)" }
+                first_name: { type: string, maxLength: 400, description: "The given name Apple handed the app, if it did" }
+                last_name: { type: string, maxLength: 400, description: "The family name Apple handed the app, if it did" }
+                device_id: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginResponse" }
+        "400": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_ticket`: the token didn't check out (forged, expired, for another app)"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503":
+          description: "`apple_unavailable`: Sign in with Apple isn't configured"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
   /v1/auth/telegram/start:
     post:
       summary: Start Telegram sign-in (OpenID Connect); answers the address to send the browser to
@@ -551,7 +612,7 @@ paths:
               required: [purpose]
               properties:
                 purpose: { type: string, enum: [signin, verify] }
-                return: { type: string, description: "A path on the web's origin to go back to (anything else becomes `/`)", example: /practice }
+                return: { type: string, description: "A path on the web's origin to go back to, or `app`: back into the phone app (anything else becomes `/`)", example: /practice }
       responses:
         "200":
           description: The address at oauth.telegram.org
@@ -582,6 +643,13 @@ paths:
         single-use ticket for 5 minutes. Then redirects to
         `WEB_ORIGIN/auth/telegram?ticket=<ticket>&purpose=signin|verify&return=<path>`,
         or `?error=telegram_denied` (declined) / `?error=telegram_failed`.
+
+        Started with `return: "app"`: instead of the redirect, a small page
+        (`200`, HTML, not cached) that opens the phone app by itself and
+        offers the link as a button: `makonbookmobile://auth/telegram?ticket=<ticket>`
+        for `signin`, `makonbookmobile://phone?ticket=<ticket>` for `verify`,
+        or the same with `?error=…` (the same two codes). The tickets are
+        traded the same way.
       operationId: telegramCallback
       tags: [accounts]
       parameters:
@@ -589,6 +657,9 @@ paths:
         - { name: state, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
+        "200":
+          description: "Started with `return: \"app\"`: a page that opens the phone app"
+          content: { text/html: { schema: { type: string } } }
         "302": { description: To the web's /auth/telegram page }
         "503":
           description: "`telegram_unavailable`"
@@ -884,6 +955,27 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Profile" }
         "401": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete your own account, for good
+      description: |
+        For an account the person made themselves (`status: registered`),
+        with or without a phone or a password of their own. Removes every way
+        in (password, email, the Google, Apple and Telegram links, the photo,
+        every session) and everything the student did (attempts, reviews,
+        games, decks, goals, roadmaps, XP…). There is no way back; the email,
+        number and linked accounts are free for a new account afterwards.
+        SAT MAKON's own students and teachers (`status: enrolled`, teachers)
+        get `403 school_account`: they are in the school's records and only
+        the office removes them.
+      operationId: deleteMe
+      tags: [accounts]
+      security: [{ bearer: [] }]
+      responses:
+        "204": { description: Deleted; the token no longer works }
+        "401": { $ref: "#/components/responses/Error" }
+        "403":
+          description: "`school_account`: the account is SAT MAKON's, ask the office"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /v1/teacher/lessons:
     get:
@@ -2743,6 +2835,180 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Gamification" } } }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /v1/me/rating:
+    get:
+      summary: The student's rating for a month, with the board
+      description: |
+        Spec 29. Teachers rate each lesson on five things; a month's ratings
+        make a figure per group (each new rating weighs `rules.alpha`), and
+        the groups with at least `rules.min_ratings` ratings count. With
+        `rules.min_groups` such groups the student has a place on the board,
+        which shows the first `rules.top` by a first name and an initial.
+        Enrolled students only: a registered account answers 403
+        `enrolled_only`.
+      operationId: myRating
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }, description: "YYYY-MM in school time; this month without it" }
+      responses:
+        "200":
+          description: The month
+          content: { application/json: { schema: { $ref: "#/components/schemas/MyRating" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/rating/board:
+    get:
+      summary: A month's board, for teachers
+      operationId: ratingBoard
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" } }
+      responses:
+        "200":
+          description: The board
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [month, rules, participants, board]
+                properties:
+                  month: { type: string }
+                  rules: { $ref: "#/components/schemas/RatingRules" }
+                  participants: { type: integer, description: "How many have a place" }
+                  board: { type: array, items: { $ref: "#/components/schemas/RatingBoardRow" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/rating/missed:
+    get:
+      summary: A teacher's fines for ratings that were due and not given
+      description: |
+        Spec 29.8. Each is one student of one lesson. A fine of a lesson with
+        several teachers is split between them (`share_uzs`).
+      operationId: missedRatings
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }, description: "YYYY-MM in school time; this month without it" }
+      responses:
+        "200":
+          description: The month's fines, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [month, rules, items, open_uzs]
+                properties:
+                  month: { type: string }
+                  rules: { $ref: "#/components/schemas/RatingRules" }
+                  open_uzs: { type: integer, description: "This teacher's share of the fines not waived" }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, date, group_id, group_name, student_name, status, share_uzs]
+                      properties:
+                        id: { type: integer }
+                        date: { type: string, format: date }
+                        group_id: { type: integer }
+                        group_name: { type: string }
+                        student_name: { type: string }
+                        status: { type: string, enum: [open, waived] }
+                        share_uzs: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/ratings:
+    get:
+      summary: A group's lesson to rate
+      description: |
+        The group's students now, each with that lesson's rating if there is
+        one, what the app's attendance says of the lesson (to suggest a score
+        from) and the student's month in this group. A lesson can be rated on
+        its own day and for `rules.edit_days` after (by default none: until
+        midnight, school time), and only on a day the group has a lesson;
+        anything else reads with `editable` false. Opening today's sheet of a
+        lesson that must be rated writes what is due for it. 403 for a group
+        the teacher doesn't teach.
+      operationId: ratingSheet
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: query, required: false, schema: { type: string, format: date }, description: "The lesson's date in school time; today without it" }
+      responses:
+        "200":
+          description: The sheet
+          content: { application/json: { schema: { $ref: "#/components/schemas/RatingSheet" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/ratings/{date}:
+    put:
+      summary: Save a lesson's ratings
+      description: |
+        New ratings and changed ones, any number of the group's students at
+        once; the rest stay as they are. A student rated for the first time
+        for that lesson gets a notification. 422 `invalid_rating` for a score
+        that isn't 0 to 10 in halves, a comment over 500 characters or a
+        student not in the group; 409 `rating_closed` for a lesson in the
+        future or past its time; 409 `not_lesson_day` for a day the group has
+        no lesson on.
+      operationId: saveRatings
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ratings]
+              properties:
+                ratings:
+                  type: array
+                  minItems: 1
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/RatingScores"
+                      - type: object
+                        required: [client_id]
+                        properties:
+                          client_id: { type: integer }
+                          comment: { type: string, maxLength: 500, default: "" }
+      responses:
+        "200":
+          description: The sheet as it is now
+          content: { application/json: { schema: { $ref: "#/components/schemas/RatingSheet" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/ratings/{date}/{client_id}:
+    delete:
+      summary: Take back one student's rating for a lesson
+      description: While the lesson can still be changed (409 `rating_closed` after, `not_lesson_day` for a day without a lesson). 404 if there was none.
+      operationId: removeRating
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+        - { name: client_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /v1/me/room:
     get:
       summary: Mako's room, what is placed in it and what can be
@@ -2886,6 +3152,63 @@ paths:
           description: "`invalid_answers`: a question that isn't the assessment's, or an answer over 32 characters"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
+  /v1/me/assessments/{id}/reports:
+    post:
+      summary: Report an issue with a question of a set (students)
+      description: |
+        "Report an issue" from a set of bank questions (a practice set,
+        homework, a level check, a competition): as `POST /v1/practice/reports`
+        for a test's question, with the set and the question instead of a
+        test and a place. The device makes the id: sending it again answers
+        200 with the same id. The set must be the student's own and the
+        question one of its questions. The admins see it in the panel, next
+        to the reports from tests.
+      operationId: sendSetReport
+      tags: [practice]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid }, description: The assessment's id }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, question_id, kind]
+              properties:
+                id: { type: string, format: uuid }
+                question_id: { type: string, format: uuid }
+                kind: { type: string, enum: [question, technical] }
+                reason:
+                  type: [string, "null"]
+                  enum: [answer_key_wrong, typo, unclear, image_broken, formatting, other, null]
+                text: { type: string, maxLength: 2000, default: "" }
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        "200":
+          description: Stored before (a repeat)
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403":
+          description: "`forbidden`: not a student"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "404":
+          description: "`not_found`: no such set of the student's"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "409":
+          description: "`report_id_taken`: another student sent a report with this id"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_report`: a value is wrong (the message says which), neither a reason nor a text, or the question isn't one of the set's"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
   /v1/me/assessments/{id}/submit:
     post:
       summary: Submit and grade
@@ -2930,7 +3253,7 @@ paths:
         changes only when an import changes something.
       operationId: listUniversities
       tags: [universities]
-      security: [{ bearer: [] }]
+      security: []
       responses:
         "200":
           description: The universities
@@ -2951,7 +3274,7 @@ paths:
         chosen it).
       operationId: getUniversity
       tags: [universities]
-      security: [{ bearer: [] }]
+      security: []
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, example: imperial-college-london } }
       responses:
@@ -3656,6 +3979,26 @@ paths:
                   groups: { type: array, items: { type: object, additionalProperties: true } }
         "401": { $ref: "#/components/responses/Error" }
 
+  /v1/parent/rating:
+    get:
+      summary: The child's month of teachers' ratings and term grades
+      description: |
+        Spec 29.11. What the student sees at `GET /v1/me/rating` (the figure
+        and the place, the five things, the groups, each lesson with its
+        comment, the term grades), with `board` always empty: a parent sees
+        their child, not the other children.
+      operationId: parentRating
+      tags: [parents]
+      security: [{ parent: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }, description: "YYYY-MM in school time; this month without it" }
+      responses:
+        "200":
+          description: The child's month
+          content: { application/json: { schema: { $ref: "#/components/schemas/MyRating" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
   /v1/parent/reports:
     get:
       summary: This phone's reports about the child, newest first
@@ -3748,6 +4091,358 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422": { $ref: "#/components/responses/Error" }
 
+  /v1/admin/rating/settings:
+    get:
+      summary: The rating's rules
+      operationId: adminRatingSettings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The rules
+          content: { application/json: { schema: { $ref: "#/components/schemas/RatingSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Change the rating's rules (super admins)
+      description: |
+        Spec 29.6. They apply from now: to the months as they are computed,
+        and to what closes and is fined afterwards. 422 `invalid_rating` for
+        a value out of range.
+      operationId: adminSaveRatingSettings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RatingSettings" } } }
+      responses:
+        "200":
+          description: The rules as saved
+          content: { application/json: { schema: { $ref: "#/components/schemas/RatingSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/groups:
+    get:
+      summary: The groups with lessons, whether they must be rated, and their lesson days
+      description: |
+        Spec 29.7. A group's lesson days are its schedule's (from HolliHop),
+        with the changes made here: a day cancelled or a lesson added. A
+        group that is `required` has ratings due for its first lessons of
+        each week.
+      operationId: adminRatingGroups
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: office_id, in: query, required: false, schema: { type: integer }, description: "One of the admin's branches" }
+      responses:
+        "200":
+          description: The groups of the admin's branches, by branch and name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [today, groups]
+                properties:
+                  today: { type: string, format: date, description: "The school's date" }
+                  groups: { type: array, items: { $ref: "#/components/schemas/AdminRatingGroup" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/groups/{id}:
+    put:
+      summary: Switch a group's lessons to "must be rated", or back
+      operationId: adminSetRatingRequired
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [required]
+              properties:
+                required: { type: boolean }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/groups/{id}/exceptions/{date}:
+    put:
+      summary: Cancel a group's lesson on a day, or add one
+      description: |
+        Today and later days only (422 `invalid_rating` for a past one: its
+        fines are waived instead). A cancelled lesson can't be rated and
+        nothing is due for it; an added one is a lesson day like any other.
+      operationId: adminSetRatingException
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [cancelled, added] }
+                reason: { type: string, maxLength: 220, default: "" }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Take a change to a group's lesson days back
+      operationId: adminDeleteRatingException
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: date, in: path, required: true, schema: { type: string, format: date } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/report:
+    get:
+      summary: A month of ratings due, given and missed, with the fines
+      operationId: adminRatingReport
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }, description: "YYYY-MM in school time; this month without it" }
+        - { name: office_id, in: query, required: false, schema: { type: integer }, description: "One of the admin's branches" }
+      responses:
+        "200":
+          description: The month, for the admin's branches
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminRatingReport" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/penalties.csv:
+    get:
+      summary: A month's fines as a sheet a spreadsheet opens
+      description: A line a fine, then a line a teacher with what they are to pay. UTF-8 with a byte-order mark.
+      operationId: adminRatingPenaltiesCsv
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: month, in: query, required: false, schema: { type: string, pattern: "^\\d{4}-\\d{2}$" }, description: "YYYY-MM in school time; this month without it" }
+        - { name: office_id, in: query, required: false, schema: { type: integer }, description: "One of the admin's branches" }
+      responses:
+        "200":
+          description: The sheet
+          content: { text/csv: { schema: { type: string } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/penalties/{id}/review:
+    post:
+      summary: Waive a fine, or open it again
+      operationId: adminReviewRatingPenalty
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [open, waived] }
+                note: { type: string, maxLength: 500, default: "" }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/settle:
+    post:
+      summary: Fine what has closed now, without waiting for the worker
+      operationId: adminSettleRatings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      responses:
+        "200":
+          description: How many fines are new
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fines]
+                properties:
+                  fines: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/hidden:
+    get:
+      summary: The students kept off the board; with q, students found by name
+      operationId: adminRatingHidden
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string }, description: "Part of a name, two letters or more: then the answer is the students found, hidden or not" }
+        - { name: office_id, in: query, required: false, schema: { type: integer }, description: "One of the admin's branches" }
+      responses:
+        "200":
+          description: Students of the admin's branches
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [students]
+                properties:
+                  students:
+                    type: array
+                    items:
+                      type: object
+                      required: [client_id, first_name, last_name, hidden, hidden_by, hidden_at]
+                      properties:
+                        client_id: { type: integer }
+                        first_name: { type: string }
+                        last_name: { type: string }
+                        hidden: { type: boolean }
+                        hidden_by: { type: [string, "null"] }
+                        hidden_at: { type: [string, "null"], format: date-time }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/hidden/{client_id}:
+    put:
+      summary: Keep a student off the board, or let them back
+      description: They keep their own figure and see that they aren't shown.
+      operationId: adminSetRatingHidden
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: client_id, in: path, required: true, schema: { type: integer } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hidden]
+              properties:
+                hidden: { type: boolean }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/term-grades:
+    get:
+      summary: A group's students with one term's grades
+      operationId: adminTermGrades
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: group_id, in: query, required: true, schema: { type: integer } }
+        - { name: year, in: query, required: true, schema: { type: string }, description: "The academic year, like 2026/2027" }
+        - { name: term, in: query, required: true, schema: { type: string, enum: [midterm, final] } }
+      responses:
+        "200":
+          description: The group's students now
+          content: { application/json: { schema: { $ref: "#/components/schemas/TermGradeSheet" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Enter a term's grades of a group
+      description: |
+        Spec 30. All out of the same `maximum` and awarded on the same day;
+        a null score takes a grade away; students left out stay as they are.
+        422 `invalid_rating` for a score out of range, a student not in the
+        group or a date ahead.
+      operationId: adminSaveTermGrades
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [group_id, academic_year, term, maximum, awarded_on, grades]
+              properties:
+                group_id: { type: integer }
+                academic_year: { type: string }
+                term: { type: string, enum: [midterm, final] }
+                maximum: { type: integer, minimum: 1, maximum: 1600 }
+                awarded_on: { type: string, format: date }
+                grades:
+                  type: array
+                  items:
+                    type: object
+                    required: [client_id, score]
+                    properties:
+                      client_id: { type: integer }
+                      score: { type: [number, "null"] }
+      responses:
+        "200":
+          description: The sheet as it is now
+          content: { application/json: { schema: { $ref: "#/components/schemas/TermGradeSheet" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/reports/activity:
+    get:
+      summary: How many people use the platform
+      description: |
+        Spec 31. Different people who were signed in and used it: today, in
+        the last 15 and 30 days, in the month before this one, and each of
+        the last 30 days by kind. A parent counts by their child. Counted
+        from the day this was deployed; the whole school, not by branch.
+      operationId: adminActivityReport
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [today, last_15, last_30, previous_month, previous_count, days]
+                properties:
+                  today: { type: integer }
+                  last_15: { type: integer }
+                  last_30: { type: integer }
+                  previous_month: { type: string, description: "YYYY-MM" }
+                  previous_count: { type: integer }
+                  days:
+                    type: array
+                    description: The last 30 days, newest first
+                    items:
+                      type: object
+                      required: [date, students, teachers, parents, total]
+                      properties:
+                        date: { type: string, format: date }
+                        students: { type: integer }
+                        teachers: { type: integer }
+                        parents: { type: integer }
+                        total: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
   /v1/admin/parent-codes:
     get:
       summary: Find a student's parent code (for a parent who asks the office)
@@ -4203,6 +4898,53 @@ paths:
                         type: array
                         description: The test's questions in order (each with its `position`)
                         items: { $ref: "#/components/schemas/PracticeQuestionSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/practice/tests/{code}/approval:
+    post:
+      summary: Apply the AI's fixes to the test's questions and approve them (editors)
+      description: |
+        An editor's "Apply fix, Save, Approve" for every question of the test
+        still in review, in the editor's name. A question nobody has edited
+        (version 1) first gets the AI's fix from this test's review (the fix
+        step's `fix`, else the first review's `proposed_fix`), saved as a
+        version of its own with source `ai_fix`; a question somebody already
+        edited is approved as it stands. Left in review and listed in `left`:
+        a red or yellow question the AI has no fix for, one where the fix
+        asks for a person (`needs_person`), a fix that can't be applied
+        whole, and a question that fails the checks a save runs. Safe to
+        send again: approved questions are skipped.
+      operationId: adminPracticeApproveTest
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: code, in: path, required: true, schema: { type: string }, description: "e.g. DAY12" }
+      responses:
+        "200":
+          description: What was done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [approved, fixed, left]
+                properties:
+                  approved: { type: integer, description: Questions approved by this call }
+                  fixed: { type: integer, description: "Of those, the ones whose AI fix was applied first" }
+                  left:
+                    type: array
+                    description: Questions still in review, in the test's order
+                    items:
+                      type: object
+                      required: [id, subject, module, position, reason]
+                      properties:
+                        id: { type: string, format: uuid }
+                        subject: { type: string, enum: [english, math] }
+                        module: { type: integer }
+                        position: { type: integer }
+                        reason: { type: string, description: Why it was left, in words for the editor }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -5200,6 +5942,12 @@ components:
         university_id:
           type: [string, "null"]
           description: "The dream university (spec 24.3): a listed university's id; left out or null keeps the one already chosen"
+        placement:
+          type: object
+          description: "Where the phone app's quick check put them (spec 22.3): the level of a subject they have no score for"
+          properties:
+            math: { type: string, enum: [foundation, pre-sat, advanced] }
+            english: { type: string, enum: [foundation, pre-sat, advanced] }
 
     Onboarding:
       allOf:
@@ -5964,6 +6712,289 @@ components:
         seconds: { type: integer }
         me: { type: boolean }
 
+    RatingScores:
+      type: object
+      description: The five things a lesson is rated on, each 0 to 10 in halves
+      required: [homework, progress, activity, attendance, behavior]
+      properties:
+        homework: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+        progress: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+        activity: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+        attendance: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+        behavior: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+    RatingRules:
+      type: object
+      description: The rating's rules as they are now (super admins change them, spec 29.6)
+      required: [alpha, min_ratings, min_groups, top, edit_days, required_per_week, fine_uzs]
+      properties:
+        alpha: { type: number, description: "The weight of the newest rating in a group's month figure" }
+        min_ratings: { type: integer, description: "Ratings in a group in the month for the group to count" }
+        min_groups: { type: integer, description: "Groups that count, to have a place on the board" }
+        top: { type: integer, description: "Places the board shows" }
+        edit_days: { type: integer, description: "Days after a lesson's own day that it can still be rated or changed (0: that day only)" }
+        required_per_week: { type: integer, description: "A required group's first lessons of the week that must be rated" }
+        fine_uzs: { type: integer, description: "The fine for a rating that was due and not given" }
+    RatingBoardRow:
+      type: object
+      required: [rank, name, rating, ratings, me]
+      properties:
+        rank: { type: integer, minimum: 1 }
+        name: { type: string, description: "A first name and the surname's initial" }
+        rating: { type: number }
+        ratings: { type: integer, description: "How many ratings in the month" }
+        me: { type: boolean }
+    RatingGroup:
+      type: object
+      required: [group_id, group_name, rating, ratings, qualifies]
+      properties:
+        group_id: { type: integer }
+        group_name: { type: string }
+        rating: { type: number, description: "The month's running figure in this group" }
+        ratings: { type: integer }
+        qualifies: { type: boolean, description: "Enough ratings for the group to count" }
+    MyRating:
+      type: object
+      required: [month, months, rules, mine, participants, board, history, term_grades]
+      properties:
+        term_grades: { type: array, description: "Every official term result (spec 30), newest first", items: { $ref: "#/components/schemas/TermGrade" } }
+        month: { type: string, description: "YYYY-MM" }
+        months: { type: array, items: { type: string }, description: "The months with ratings, newest first, always with this one and the current one" }
+        rules: { $ref: "#/components/schemas/RatingRules" }
+        mine:
+          type: object
+          required: [rating, rank, eligible, hidden, ratings, criteria, groups]
+          properties:
+            rating: { type: [number, "null"], description: "The mean of the groups that count (of all of them while none does); null with no ratings" }
+            rank: { type: [integer, "null"], description: "Null until enough groups count, and for a student kept off the board" }
+            eligible: { type: boolean }
+            hidden: { type: boolean, description: "An admin keeps this student off the board (29.10)" }
+            ratings: { type: integer }
+            criteria:
+              description: The month's mean of each of the five; null with no ratings
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/RatingScores"
+            groups: { type: array, items: { $ref: "#/components/schemas/RatingGroup" } }
+        participants: { type: integer }
+        board: { type: array, items: { $ref: "#/components/schemas/RatingBoardRow" } }
+        history:
+          type: array
+          description: The month's ratings, newest first
+          items:
+            allOf:
+              - $ref: "#/components/schemas/RatingScores"
+              - type: object
+                required: [id, date, group_id, group_name, teacher_name, mean, comment]
+                properties:
+                  id: { type: integer }
+                  date: { type: string, format: date }
+                  group_id: { type: integer }
+                  group_name: { type: string }
+                  teacher_name: { type: string }
+                  mean: { type: number }
+                  comment: { type: string }
+    RatingSheet:
+      type: object
+      required: [group, date, lesson, editable, closes_on, required, rules, window, lesson_days, rated_days, students]
+      properties:
+        lesson: { type: boolean, description: "The group has a lesson on that day: its schedule, with the admins' changes" }
+        closes_on: { type: string, format: date, description: "The last day the lesson can be rated or changed, until its midnight in school time" }
+        required: { type: boolean, description: "This lesson must be rated: a required group, one of its first lessons of the week (29.7)" }
+        rules: { $ref: "#/components/schemas/RatingRules" }
+        group:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        date: { type: string, format: date }
+        editable: { type: boolean, description: "A lesson day, not in the future and not yet closed" }
+        window:
+          type: object
+          description: The days the sheet lists to look at (the last week)
+          required: [from, to]
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+        lesson_days: { type: array, items: { type: string, format: date }, description: "The days in the window the group has a lesson on" }
+        rated_days:
+          type: array
+          description: The days of the last five weeks with ratings
+          items:
+            type: object
+            required: [date, students]
+            properties:
+              date: { type: string, format: date }
+              students: { type: integer }
+        students:
+          type: array
+          items:
+            type: object
+            required: [client_id, first_name, last_name, attendance, rating, due, month]
+            properties:
+              due: { type: boolean, description: "This student's rating is one of those that must be given" }
+              client_id: { type: integer }
+              first_name: { type: string }
+              last_name: { type: string }
+              attendance: { type: [string, "null"], enum: [present, late, absent, null], description: "The app's attendance for that lesson, if it was taken" }
+              rating:
+                oneOf:
+                  - type: "null"
+                  - allOf:
+                      - $ref: "#/components/schemas/RatingScores"
+                      - type: object
+                        required: [comment, teacher_name, updated_at]
+                        properties:
+                          comment: { type: string }
+                          teacher_name: { type: string }
+                          updated_at: { type: string, format: date-time }
+              month:
+                type: object
+                description: The student's month in this group
+                required: [rating, ratings]
+                properties:
+                  rating: { type: [number, "null"] }
+                  ratings: { type: integer }
+    TermGrade:
+      type: object
+      description: An official term result of a group (spec 30)
+      required: [group_id, group_name, academic_year, term, score, maximum, percent, awarded_on]
+      properties:
+        group_id: { type: integer }
+        group_name: { type: string }
+        academic_year: { type: string, description: "Like 2026/2027" }
+        term: { type: string, enum: [midterm, final] }
+        score: { type: number }
+        maximum: { type: integer }
+        percent: { type: integer }
+        awarded_on: { type: string, format: date }
+    TermGradeSheet:
+      type: object
+      required: [group, academic_year, term, students]
+      properties:
+        group:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        academic_year: { type: string }
+        term: { type: string, enum: [midterm, final] }
+        students:
+          type: array
+          items:
+            type: object
+            required: [client_id, first_name, last_name, score, maximum, awarded_on, updated_by, updated_at]
+            properties:
+              client_id: { type: integer }
+              first_name: { type: string }
+              last_name: { type: string }
+              score: { type: [number, "null"] }
+              maximum: { type: [integer, "null"] }
+              awarded_on: { type: [string, "null"], format: date }
+              updated_by: { type: [string, "null"] }
+              updated_at: { type: [string, "null"], format: date-time }
+    RatingSettings:
+      type: object
+      required: [alpha, min_ratings, min_groups, top, edit_days, required_per_week, fine_uzs, reminder_hour, updated_by, updated_at]
+      properties:
+        alpha: { type: number, exclusiveMinimum: 0, maximum: 1, description: "The weight of the newest rating in a group's month figure" }
+        min_ratings: { type: integer, minimum: 1, maximum: 31 }
+        min_groups: { type: integer, minimum: 1, maximum: 10 }
+        top: { type: integer, minimum: 3, maximum: 200 }
+        edit_days: { type: integer, minimum: 0, maximum: 14 }
+        required_per_week: { type: integer, minimum: 1, maximum: 7 }
+        fine_uzs: { type: integer, minimum: 0 }
+        reminder_hour: { type: integer, minimum: 0, maximum: 23, description: "School time" }
+        updated_by: { type: string }
+        updated_at: { type: string, format: date-time }
+    AdminRatingGroup:
+      type: object
+      required: [id, name, office, required, updated_by, weekdays, teachers, week, exceptions]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        office: { type: string }
+        required: { type: boolean }
+        updated_by: { type: string, description: "Who switched it last; empty if never" }
+        weekdays: { type: array, items: { type: string, enum: [mon, tue, wed, thu, fri, sat, sun] }, description: "Its schedule's weekdays now" }
+        teachers: { type: array, items: { type: string } }
+        week:
+          type: array
+          description: This week's lessons, after the changes
+          items:
+            type: object
+            required: [date, mandatory]
+            properties:
+              date: { type: string, format: date }
+              mandatory: { type: boolean, description: "One of the first lessons of the week: rated or fined, when the group is required" }
+        exceptions:
+          type: array
+          description: Changes to its lesson days from a week ago on
+          items:
+            type: object
+            required: [date, action, reason, created_by]
+            properties:
+              date: { type: string, format: date }
+              action: { type: string, enum: [cancelled, added] }
+              reason: { type: string }
+              created_by: { type: string }
+    AdminRatingReport:
+      type: object
+      required: [month, fine_uzs, days, teachers, penalties, totals]
+      properties:
+        month: { type: string }
+        fine_uzs: { type: integer, description: "The fine as it is set now" }
+        days:
+          type: array
+          description: Newest first; cancelled lessons are left out
+          items:
+            type: object
+            required: [date, expected, completed, missed]
+            properties:
+              date: { type: string, format: date }
+              expected: { type: integer }
+              completed: { type: integer }
+              missed: { type: integer }
+        teachers:
+          type: array
+          description: The most to pay first. A fine of a lesson with several teachers is split between them.
+          items:
+            type: object
+            required: [teacher_id, name, fines, open, open_uzs]
+            properties:
+              teacher_id: { type: integer }
+              name: { type: string }
+              fines: { type: integer }
+              open: { type: integer, description: "Not waived" }
+              open_uzs: { type: integer }
+        penalties:
+          type: array
+          items:
+            type: object
+            required: [id, date, group_id, group_name, office, student_name, teachers, amount_uzs, status, reviewed_by, reviewed_at, note]
+            properties:
+              id: { type: integer }
+              date: { type: string, format: date }
+              group_id: { type: integer }
+              group_name: { type: string }
+              office: { type: string }
+              student_name: { type: string }
+              teachers: { type: array, items: { type: string } }
+              amount_uzs: { type: integer }
+              status: { type: string, enum: [open, waived] }
+              reviewed_by: { type: [string, "null"] }
+              reviewed_at: { type: [string, "null"], format: date-time }
+              note: { type: string }
+        totals:
+          type: object
+          required: [expected, completed, missed, open_uzs, waived_uzs]
+          properties:
+            expected: { type: integer }
+            completed: { type: integer }
+            missed: { type: integer }
+            open_uzs: { type: integer }
+            waived_uzs: { type: integer }
     Room:
       type: object
       required: [level, items_unlocked, items_total, slots]
@@ -6233,7 +7264,7 @@ components:
       required: [id, kind, title, body, link, created_at, read_at]
       properties:
         id: { type: integer }
-        kind: { type: string, enum: [assignment] }
+        kind: { type: string, enum: [assignment, rating], description: "rating: a teacher rated a lesson (spec 29)" }
         title: { type: string }
         body: { type: string }
         link: { type: [string, "null"], description: "A path in the web app, e.g. /homework" }
@@ -6241,23 +7272,34 @@ components:
         read_at: { type: [string, "null"], format: date-time }
 
     AdminPracticeReport:
-      allOf:
-        - $ref: "#/components/schemas/PracticeQuestionRef"
-        - type: object
-          required: [id, test_title, kind, reason, text, status, created_at, resolved_at, resolved_by, student]
-          properties:
-            id: { type: string, format: uuid }
-            test_title: { type: string, description: Empty if the test is gone }
-            kind: { type: string, enum: [question, technical] }
-            reason:
-              type: [string, "null"]
-              enum: [answer_key_wrong, typo, unclear, image_broken, formatting, other, null]
-            text: { type: string }
-            status: { type: string, enum: [open, resolved] }
-            created_at: { type: string, format: date-time }
-            resolved_at: { type: [string, "null"], format: date-time }
-            resolved_by: { type: [string, "null"], description: The admin's name }
-            student: { $ref: "#/components/schemas/PracticeStudent" }
+      type: object
+      description: |
+        A report from a test's question (`test`, `version`, `module` and
+        `position` say where; `set_kind` is null) or from a set of bank
+        questions (`set_kind` says which kind; the four are null).
+      required: [id, test_title, test, version, subject, module, position, question_id, set_kind, kind, reason, text, status, created_at, resolved_at, resolved_by, student]
+      properties:
+        id: { type: string, format: uuid }
+        test_title: { type: string, description: "Empty if the test is gone, or the report is from a set" }
+        test: { type: [string, "null"], description: The test's code }
+        version: { type: [integer, "null"] }
+        subject: { type: string, enum: [english, math] }
+        module: { type: [integer, "null"], enum: [1, 2, null] }
+        position: { type: [integer, "null"] }
+        question_id: { type: string, format: uuid }
+        set_kind:
+          type: [string, "null"]
+          enum: [level_check, homework, practice, competition, null]
+        kind: { type: string, enum: [question, technical] }
+        reason:
+          type: [string, "null"]
+          enum: [answer_key_wrong, typo, unclear, image_broken, formatting, other, null]
+        text: { type: string }
+        status: { type: string, enum: [open, resolved] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolved_by: { type: [string, "null"], description: The admin's name }
+        student: { $ref: "#/components/schemas/PracticeStudent" }
 
     PracticeStudent:
       type: object
@@ -6611,6 +7653,15 @@ components:
         email: { type: boolean, description: Sign-up can start with an email code }
         google: { type: boolean, description: Google sign-in is available }
         telegram: { type: boolean, description: Telegram sign-in is available }
+        apple: { type: boolean, description: "Sign in with Apple is available (the phone app shows it on iPhones)" }
+        web_origin:
+          type: string
+          description: |
+            The web app's origin (`https://sat.makonbook.uz`), where Google's
+            and Telegram's callbacks live; empty when neither is configured.
+            The phone app opens `{web_origin}/v1/auth/google/start?return=app`
+            there, because that start sets a cookie its callback must read.
+          example: https://sat.makonbook.uz
         min_app_version:
           type: object
           required: [android, ios]
@@ -6686,6 +7737,8 @@ components:
                 - photo_too_large
                 - invalid_photo
                 - google_unavailable
+                - apple_unavailable
+                - school_account
                 - enrolled_only
                 - invalid_onboarding
                 - not_needed
