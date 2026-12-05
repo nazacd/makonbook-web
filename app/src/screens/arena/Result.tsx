@@ -62,20 +62,18 @@ export function Result() {
         {outcome === 'won' ? 'You won' : outcome === 'lost' ? 'You lost' : outcome === 'draw' ? 'Draw' : 'Called off'}
       </h1>
       {(me.resigned || them.resigned) && <p className="mt-1 text-[13px] text-a-soft">{me.resigned ? 'You resigned' : `${them.player?.name ?? them.bot?.name ?? 'Your opponent'} resigned`}</p>}
-      <div className="mt-7 flex items-end justify-center gap-6">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-a-soft">You</p>
-          <p className={`ar-num text-[42px] leading-none ${outcome === 'won' ? 'text-a-brand' : 'text-a-ink'}`}>{me.total}</p>
-        </div>
-        <span aria-hidden="true" className="mb-5 h-px w-5 bg-a-line" />
-        <div>
-          <p className="flex max-w-[180px] flex-wrap items-center justify-center gap-x-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.1em] text-a-soft">
-            <span className="break-words">{them.player?.name ?? them.bot?.name ?? 'A former player'}</span>
-            {them.player?.teacher && <TeacherBadge small />}
-            {them.bot && <BotBadge small />}
-          </p>
-          <p className="ar-num text-[42px] leading-none text-a-soft">{them.total}</p>
-        </div>
+      {/* One grid for both sides: the names share a row (bottom-aligned, however
+          long), the scores share the next, and the dash sits between the scores. */}
+      <div className="mt-7 grid w-full max-w-[400px] grid-cols-[minmax(0,1fr)_40px_minmax(0,1fr)] items-end gap-y-1.5">
+        <p className="col-start-1 row-start-1 text-center text-[11px] font-semibold uppercase leading-4 tracking-[0.1em] text-a-soft">You</p>
+        <p className="col-start-3 row-start-1 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-[11px] font-semibold uppercase leading-4 tracking-[0.1em] text-a-soft">
+          <span className="line-clamp-2 break-words">{them.player?.name ?? them.bot?.name ?? 'A former player'}</span>
+          {them.player?.teacher && <TeacherBadge small />}
+          {them.bot && <BotBadge small />}
+        </p>
+        <p className={`ar-num col-start-1 row-start-2 text-center text-[44px] leading-none ${outcome === 'won' ? 'text-a-brand' : 'text-a-ink'}`}>{me.total}</p>
+        <span aria-hidden="true" className="col-start-2 row-start-2 mb-[26px] h-px w-5 self-end justify-self-center bg-a-soft/60" />
+        <p className={`ar-num col-start-3 row-start-2 text-center text-[44px] leading-none ${outcome === 'lost' ? 'text-a-brand' : 'text-a-soft'}`}>{them.total}</p>
       </div>
       {m.best_of === 3 && (
         <p className="mt-3 text-[13px] text-a-soft">

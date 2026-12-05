@@ -3,38 +3,171 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Skeleton } from '@/components/States';
-import { formatDay, formatStamp, minutesShort, REF, SECTION_LABEL } from '@/components/practice/results/format';
+import { formatDay } from '@/components/practice/results/format';
 import type { LocalAttempt, Run } from '@/lib/practice/local';
 import type { CatalogTest } from '@/lib/practice/types';
 
-import type { ModuleRow, ModuleStatus } from './modules';
+import type { ModuleRow } from './modules';
 
-// A mock test as a card in the list, as the design reference draws its
-// assessment cards: the title centred, two tiles, the modules in an inset
-// panel that scrolls on its own, and the action across the bottom. A test not
-// open yet is the same card, dimmed, with how far its questions are checked.
+// A mock test as a card: a cover picture, the day's name over it with one
+// line under it, a chip saying where the student stands, and the action.
+// Every mock test is the same full Digital SAT, so a card doesn't list
+// modules or counts: a test in progress shows how far it is as a bar along
+// the cover's foot, a finished one its score. The covers (public/covers,
+// SATMAKON's own, made with Higgsfield) rotate by the test's code, so a test
+// keeps its picture. A test not open yet is the same card, greyed.
 
 const testPath = (code: string) => `/practice/test/${encodeURIComponent(code)}`;
 
-const PRIMARY = 'lift flex h-10 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover';
-const OUTLINE = 'flex h-10 w-full items-center justify-center gap-2 rounded-control border border-accent bg-surface px-4 text-[14px] font-bold text-accent transition-colors duration-150 hover:bg-accent-tint';
+const PRIMARY = 'lift flex h-10 flex-1 items-center justify-center gap-2 rounded-control bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover';
+const OUTLINE = 'flex h-10 flex-1 items-center justify-center gap-2 rounded-control border border-line bg-surface px-4 text-[14px] font-bold text-ink transition-colors duration-150 hover:border-accent hover:text-accent';
+const ICON_BUTTON = 'flex size-10 shrink-0 items-center justify-center rounded-control border border-line text-ink-2 transition-colors duration-150 hover:border-accent hover:text-accent';
 
-function Frame({ label, index, top, children }: { label: string; index: number; top?: ReactNode; children: ReactNode }) {
+const COVERS = 8;
+/** The test's cover, the same one every time. */
+export function coverOf(code: string): string {
+  let h = 0;
+  for (const c of code) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `/covers/test-${(h % COVERS) + 1}.webp`;
+}
+
+type Chip = { text: ReactNode; tone: 'new' | 'due' | 'run' | 'done' | 'locked' };
+const CHIP: Record<Chip['tone'], string> = {
+  new: 'bg-white/95 text-primary',
+  due: 'bg-[#b02440] text-white',
+  run: 'bg-primary text-white',
+  done: 'bg-[#15803d] text-white',
+  locked: 'bg-black/55 text-white backdrop-blur-sm',
+};
+
+function Card({ code, name, line, chip, figure, progress, locked = false, index, children }: {
+  code: string;
+  name: string;
+  line: ReactNode;
+  chip: Chip;
+  figure?: ReactNode;
+  progress?: number;
+  locked?: boolean;
+  index: number;
+  children: ReactNode;
+}) {
   return (
-    <article aria-label={label} className="rise flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px]" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
-      {top && <div className="-mb-1.5 flex h-5 items-center justify-between gap-2">{top}</div>}
-      {children}
+    <article id={`test-${code}`} aria-label={name} className="rise group flex scroll-mt-24 flex-col overflow-hidden rounded-card border border-line bg-surface" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+      <div className={`relative aspect-[16/9] overflow-hidden bg-primary-deep ${locked ? 'grayscale-[.85]' : ''}`}>
+        <img src={coverOf(code)} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+        <span className={`absolute left-3 top-3 inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold ${CHIP[chip.tone]}`}>{chip.text}</span>
+        <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-3 text-white">
+          <div className="min-w-0">
+            <h2 className="truncate text-[22px] font-extrabold leading-7 tracking-[-0.02em]">{name}</h2>
+            <p className="truncate text-[13px] font-medium text-white/80">{line}</p>
+          </div>
+          {figure}
+        </div>
+        {progress != null && (
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+            <div className="h-full bg-white transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} />
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2 p-3">{children}</div>
     </article>
   );
 }
 
-function Title({ children }: { children: ReactNode }) {
+export function NewTestCard({ test, name, index, due }: { test: CatalogTest; name: string; rows?: ModuleRow[]; index: number; due?: string | null }) {
   return (
-    <div className="flex min-h-11 items-center justify-center">
-      <h2 className="line-clamp-2 text-center text-[16px] font-bold leading-[22px] text-ink">{children}</h2>
+    <Card code={test.code} name={name} index={index} line={formatDay(test.published_at)} chip={due ? { text: `Due ${formatDay(due)}`, tone: 'due' } : { text: 'New', tone: 'new' }}>
+      <Link to={testPath(test.code)} className={PRIMARY} aria-label={`Start ${name}`}>
+        Start
+      </Link>
+    </Card>
+  );
+}
+
+export function RunTestCard({ code, name, run, rows, index, onDiscard, due }: { code: string; name: string; run: Run; rows: ModuleRow[]; published: string | null; questions: number; index: number; onDiscard: () => void; due?: string | null }) {
+  const total = rows.reduce((n, r) => n + r.questions, 0);
+  const done = rows.reduce((n, r) => n + (r.status === 'finished' ? r.questions : r.done), 0);
+  const at = Math.max(0, rows.findIndex((r) => r.status === 'running')) + 1;
+  return (
+    <Card
+      code={code}
+      name={name}
+      index={index}
+      line={`Started ${formatDay(run.startedAt)}`}
+      chip={due ? { text: `Due ${formatDay(due)}`, tone: 'due' } : { text: 'In progress', tone: 'run' }}
+      figure={rows.length > 0 && <span className="shrink-0 text-right text-[13px] font-semibold text-white/90">Module {at} of {rows.length}</span>}
+      progress={total ? done / total : 0}>
+      <Link to={`/practice/run/${encodeURIComponent(code)}`} className={PRIMARY} aria-label={`Continue ${name}`}>
+        Continue
+      </Link>
+      <button type="button" onClick={onDiscard} aria-label={`Discard your progress in ${name}`} title="Discard progress" className={ICON_BUTTON}>
+        <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+      </button>
+    </Card>
+  );
+}
+
+export function PassedTestCard({ code, name, latest, attempts, index }: { code: string; name: string; latest: LocalAttempt; attempts: number; rows?: ModuleRow[]; index: number }) {
+  const full = latest.total != null;
+  const only = latest.sections[0]!;
+  const score = full ? latest.total : latest.scores[only]?.score;
+  return (
+    <Card
+      code={code}
+      name={name}
+      index={index}
+      line={`Taken ${formatDay(latest.finished_at)}${attempts > 1 ? `, ${attempts} tries` : ''}`}
+      chip={{ text: 'Done', tone: 'done' }}
+      figure={
+        <span className="shrink-0 text-right leading-none">
+          <span className="block text-[30px] font-extrabold tracking-[-0.03em] tabular">{score ?? '—'}</span>
+          <span className="text-[12px] font-semibold text-white/75">of {full ? 1600 : 800}</span>
+        </span>
+      }>
+      <Link to={`/practice/result/${latest.id}`} className={PRIMARY} aria-label={`See the results of ${name}`}>
+        See results
+      </Link>
+      <Link to={testPath(code)} className={OUTLINE} aria-label={`Retake ${name}`}>
+        Retake
+      </Link>
+      <Link to={`/practice/history/${encodeURIComponent(code)}`} aria-label={`History of ${name}, ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`} title="History" className={ICON_BUTTON}>
+        <History size={15} strokeWidth={2} aria-hidden="true" />
+      </Link>
+    </Card>
+  );
+}
+
+export function LockedTestCard({ test, name, index }: { test: CatalogTest; name: string; index: number }) {
+  const students = !!test.enrolled_only;
+  const checked = test.questions ? Math.min(1, test.approved / test.questions) : 0;
+  return (
+    <Card
+      code={test.code}
+      name={name}
+      index={index}
+      locked
+      line={students ? 'For SATMAKON students' : `${test.approved} of ${test.questions} questions checked`}
+      chip={{ text: <><Lock size={11} strokeWidth={2.5} aria-hidden="true" /> Locked</>, tone: 'locked' }}
+      progress={students ? undefined : checked}>
+      <span className="flex h-10 flex-1 items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-2">
+        {students ? 'Enrol at SATMAKON to open it' : 'Opens once every question is checked'}
+      </span>
+    </Card>
+  );
+}
+
+export function TestCardSkeleton() {
+  return (
+    <div className="flex flex-col overflow-hidden rounded-card border border-line bg-surface" aria-hidden="true">
+      <div className="shimmer aspect-[16/9]" />
+      <div className="p-3">
+        <Skeleton height={40} radius={12} />
+      </div>
     </div>
   );
 }
+
 
 /** A solid pill: white 12px/600 on a status colour. */
 export function SolidPill({ color, children }: { color: string; children: ReactNode }) {
@@ -44,43 +177,6 @@ export function SolidPill({ color, children }: { color: string; children: ReactN
     </span>
   );
 }
-
-type Tile = { key: string; top: ReactNode; bottom: ReactNode };
-
-function Tiles({ tiles }: { tiles: [Tile, Tile] }) {
-  return (
-    <div className="grid grid-cols-2 gap-2.5">
-      {tiles.map((t) => (
-        <div key={t.key} className="flex h-[70px] min-w-0 flex-col justify-between rounded-control border border-line bg-surface-2 px-[13px] py-[11px]">
-          {t.top}
-          {t.bottom}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const label = (text: string) => <span className="truncate text-[13px] font-medium leading-4 text-ink-2">{text}</span>;
-const number = (value: ReactNode, of?: string) => (
-  <span className="truncate text-[18px] font-bold leading-6 text-ink tabular">
-    {value}
-    {of && <span className="ml-1 text-[13px] font-semibold text-ink-2">{of}</span>}
-  </span>
-);
-
-/** The left tile of a test not finished: its date and a pill under it (an assigned test: its deadline). */
-const dateTile = (iso: string | null | undefined, due?: string | null): Tile => ({
-  key: 'date',
-  top: <span className="truncate text-[13px] font-medium leading-4 text-ink">{formatDay(due ?? iso)}</span>,
-  bottom: due ? <SolidPill color={REF.deadline}>Deadline</SolidPill> : <SolidPill color={REF.planned}>Published</SolidPill>,
-});
-const totalTile = (questions: number): Tile => ({ key: 'total', top: label('Total questions'), bottom: number(questions || '—') });
-
-const STATUS: Record<ModuleStatus, { label: string; color: string }> = {
-  planned: { label: 'Planned', color: REF.planned },
-  running: { label: 'In progress', color: 'var(--color-primary)' },
-  finished: { label: 'Finished', color: REF.finished },
-};
 
 /** A thin bar in a colour on a 20 % track of it. */
 export function ToneBar({ value, color, className = '' }: { value: number; color: string; className?: string }) {
@@ -95,181 +191,3 @@ export function ToneBar({ value, color, className = '' }: { value: number; color
  *  bar in the status colour, its minutes or status. A full test's four rows fit
  *  without scrolling; more than four scroll, and then the panel takes focus so
  *  the keyboard can scroll it. */
-function ModulesPanel({ rows }: { rows: ModuleRow[] }) {
-  const scrolls = rows.length > 4;
-  return (
-    <div role="region" aria-label="Modules" tabIndex={scrolls ? 0 : undefined} className="h-[200px] overflow-y-auto overscroll-contain rounded-control bg-surface-2 p-1.5">
-      <ul className="flex flex-col gap-1.5">
-        {rows.map((m) => {
-          const s = STATUS[m.status];
-          const what = m.doneMeans === 'right' ? 'right' : 'answered';
-          return (
-            <li key={`${m.subject}-${m.module}`} className="rounded-control border border-line bg-surface px-3 py-2" aria-label={`${SECTION_LABEL[m.subject]}, module ${m.module}: ${s.label}, ${m.done} of ${m.questions} ${what}`}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-[13px] text-ink-2">
-                  <span className="font-semibold text-ink">{SECTION_LABEL[m.subject]}</span>
-                  <span className="ml-1.5">Module {m.module}</span>
-                </span>
-                <span className="shrink-0 text-[13px] font-semibold text-ink tabular" aria-hidden="true">
-                  {m.done}/{m.questions}
-                </span>
-              </div>
-              <div className="mt-1.5 flex items-center gap-2.5" aria-hidden="true">
-                <ToneBar className="flex-1" value={m.questions ? m.done / m.questions : 0} color={s.color} />
-                <span className={`shrink-0 text-[11px] font-semibold tabular ${m.status === 'planned' ? 'text-ink-2' : m.status === 'running' ? 'text-accent' : 'text-good'}`}>
-                  {m.status === 'planned' ? minutesShort(m.minutes) : s.label}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-export function NewTestCard({ test, name, rows, index, due }: { test: CatalogTest; name: string; rows: ModuleRow[]; index: number; due?: string | null }) {
-  return (
-    <Frame label={due ? `${name}, assigned` : name} index={index}>
-      <Title>{name}</Title>
-      <Tiles tiles={[dateTile(test.published_at, due), totalTile(test.questions)]} />
-      <ModulesPanel rows={rows} />
-      <Link to={testPath(test.code)} className={PRIMARY} aria-label={`Let’s start ${name}`}>
-        Let’s start!
-      </Link>
-    </Frame>
-  );
-}
-
-export function RunTestCard({ code, name, run, rows, published, questions, index, onDiscard, due }: { code: string; name: string; run: Run; rows: ModuleRow[]; published: string | null; questions: number; index: number; onDiscard: () => void; due?: string | null }) {
-  return (
-    <Frame
-      label={`${name}, in progress`}
-      index={index}
-      top={
-        <>
-          <span className="truncate text-[12px] font-medium text-ink-2 tabular">{formatStamp(run.startedAt)}</span>
-          <button
-            type="button"
-            onClick={onDiscard}
-            aria-label={`Discard your progress in ${name}`}
-            title="Discard progress"
-            className="-mr-1.5 flex size-7 items-center justify-center rounded-chip text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink">
-            <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </>
-      }>
-      <Title>{name}</Title>
-      <Tiles tiles={[dateTile(published, due), totalTile(questions)]} />
-      <ModulesPanel rows={rows} />
-      <Link to={`/practice/run/${encodeURIComponent(code)}`} className={PRIMARY} aria-label={`Continue ${name}`}>
-        Continue
-      </Link>
-    </Frame>
-  );
-}
-
-export function PassedTestCard({ code, name, latest, attempts, rows, index }: { code: string; name: string; latest: LocalAttempt; attempts: number; rows: ModuleRow[]; index: number }) {
-  const full = latest.total != null;
-  const only = latest.sections[0]!;
-  const score = full ? latest.total : latest.scores[only]?.score;
-  const scores = latest.sections.map((s) => latest.scores[s]).filter((s) => s != null);
-  const right = scores.reduce((n, s) => n + s.raw, 0);
-  const total = scores.reduce((n, s) => n + s.questions, 0);
-  return (
-    <Frame
-      label={`${name}, finished`}
-      index={index}
-      top={
-        <>
-          <span className="truncate text-[12px] font-medium text-ink-2 tabular">{formatStamp(latest.finished_at)}</span>
-          <Link
-            to={`/practice/history/${encodeURIComponent(code)}`}
-            aria-label={`History of ${name}, ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}`}
-            title="History"
-            className="-mr-1.5 flex size-7 items-center justify-center rounded-chip text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink">
-            <History size={15} strokeWidth={2} aria-hidden="true" />
-          </Link>
-        </>
-      }>
-      <Title>{name}</Title>
-      <Tiles
-        tiles={[
-          { key: 'score', top: label('Final score'), bottom: number(score ?? '—', `of ${full ? 1600 : 800}`) },
-          { key: 'result', top: label('Final result'), bottom: number(total ? right : '—', total ? `of ${total}` : undefined) },
-        ]}
-      />
-      <ModulesPanel rows={rows} />
-      <div className="grid grid-cols-2 gap-2.5">
-        <Link to={`/practice/result/${latest.id}`} className={PRIMARY} aria-label={`See details of ${name}`}>
-          See details
-        </Link>
-        <Link to={testPath(code)} className={OUTLINE} aria-label={`Retake ${name}`}>
-          Retake
-        </Link>
-      </div>
-    </Frame>
-  );
-}
-
-export function LockedTestCard({ test, name, index }: { test: CatalogTest; name: string; index: number }) {
-  const checked = test.questions ? Math.min(1, test.approved / test.questions) : 0;
-  const students = !!test.enrolled_only;
-  return (
-    <Frame label={`${name}, ${students ? 'for SATMAKON students' : 'not open yet'}`} index={index}>
-      <div className="flex flex-col gap-3 opacity-60 grayscale-[0.5]">
-        <Title>
-          <span className="inline-flex items-center gap-1.5">
-            <Lock size={15} strokeWidth={2.2} aria-hidden="true" className="text-ink-3" />
-            {name}
-          </span>
-        </Title>
-        <Tiles
-          tiles={[
-            { key: 'status', top: <span className="truncate text-[13px] font-medium leading-4 text-ink">{students ? 'SATMAKON students' : 'Not open yet'}</span>, bottom: <SolidPill color={REF.omitted}>Locked</SolidPill> },
-            totalTile(test.questions),
-          ]}
-        />
-        <div className="flex h-[200px] flex-col items-center justify-center gap-2 rounded-control bg-surface-2 p-4 text-center">
-          <span className="mb-1 flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink-3">
-            <Lock size={18} strokeWidth={2} aria-hidden="true" />
-          </span>
-          {students ? (
-            <>
-              <p className="text-[14px] font-semibold text-ink">For SATMAKON students</p>
-              <p className="t-footnote text-ink-2">Enrol at SATMAKON and every mock test opens for you.</p>
-            </>
-          ) : (
-            <>
-              <p className="text-[14px] font-semibold text-ink tabular">
-                {test.approved} of {test.questions} questions checked
-              </p>
-              <p className="t-footnote text-ink-2">Opens when all are</p>
-              <ToneBar className="mt-1 w-40" value={checked} color={REF.finished} />
-            </>
-          )}
-        </div>
-      </div>
-      <button type="button" disabled className="flex h-10 w-full cursor-default items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-3">
-        <Lock size={15} strokeWidth={2.2} aria-hidden="true" />
-        {students ? 'SATMAKON students only' : 'Opens soon'}
-      </button>
-    </Frame>
-  );
-}
-
-export function TestCardSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px]" aria-hidden="true">
-      <div className="flex min-h-11 items-center justify-center">
-        <Skeleton width="45%" height={18} />
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Skeleton height={70} radius={12} />
-        <Skeleton height={70} radius={12} />
-      </div>
-      <Skeleton height={200} radius={12} />
-      <Skeleton height={40} radius={12} />
-    </div>
-  );
-}

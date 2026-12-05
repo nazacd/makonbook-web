@@ -1,41 +1,31 @@
-import { BookOpenCheck, CalendarClock, ClipboardCheck, Lock, RotateCcw, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Clock, Lock, Quote, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { AssignmentKind, StudentAssignment } from '@/api/assignments';
-import { formatStamp, REF, SECTION_LABEL } from '@/components/practice/results/format';
-import { SolidPill, ToneBar } from '@/components/practice/cards/TestCard';
+import { SECTION_LABEL } from '@/components/practice/results/format';
 import { Skeleton } from '@/components/States';
 import { useNow } from '@/lib/clock';
 import { parseClassName } from '@/lib/groups';
 import { testName } from '@/lib/practice/run';
 
-import { dueLong, dueShort, tabOf } from './format';
+import { dueLong, dueRelative, dueShort, KIND_COLOR, tabOf } from './format';
 
-// An assignment as a card, laid out like the mock-test cards (the design
-// reference's assessment cards): the title centred, the deadline and the
-// size as two tiles, what it covers in an inset panel, the action at the
-// bottom. A finished one shows its first result, which is what the teacher
+// An assignment as a card. The kind leads (its colour, its word and its
+// picture: SATMAKON's own, in public/covers), then the title and what it
+// covers, the teacher's note if there is one, and one line that says where
+// it stands (due when, overdue, opens when, finished) beside its size or
+// result. A finished one shows its first result, which is what the teacher
 // sees; trying again is practice.
 
-const PRIMARY = 'lift flex h-10 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60';
-const OUTLINE = 'flex h-10 w-full items-center justify-center gap-2 rounded-control border border-accent bg-surface px-4 text-[14px] font-bold text-accent transition-colors duration-150 hover:bg-accent-tint disabled:opacity-60';
+const PRIMARY = 'lift flex h-10 flex-1 items-center justify-center gap-2 rounded-control bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60';
+const OUTLINE = 'flex h-10 flex-1 items-center justify-center gap-2 rounded-control border border-line bg-surface px-4 text-[14px] font-bold text-ink transition-colors duration-150 hover:border-accent hover:text-accent disabled:opacity-60';
 
-const ICON: Record<AssignmentKind, LucideIcon> = { homework: BookOpenCheck, level_check: ClipboardCheck, exam: CalendarClock };
+const KIND_WORD: Record<AssignmentKind, string> = { homework: 'Homework', level_check: 'Level check', exam: 'Exam' };
+const KIND_ART: Record<AssignmentKind, string> = { homework: '/covers/homework.webp', level_check: '/covers/level_check.webp', exam: '/covers/exam.webp' };
 
 /** Where an exam starts: the mock test with the assigned sections chosen. */
 export const examPath = (a: StudentAssignment) => `/practice/test/${encodeURIComponent(a.test!.code)}?sections=${a.test!.sections.join(',')}`;
-
-function Tile({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
-  return <div className="flex h-[70px] min-w-0 flex-col justify-between rounded-control border border-line bg-surface-2 px-[13px] py-[11px]">{top}{bottom}</div>;
-}
-const label = (text: string) => <span className="truncate text-[13px] font-medium leading-4 text-ink-2">{text}</span>;
-const number = (value: ReactNode, of?: string) => (
-  <span className="truncate text-[18px] font-bold leading-6 text-ink tabular">
-    {value}
-    {of && <span className="ml-1 text-[13px] font-semibold text-ink-2">{of}</span>}
-  </span>
-);
 
 export function AssignmentCard({ a, index, onStart, starting }: { a: StudentAssignment; index: number; onStart: () => void; starting: boolean }) {
   const tab = tabOf(a);
@@ -45,135 +35,148 @@ export function AssignmentCard({ a, index, onStart, starting }: { a: StudentAssi
   const now = useNow();
   // Scheduled: shown locked until it opens (the clock opens it here without a refetch).
   const locked = a.status === 'scheduled' && Date.parse(a.opens_at) > now;
-  const I = ICON[a.kind];
+  const overdue = a.status === 'overdue' && tab !== 'passed';
+  const color = KIND_COLOR[a.kind];
   const group = parseClassName(a.group_name).title;
+  const covers = exam
+    ? [a.test!.sections.map((s) => SECTION_LABEL[s]).join(' and '), testName(a.test!.title) !== testName(a.title) && testName(a.test!.title)].filter(Boolean).join(', ')
+    : a.lesson
+      ? `${a.lesson.unit_title}, ${a.subject === 'math' ? 'Math' : 'Reading & Writing'}`
+      : a.subject === 'math'
+        ? 'Math'
+        : 'Reading & Writing';
 
-  const deadline = (
-    <Tile
-      top={<span className="truncate text-[13px] font-medium leading-4 text-ink">{dueLong(a.due_at)}</span>}
-      bottom={closed ? <SolidPill color={REF.omitted}>Closed</SolidPill> : locked ? <SolidPill color={REF.omitted}>Opens {dueShort(a.opens_at, now)}</SolidPill> : a.status === 'overdue' && tab !== 'passed' ? <SolidPill color={REF.deadline}>Overdue</SolidPill> : <SolidPill color={REF.deadline}>Deadline</SolidPill>}
-    />
-  );
-  const tiles =
+  // Where it stands, in one line.
+  const where: { icon: typeof Clock; text: ReactNode; tone: string } =
+    tab === 'passed'
+      ? { icon: CheckCircle2, text: <>Finished {m.finished_at ? dueShort(m.finished_at, now) : ''}{m.late && <b className="ml-1.5 font-bold text-bad">late</b>}</>, tone: 'text-ink-2' }
+      : locked
+        ? { icon: Clock, text: `Due ${dueLong(a.due_at)}`, tone: 'text-ink-2' }
+        : closed
+          ? { icon: Lock, text: 'Closed by your teacher', tone: 'text-ink-2' }
+          : overdue
+            ? { icon: CalendarClock, text: `Overdue, was due ${dueLong(a.due_at)}`, tone: 'text-bad font-semibold' }
+            : { icon: Clock, text: <>Due {dueLong(a.due_at)} <span className="text-ink-3">({dueRelative(a.due_at, now)})</span></>, tone: 'text-ink-2' };
+  const W = where.icon;
+
+  const result =
     tab === 'passed' ? (
       exam ? (
-        <>
-          <Tile top={label('Final score')} bottom={number(m.total_score ?? '—', `of ${a.test!.sections.length * 800}`)} />
-          <Tile top={label('Tries')} bottom={number(m.tries)} />
-        </>
+        <Figure big={m.total_score ?? '—'} small={`of ${a.test!.sections.length * 800}`} />
       ) : (
-        <>
-          <Tile top={label('Final score')} bottom={number(`${m.percent ?? 0}%`)} />
-          <Tile top={label('Final result')} bottom={number(m.correct ?? '—', `of ${m.total ?? a.questions}`)} />
-        </>
+        <Figure big={`${m.percent ?? 0}%`} small={`${m.correct ?? 0} of ${m.total ?? a.questions} right`} />
       )
     ) : (
-      <>
-        {deadline}
-        <Tile top={label('Total questions')} bottom={number(a.questions)} />
-      </>
+      <Figure big={exam ? a.test!.sections.length * 2 : a.questions} small={exam ? 'modules' : a.questions === 1 ? 'question' : 'questions'} />
     );
 
-  const status: { text: string; color: string } =
-    tab === 'passed' ? (m.late ? { text: 'Late', color: REF.deadline } : { text: 'Finished', color: REF.finished }) : tab === 'run' ? { text: 'In progress', color: 'var(--color-primary)' } : locked ? { text: 'Locked', color: REF.omitted } : { text: 'Planned', color: REF.planned };
-
   return (
-    <article aria-label={`${a.title}, ${status.text}`} className="rise flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px]" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
-      <div className="-mb-1.5 flex h-5 items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-ink-2">
-          <I size={13} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{tab === 'passed' && m.finished_at ? formatStamp(m.finished_at) : group}</span>
-        </span>
-        {m.tries > 1 && <span className="shrink-0 text-[12px] font-semibold text-ink-3 tabular">best {exam ? m.best : `${m.best}%`}</span>}
+    <article
+      aria-label={`${KIND_WORD[a.kind]}: ${testName(a.title)}`}
+      className={`rise relative flex flex-col overflow-hidden rounded-card border bg-surface ${overdue ? 'border-bad/40' : 'border-line'} ${locked ? 'opacity-75' : ''}`}
+      style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+      {/* The kind's light behind its picture. */}
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full opacity-[.14] blur-2xl" style={{ background: color }} />
+      <div className="relative flex gap-3 px-4 pt-4">
+        <div className="min-w-0 flex-1">
+          <p className="flex min-w-0 items-center gap-2 text-[12px] font-semibold">
+            <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.06em]" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+              {KIND_WORD[a.kind]}
+            </span>
+            <span className="truncate text-ink-3">{group}</span>
+          </p>
+          <h2 className="mt-2 line-clamp-2 text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-ink">{testName(a.title)}</h2>
+          <p className="mt-1 truncate text-[13px] text-ink-2">{covers}</p>
+        </div>
+        <img src={KIND_ART[a.kind]} alt="" aria-hidden="true" loading="lazy" className="-mr-1 -mt-1 size-[76px] shrink-0 object-contain drop-shadow-[0_8px_14px_rgba(40,10,90,.18)]" />
       </div>
-      <div className="flex min-h-11 items-center justify-center">
-        <h2 className="line-clamp-2 text-center text-[16px] font-bold leading-[22px] text-ink">{testName(a.title)}</h2>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">{tiles}</div>
 
-      <div className="flex h-[182px] flex-col gap-2 overflow-y-auto overscroll-contain rounded-control bg-surface-2 p-2">
-        {exam ? (
-          a.test!.sections.map((s) => (
-            <Row key={s} top={`${SECTION_LABEL[s]}, 2 modules`} status={status} title={testName(a.test!.title)} count={`${a.test![s]} q`} value={tab === 'passed' ? 1 : 0} />
-          ))
-        ) : (
-          <Row
-            top={a.lesson ? a.lesson.unit_title : a.kind === 'level_check' ? 'Level check' : 'Homework'}
-            status={status}
-            title={a.lesson ? a.lesson.title : a.subject === 'math' ? 'Math' : 'Reading & Writing'}
-            count={tab === 'passed' ? `${m.correct}/${m.total}` : `${a.questions} q`}
-            value={tab === 'passed' && m.total ? (m.correct ?? 0) / m.total : 0}
-          />
+      {a.instructions && (
+        <blockquote className="relative mx-4 mt-3 flex gap-2 rounded-control bg-surface-2 px-3 py-2.5 text-[13px] leading-[18px] text-ink-2">
+          <Quote size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
+          <span className="line-clamp-3 whitespace-pre-line">{a.instructions}</span>
+        </blockquote>
+      )}
+
+      <div className="relative mt-auto px-4 pb-4 pt-3.5">
+        <div className="flex items-end justify-between gap-3 border-t border-line-soft pt-3">
+          <p className={`flex min-w-0 items-start gap-1.5 text-[13px] leading-[18px] ${where.tone}`}>
+            <W size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+            <span>{where.text}</span>
+          </p>
+          {result}
+        </div>
+        {tab === 'run' && !locked && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+            <span className="size-1.5 rounded-full bg-accent" /> In progress
+          </p>
         )}
-        {a.instructions && <p className="whitespace-pre-line rounded-control border border-line bg-surface px-3 py-2.5 text-[13px] leading-[18px] text-ink-2">{a.instructions}</p>}
         {a.kind === 'level_check' && tab === 'passed' && (
-          <p className={`px-1 text-[12.5px] font-semibold ${m.passed ? 'text-good' : 'text-ink-2'}`}>{m.passed ? 'Passed: the lesson counts on your roadmap.' : '70% passes. Try again for practice.'}</p>
+          <p className={`mt-2 text-[12.5px] font-semibold ${m.passed ? 'text-good' : 'text-ink-2'}`}>{m.passed ? 'Passed. The lesson counts on your roadmap.' : '70% passes. Try again for practice.'}</p>
         )}
-      </div>
+        {m.tries > 1 && <p className="mt-1 text-[12px] text-ink-3">Best of {m.tries} tries: {exam ? m.best : `${m.best}%`}</p>}
 
-      {locked ? (
-        <button type="button" disabled className="flex h-10 w-full cursor-default items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-2">
-          <Lock size={15} aria-hidden="true" /> Opens {dueLong(a.opens_at)}
-        </button>
-      ) : closed && tab !== 'passed' && m.status !== 'in_progress' ? (
-        <button type="button" disabled className="flex h-10 w-full cursor-default items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-3">
-          <Lock size={15} aria-hidden="true" /> Closed by your teacher
-        </button>
-      ) : tab === 'passed' ? (
-        <div className="grid grid-cols-2 gap-2.5">
-          <Link to={exam ? `/practice/result/${m.attempt_id}` : `/assessments/${m.assessment_id}`} className={PRIMARY}>
-            See details
-          </Link>
-          {exam ? (
-            <Link to={examPath(a)} className={OUTLINE}>
-              <RotateCcw size={14} aria-hidden="true" /> Retake
+        <div className="mt-3 flex gap-2.5">
+          {locked ? (
+            <span className="flex h-10 flex-1 items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-2">
+              <Lock size={15} aria-hidden="true" /> Opens {dueLong(a.opens_at)}
+            </span>
+          ) : closed && tab !== 'passed' && m.status !== 'in_progress' ? (
+            <span className="flex h-10 flex-1 items-center justify-center gap-2 rounded-control bg-surface-2 text-[14px] font-bold text-ink-3">
+              <Lock size={15} aria-hidden="true" /> Closed
+            </span>
+          ) : tab === 'passed' ? (
+            <>
+              <Link to={exam ? `/practice/result/${m.attempt_id}` : `/assessments/${m.assessment_id}`} className={PRIMARY}>
+                See results
+              </Link>
+              {exam ? (
+                <Link to={examPath(a)} className={OUTLINE}>
+                  <RotateCcw size={14} aria-hidden="true" /> Retake
+                </Link>
+              ) : (
+                <button type="button" onClick={onStart} disabled={starting || closed} className={OUTLINE}>
+                  <RotateCcw size={14} aria-hidden="true" /> {starting ? 'Preparing…' : 'Retake'}
+                </button>
+              )}
+            </>
+          ) : exam ? (
+            <Link to={examPath(a)} className={PRIMARY}>
+              Start
             </Link>
           ) : (
-            <button type="button" onClick={onStart} disabled={starting || closed} className={OUTLINE}>
-              <RotateCcw size={14} aria-hidden="true" /> {starting ? 'Preparing…' : 'Retake'}
+            <button type="button" onClick={onStart} disabled={starting} className={PRIMARY}>
+              {starting ? 'Preparing…' : tab === 'run' ? 'Continue' : 'Start'}
             </button>
           )}
         </div>
-      ) : exam ? (
-        <Link to={examPath(a)} className={PRIMARY}>
-          Let’s start!
-        </Link>
-      ) : (
-        <button type="button" onClick={onStart} disabled={starting} className={PRIMARY}>
-          {starting ? 'Preparing…' : tab === 'run' ? 'Continue' : 'Let’s start!'}
-        </button>
-      )}
+      </div>
     </article>
   );
 }
 
-function Row({ top, status, title, count, value }: { top: string; status: { text: string; color: string }; title: string; count: string; value: number }) {
+/** A figure at the card's foot: the size, or the result. */
+function Figure({ big, small }: { big: ReactNode; small: string }) {
   return (
-    <div className="rounded-control border border-line bg-surface px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[12px] font-medium text-ink-2">{top}</span>
-        <SolidPill color={status.color}>{status.text}</SolidPill>
-      </div>
-      <div className="mt-1.5 flex items-baseline justify-between gap-3">
-        <span className="truncate text-[14px] font-semibold text-ink">{title}</span>
-        <span className="shrink-0 text-[14px] font-semibold text-ink tabular">{count}</span>
-      </div>
-      <ToneBar className="mt-2" value={value} color={status.color} />
-    </div>
+    <span className="shrink-0 text-right leading-none">
+      <span className="block text-[22px] font-extrabold tracking-[-0.02em] text-ink tabular">{big}</span>
+      <span className="text-[11.5px] font-semibold text-ink-3">{small}</span>
+    </span>
   );
 }
 
 export function AssignmentCardSkeleton() {
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-[18px]" aria-hidden="true">
-      <div className="flex min-h-11 items-center justify-center">
-        <Skeleton width="55%" height={18} />
+    <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" aria-hidden="true">
+      <div className="flex gap-3">
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton width="40%" height={16} />
+          <Skeleton width="85%" height={20} />
+          <Skeleton width="60%" height={14} />
+        </div>
+        <Skeleton width={76} height={76} radius={16} />
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <Skeleton height={70} radius={12} />
-        <Skeleton height={70} radius={12} />
-      </div>
-      <Skeleton height={182} radius={12} />
+      <Skeleton height={36} radius={10} />
       <Skeleton height={40} radius={12} />
     </div>
   );
