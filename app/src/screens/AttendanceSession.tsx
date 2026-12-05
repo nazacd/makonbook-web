@@ -47,7 +47,7 @@ export function AttendanceSession() {
   const [fullScreen, setFullScreen] = useState(false);
   const s = session.data;
   const title = s ? parseClassName(s.group_name).title : 'Attendance';
-  useTitle(`${title} · Attendance`);
+  useTitle(`${title}, Attendance`);
 
   const back = (
     <Link to="/" className="t-subhead -ml-1 mb-4 inline-flex h-10 items-center gap-1 rounded-chip pr-2 text-accent">
@@ -124,13 +124,13 @@ export function AttendanceSession() {
               <p className="t-subhead flex items-center gap-1.5 pb-2 text-ink-2">
                 <Icon as={Clock} size={15} className="text-ink-2" />
                 Late after {schoolClock(Date.parse(s.late_after))}
-                {s.counts.late > 0 ? ` · ${s.counts.late} late` : ''}
+                {s.counts.late > 0 ? `, ${s.counts.late} late` : ''}
               </p>
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               <p className="t-subhead text-ink-2">
-                {formatDate(s.date)} · {schoolClock(Date.parse(s.starts_at))}–{schoolClock(Date.parse(s.ends_at))}
+                {formatDate(s.date)}, {schoolClock(Date.parse(s.starts_at))}–{schoolClock(Date.parse(s.ends_at))}
               </p>
               <p className="flex items-baseline gap-2" aria-label={`${attended} of ${s.counts.total} attended`}>
                 <span className="font-title tabular text-[44px] font-bold leading-[50px] text-ink">
@@ -140,9 +140,8 @@ export function AttendanceSession() {
                 <span className="t-subhead text-ink-2">attended</span>
               </p>
               {(s.counts.absent > 0 || s.counts.late > 0) && (
-                <p className="t-callout font-semibold">
+                <p className="t-callout flex flex-wrap gap-x-3 font-semibold">
                   {s.counts.absent > 0 && <span className="text-bad">{s.counts.absent} absent</span>}
-                  {s.counts.absent > 0 && s.counts.late > 0 && <span className="text-ink-3"> · </span>}
                   {s.counts.late > 0 && <span className="text-watch">{s.counts.late} late</span>}
                 </p>
               )}

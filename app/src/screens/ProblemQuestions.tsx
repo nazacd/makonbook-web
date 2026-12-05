@@ -57,7 +57,7 @@ function findQuestion(stored: StoredPackage, p: ParkedQuestion): PackageQuestion
 }
 
 const TEX_WORDS: Record<string, string> = {
-  pi: 'π', theta: 'θ', alpha: 'α', beta: 'β', times: '×', cdot: '·', div: '÷', pm: '±', le: '≤', leq: '≤', ge: '≥', geq: '≥',
+  pi: 'π', theta: 'θ', alpha: 'α', beta: 'β', times: '×', cdot: '⋅', div: '÷', pm: '±', le: '≤', leq: '≤', ge: '≥', geq: '≥',
   ne: '≠', neq: '≠', approx: '≈', infty: '∞', circ: '°', degree: '°', angle: '∠', ldots: '…', dots: '…', cdots: '…', sqrt: '√',
 };
 
@@ -330,9 +330,8 @@ function ParkedRow({ item, found, now, busy, stuck, onOpen, onSortOut, onStillSt
               <Skeleton width="70%" height={14} />
             </span>
           ) : null}
-          <span className="t-caption mt-2 flex flex-wrap items-center gap-x-1.5 font-medium text-ink-3">
+          <span className="t-caption mt-2 flex flex-wrap items-center gap-x-3 font-medium text-ink-3">
             {questionPlace({ title, subject: item.subject, module: item.module, position: item.position })}
-            <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1">
               <Clock size={12} strokeWidth={2} aria-hidden="true" />
               {relativeDay(Date.parse(item.created_at), now)}

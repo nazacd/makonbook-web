@@ -155,7 +155,7 @@ function Loaded({ d }: { d: MyRating }) {
                 <span className="min-w-0 flex-1">
                   <span className="t-subhead block truncate font-semibold text-ink">{g.group_name}</span>
                   <span className="t-caption font-medium text-ink-2">
-                    {g.ratings} {g.ratings === 1 ? 'rating' : 'ratings'} · {g.qualifies ? 'counts' : `${d.rules.min_ratings - g.ratings} more to count`}
+                    {g.ratings} {g.ratings === 1 ? 'rating' : 'ratings'}, {g.qualifies ? 'so it counts' : `${d.rules.min_ratings - g.ratings} more to count`}
                   </span>
                 </span>
                 <span className={`t-number text-[22px] ${g.qualifies ? 'text-ink' : 'text-ink-3'}`}>{points(g.rating)}</span>
@@ -176,7 +176,7 @@ function Loaded({ d }: { d: MyRating }) {
                   <span className="min-w-0 flex-1">
                     <span className="t-subhead block truncate font-semibold text-ink">{g.group_name}</span>
                     <span className="t-caption font-medium text-ink-2">
-                      {g.term === 'midterm' ? 'Mid-term' : 'Final'} · {g.academic_year} · {formatDate(g.awarded_on).slice(5)}
+                      {g.term === 'midterm' ? 'Mid-term' : 'Final'} {g.academic_year}, {formatDate(g.awarded_on).slice(5)}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
@@ -231,8 +231,8 @@ function Entry({ e }: { e: RatingEntry }) {
         <span className="min-w-0 flex-1">
           <span className="t-subhead block truncate font-semibold text-ink">{e.group_name}</span>
           <span className="t-caption font-medium text-ink-2">
-            {formatDate(e.date)} · {e.teacher_name}
-            {e.comment && ' · a comment'}
+            {formatDate(e.date)} by {e.teacher_name}
+            {e.comment && ', with a comment'}
           </span>
         </span>
         <span className={`t-number rounded-full px-2.5 py-0.5 text-[15px] ${tone}`}>{points(e.mean)}</span>

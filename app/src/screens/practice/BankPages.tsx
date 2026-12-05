@@ -52,7 +52,7 @@ function useBegin() {
 export function SubjectBank() {
   const { subject: param } = useParams();
   const subject: Subject = param === 'english' ? 'english' : 'math';
-  useTitle(`${NAME[subject]} · Question bank`);
+  useTitle(`${NAME[subject]}, Question bank`);
   const topics = useTopics();
   const stats = usePracticeStats();
   const { begin, busy, dialog, error } = useBegin();
@@ -308,7 +308,7 @@ export function SavedQuestions() {
                     <button type="button" disabled={busy} onClick={() => begin({ subject: s, question_ids: [q.id], mode: 'own_pace' })} className="flex w-full flex-col gap-1 p-4 text-left hover:bg-surface-2">
                       <span className="t-caption font-semibold text-ink-3">
                         {q.skill}
-                        {q.difficulty && ` · ${q.difficulty}`}
+                        {q.difficulty && `, ${q.difficulty}`}
                       </span>
                       <span className="t-subhead line-clamp-2 text-ink">{q.preview}</span>
                     </button>
@@ -358,8 +358,8 @@ export function PracticeHistory() {
                   <span className="min-w-0 flex-1">
                     <span className="t-subhead block truncate font-semibold text-ink">{s.practice.title}</span>
                     <span className="t-footnote text-ink-3">
-                      {day} · {s.practice.mode === 'own_pace' ? 'own pace' : 'rush'} · {s.questions} {s.questions === 1 ? 'question' : 'questions'}
-                      {s.practice.seconds_per_question ? ` · ${clock(s.practice.seconds_per_question)} each` : ''}
+                      {day}, {s.practice.mode === 'own_pace' ? 'own pace' : 'rush'}, {s.questions} {s.questions === 1 ? 'question' : 'questions'}
+                      {s.practice.seconds_per_question ? `, ${clock(s.practice.seconds_per_question)} each` : ''}
                     </span>
                   </span>
                   {s.percent != null ? (
@@ -397,7 +397,7 @@ function OpenSetDialog({ open, onClose, onDiscarded }: { open: Assessment; onClo
   return (
     <Modal
       title="You have a set in progress"
-      subtitle={`${open.title} · ${answered} of ${open.questions.length} answered`}
+      subtitle={`${open.title}, ${answered} of ${open.questions.length} answered`}
       onClose={onClose}
       width={460}
       footer={

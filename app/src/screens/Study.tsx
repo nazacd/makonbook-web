@@ -205,7 +205,7 @@ export function Study() {
             ) : (
               <Button label="Show answer" onClick={() => setShown(true)} className="w-full" />
             )}
-            {!shown && <p className="t-caption mt-2 hidden text-center text-ink-3 sm:block">Space turns the card · 1 to 4 rate it</p>}
+            {!shown && <p className="t-caption mt-2 hidden text-center text-ink-3 sm:block">Space turns the card, and 1 to 4 rate it</p>}
           </div>
         </>
       )}

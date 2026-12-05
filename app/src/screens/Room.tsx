@@ -292,7 +292,7 @@ function Loaded({ room }: { room: RoomData }) {
             {locked && (
               <>
                 <span className={`t-caption flex items-center gap-1 font-semibold text-ink-2 ${dock ? 'truncate' : 'mt-1'}`}>
-                  <Lock size={11} className="shrink-0" aria-hidden="true" /> <span className="truncate">{r.label}</span> · <span className="tabular">{xp(r.progress)}/{xp(r.target)}</span>
+                  <Lock size={11} className="shrink-0" aria-hidden="true" /> <span className="truncate">{r.label}</span> <span className="tabular">({xp(r.progress)}/{xp(r.target)})</span>
                 </span>
                 <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-track" aria-hidden="true">
                   <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (100 * r.progress) / r.target)}%` }} />

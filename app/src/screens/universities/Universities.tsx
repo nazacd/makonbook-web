@@ -317,7 +317,7 @@ export function Universities() {
             <>
               <p className="t-footnote mb-2.5 text-ink-2">
                 {results.length.toLocaleString('en-US')} {results.length === 1 ? 'university' : 'universities'}
-                {(budget || type || on.size > 0) && ' · only those whose figures were collected'}
+                {(budget || type || on.size > 0) && ' (only those whose figures were collected)'}
               </p>
               <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {results.slice(0, shown).map((u) => (

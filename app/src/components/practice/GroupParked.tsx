@@ -52,9 +52,9 @@ export function GroupParked({ groupId }: { groupId: number }) {
                 </p>
                 <span className="t-caption tabular shrink-0 font-medium text-ink-3">{when(p.created_at, now)}</span>
               </div>
-              <p className="t-footnote text-ink">
-                {parkReasonLabel(p.reason)}
-                <span className="text-ink-3"> · {questionPlace({ title: p.test, subject: p.subject, module: p.module, position: p.position }, true)}</span>
+              <p className="t-footnote flex flex-wrap gap-x-3 text-ink">
+                <span>{parkReasonLabel(p.reason)}</span>
+                <span className="text-ink-3">{questionPlace({ title: p.test, subject: p.subject, module: p.module, position: p.position }, true)}</span>
               </p>
               {p.note && <p className="t-footnote line-clamp-2 text-ink-2">“{p.note}”</p>}
             </li>

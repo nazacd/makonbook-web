@@ -80,6 +80,13 @@ behind, wrong and lost; SATMAKON purple only for the brand (the wordmark's
 dot, the rating chart, the activity squares). Motion is quick and quiet
 (150 ms), with a little play only in waiting and celebrating: the breathing
 search circle, the reveal badge popping in, the result's drifting dots.
+SATMAKON purple is its accent, more than elsewhere in the app's grey and
+white: the main button, the chosen segment, a switch on, the active tab and
+the clock ring are filled or drawn in it (`--color-a-brand-fill`, `#7c3aed`
+at night, `#3e008e` by day). Its pictures (`public/arena`) are night scenes
+made for it: near black, purple light from above, a little gold; never Mako,
+never text in them. They stay dark in the light theme, framed as cards with
+white type over their dark left side.
 Cups keep the same voice: gold marks what is official and the podium (gold,
 then a neutral second, then the red-brown third), a cup being played has the
 green breathing dot, and the bracket is plain hairline boxes in columns, the

@@ -520,8 +520,8 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
           <div className="hidden min-w-0 sm:block">
             <p className="t-subhead truncate font-bold text-ink">{a.title}</p>
             <p className="t-caption truncate font-medium text-ink-2">
-              {KIND_LABEL[a.kind]} · {answered}/{total} answered
-              {a.assignment && ` · due ${dueShort(a.assignment.due_at, now)}`}
+              {KIND_LABEL[a.kind]}, {answered}/{total} answered
+              {a.assignment && `, due ${dueShort(a.assignment.due_at, now)}`}
             </p>
           </div>
           <div className="flex sm:hidden">{backButton}</div>
@@ -708,8 +708,9 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
         <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${ok ? 'bg-good-tint text-good' : 'bg-bad-tint text-bad'}`}>{ok ? <Check size={16} strokeWidth={3} /> : <X size={16} strokeWidth={3} />}</span>
         <span className="t-headline flex-1 text-ink">Question {n}</span>
-        <span className="t-footnote text-ink-2">
-          {item?.given ? `You: ${item.given}` : 'Blank'} · Answer: {item?.correct_answer}
+        <span className="t-footnote flex flex-wrap justify-end gap-x-3 text-ink-2">
+          <span>{item?.given ? `You: ${item.given}` : 'Blank'}</span>
+          <span>Answer: {item?.correct_answer}</span>
         </span>
       </button>
       {open && (

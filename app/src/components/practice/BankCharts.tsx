@@ -69,7 +69,7 @@ export function WeeklyTrend({ weeks }: { weeks: Week[] }) {
                         <p key={d} className="flex justify-between gap-2 capitalize text-ink-2">
                           <span>{d}</span>
                           <span className="tabular">
-                            {level(w.correct, d)} right · {level(w.wrong, d)} wrong
+                            {level(w.correct, d)} right, {level(w.wrong, d)} wrong
                           </span>
                         </p>
                       ))}
@@ -104,7 +104,7 @@ export function WeeklyTrend({ weeks }: { weeks: Week[] }) {
               {LEVELS.map((d) => (
                 <span key={d} className="size-2.5 rounded-[3px]" style={{ background: TREND[k][d] }} />
               ))}
-              {k === 'correct' ? 'Right' : 'Wrong'} · easy to hard, light to dark
+              {k === 'correct' ? 'Right' : 'Wrong'}: easy to hard, light to dark
             </span>
           ))}
         </div>

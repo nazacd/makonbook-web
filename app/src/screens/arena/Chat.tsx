@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { usePerson } from '@/lib/practice/hooks';
 
-import { ArenaAvatar, Muted, NameLine } from './parts';
+import { ART, ArenaAvatar, Muted, NameLine } from './parts';
 
 // Chat (spec 32.7): the global chat and one per friend. Two panes on wide
 // screens, the list then a conversation on phones. ChatPane is also the
@@ -63,7 +63,7 @@ function ChatList({ list, open }: { list: ArenaChatEntry[]; open: string | null 
       <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-[0.1em] text-a-soft">Friends</p>
       {friends.length === 0 ? (
         <p className="px-3 py-2 text-[13px] text-a-soft">
-          No friends yet. <Link to="/arena/friends" className="font-semibold text-a-ink underline-offset-2 hover:underline">Find some</Link> — a direct chat only opens between friends.
+          No friends yet. <Link to="/arena/friends" className="font-semibold text-a-brand underline-offset-2 hover:underline">Find some</Link>. A direct chat only opens between friends.
         </p>
       ) : (
         friends.map((c) => <Entry key={c.channel} c={c} on={open === c.channel} />)
@@ -133,7 +133,10 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
         ) : messages.isError ? (
           <p className="py-6 text-center text-[13px] text-a-red">{describeError(messages.error)}</p>
         ) : list.length === 0 ? (
-          <p className="py-10 text-center text-[13px] text-a-soft">No messages yet. Say something.</p>
+          <div className="flex flex-col items-center py-8 text-center">
+            <img src={ART.chat.image} alt="" aria-hidden="true" className="h-[120px] w-[214px] rounded-[10px] object-cover" />
+            <p className="mt-3 text-[13px] text-a-soft">No messages yet. Say something.</p>
+          </div>
         ) : (
           <>
             {list.length >= 50 && older !== 'done' && (
@@ -199,8 +202,8 @@ function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
             <NameLine player={m.player} small />
           </Link>
           <span>{time}</span>
-          {m.edited_at && <span>· edited</span>}
-          {reported && <span className="text-a-green">· reported</span>}
+          {m.edited_at && <span>(edited)</span>}
+          {reported && <span className="text-a-green">Reported</span>}
           <span className="relative ml-auto">
             <button type="button" onClick={() => setMenu(!menu)} aria-label="Message options" aria-expanded={menu} className="flex size-6 items-center justify-center rounded-[4px] text-a-soft opacity-0 hover:bg-a-surface2 group-hover:opacity-100 focus:opacity-100">
               <MoreHorizontal size={15} aria-hidden="true" />
@@ -253,7 +256,8 @@ function SystemCard({ m }: { m: ArenaMessage }) {
     <li className="rounded-[8px] border border-a-line bg-a-surface p-3">
       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-a-soft">{d.kind ?? 'News'}</p>
       {d.title && <p className="mt-0.5 text-[14px] font-semibold text-a-ink">{d.title}</p>}
-      {d.meta && <p className="text-[12px] text-a-soft">{d.meta}{d.status ? ` — ${d.status}` : ''}</p>}
+      {d.meta && <p className="text-[12px] text-a-soft">{d.meta}</p>}
+      {d.status && <p className="text-[12px] font-semibold text-a-brand">{d.status}</p>}
       {d.lines?.map((l) => <p key={l} className="text-[13px] text-a-ink">{l}</p>)}
       {d.link && <Link to={d.link} className="mt-1 inline-block text-[12px] font-semibold text-a-brand hover:underline">Open</Link>}
     </li>

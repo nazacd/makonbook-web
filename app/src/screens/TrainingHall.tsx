@@ -214,9 +214,9 @@ function Title() {
 function StatStrip({ totals: t, masteredThisWeek, wrongThisWeek, testsThisWeek }: { totals: Totals; masteredThisWeek: number; wrongThisWeek: number; testsThisWeek: number }) {
   const items: { value: string | number; label: string; bar?: number }[] = [
     { value: `${Math.round(t.mastery * 100)}%`, label: 'Overall mastery', bar: t.mastery },
-    { value: t.toDrill, label: `To drill · of ${t.skills} tracked` },
-    { value: t.mastered, label: `Mastered · +${masteredThisWeek} this week` },
-    { value: wrongThisWeek, label: `Wrong this week · ${testsThisWeek} ${testsThisWeek === 1 ? 'assessment' : 'assessments'}` },
+    { value: t.toDrill, label: `To drill of ${t.skills} tracked` },
+    { value: t.mastered, label: `Mastered, +${masteredThisWeek} this week` },
+    { value: wrongThisWeek, label: `Wrong this week, in ${testsThisWeek} ${testsThisWeek === 1 ? 'assessment' : 'assessments'}` },
   ];
   return (
     <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="At a glance">

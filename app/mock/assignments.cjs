@@ -79,7 +79,7 @@ module.exports = function assignments(ctx) {
     const test = input.kind === 'exam' ? testOf(input.test, input.sections) : null;
     const subject = lesson ? courses[input.course].subject : test ? (input.sections.includes('math') && !input.sections.includes('english') ? 'math' : 'english') : input.subject || subjectOf(input.question_ids?.[0]);
     const hw = lesson && input.homework_index != null ? lesson.l.homework[input.homework_index] : null;
-    const title = (input.title || '').trim() || (input.kind === 'exam' ? test.title : input.kind === 'level_check' ? `${lesson.title} · Level check` : hw ? hw.title : 'Homework');
+    const title = (input.title || '').trim() || (input.kind === 'exam' ? test.title : input.kind === 'level_check' ? `Level check: ${lesson.title}` : hw ? hw.title : 'Homework');
     const a = {
       id: `a5${Math.random().toString(16).slice(2, 8)}-0000-4000-8000-${String(list.size + 1).padStart(12, '0')}`,
       group_id: g.id, group_name: g.name, teacher_id: teacherId, kind: input.kind, title, instructions: input.instructions || '', subject,
@@ -88,7 +88,7 @@ module.exports = function assignments(ctx) {
       question_ids: input.kind === 'exam' ? [] : input.question_ids, opens_at: input.opens_at || iso(now), due_at: input.due_at, closed_at: null, created_at: iso(now), updated_at: iso(now),
     };
     list.set(a.id, a);
-    for (const s of rosterOf(g.id)) if (s.login) notify(s.login, { kind: 'assignment', title: `New ${a.kind === 'level_check' ? 'level check' : a.kind}: ${a.title}`, body: `${g.name} · due ${new Date(a.due_at).toUTCString().slice(5, 22)}`, link: a.kind === 'homework' ? '/homework' : a.kind === 'level_check' ? '/level-checks' : '/exams' });
+    for (const s of rosterOf(g.id)) if (s.login) notify(s.login, { kind: 'assignment', title: `New ${a.kind === 'level_check' ? 'level check' : a.kind}: ${a.title}`, body: `${g.name}, due ${new Date(a.due_at).toUTCString().slice(5, 22)}`, link: a.kind === 'homework' ? '/homework' : a.kind === 'level_check' ? '/level-checks' : '/exams' });
     return a;
   }
 
@@ -219,7 +219,7 @@ module.exports = function assignments(ctx) {
       });
       return { client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, courses: { [id]: { lessons_done: done, lessons_total: lessons.length, current_lesson_id: current, lessons: ls } } };
     });
-    return { courses: [{ id, subject: c.subject, level: c.level, title: `${c.subject === 'math' ? 'Math' : 'English'} · ${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]}`, lessons: lessons.map(({ l: _l, ...x }) => x) }], students };
+    return { courses: [{ id, subject: c.subject, level: c.level, title: `${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]} ${c.subject === 'math' ? 'Math' : 'English'}`, lessons: lessons.map(({ l: _l, ...x }) => x) }], students };
   }
 
   // Starting an assigned homework or level check: the student's open one, or a new assessment.
@@ -316,7 +316,7 @@ module.exports = function assignments(ctx) {
         if (!picked.length) return err(res, 409, 'no_questions', 'there are no questions for this yet');
         const skills = body.question_ids?.length ? [] : body.skills || [];
         const label = { math: 'Math', english: 'Reading and Writing' }[subject];
-        const title = body.question_ids?.length === 1 ? `${label} · one question` : skills.length === 1 ? skills[0] : skills.length > 1 ? `${label} · ${skills.length} topics` : `${label} · ${picked.length} questions`;
+        const title = body.question_ids?.length === 1 ? `${label}, one question` : skills.length === 1 ? skills[0] : skills.length > 1 ? `${label}, ${skills.length} topics` : `${label}, ${picked.length} questions`;
         const mode = body.mode === 'own_pace' ? 'own_pace' : 'rush';
         const practice = { title, subject, skills, difficulty: body.difficulty || 'mixed', seconds_per_question: mode === 'own_pace' ? 0 : body.seconds_per_question || 0, mode };
         const x = { id: `ps${Math.random().toString(16).slice(2, 8)}-0000-4000-8000-${String(assessments.size + 1).padStart(12, '0')}`, owner: me.login, kind: 'practice', roadmap_id: null, lesson_id: null, homework_index: null, assignment: null, title, subject, created_at: iso(Date.now()), finished_at: null, questions: picked.map((y, i) => full(y, i + 1)), answers: {}, times: {}, result: null, practice, checked: {} };
@@ -359,7 +359,7 @@ module.exports = function assignments(ctx) {
     }
     if (url === '/v1/teacher/questions') { const subject = q.get('subject'); const skill = (q.get('skill') || '').toLowerCase(); const diff = q.get('difficulty'); const text = (q.get('q') || '').toLowerCase(); const found = (bank[subject] || []).filter((x) => (!skill || x.skill.toLowerCase() === skill) && (!diff || x.difficulty === diff) && (!text || `${x.passage || ''} ${x.stem}`.toLowerCase().includes(text))); return json(res, 200, { total: found.length, questions: found.slice(0, 30).map((x) => ({ id: x.id, type: x.type, domain: x.domain, skill: x.skill, difficulty: x.difficulty, preview: `${x.passage ? x.passage + ' ' : ''}${x.stem}`.replace(/\\\(|\\\)|\*/g, '').slice(0, 140) })) }); }
     if (url === '/v1/teacher/taxonomy') { const subjects = {}; for (const s of ['math', 'english']) { const doms = new Map(); for (const [d, sk] of SKILLS[s]) { const qs = bank[s].filter((x) => x.skill === sk); const l = doms.get(d) || []; l.push({ skill: sk, easy: qs.filter((x) => x.difficulty === 'easy').length, medium: qs.filter((x) => x.difficulty === 'medium').length, hard: qs.filter((x) => x.difficulty === 'hard').length, total: qs.length }); doms.set(d, l); } subjects[s] = [...doms].map(([domain, skills]) => ({ domain, skills })); } return json(res, 200, { subjects }); }
-    if (url === '/v1/teacher/curriculum') { const order = ['math-foundation', 'math-pre-sat', 'math-advanced', 'english-foundation', 'english-pre-sat', 'english-advanced']; return json(res, 200, { courses: order.filter((id) => courses[id]).map((id) => { const c = courses[id]; return { id, subject: c.subject, level: c.level, title: `${c.subject === 'math' ? 'Math' : 'English'} · ${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]}`, units: c.units.map((u) => ({ id: u.id, title: u.title, university: u.stop.university, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, skills: l.skills, level_check: l.level_check, homework: l.homework.map((h, i) => ({ index: i, title: h.title, difficulty: h.difficulty, questions: h.questions, skills: h.skills })) })) })) }; }) }); }
+    if (url === '/v1/teacher/curriculum') { const order = ['math-foundation', 'math-pre-sat', 'math-advanced', 'english-foundation', 'english-pre-sat', 'english-advanced']; return json(res, 200, { courses: order.filter((id) => courses[id]).map((id) => { const c = courses[id]; return { id, subject: c.subject, level: c.level, title: `${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]} ${c.subject === 'math' ? 'Math' : 'English'}`, units: c.units.map((u) => ({ id: u.id, title: u.title, university: u.stop.university, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, skills: l.skills, level_check: l.level_check, homework: l.homework.map((h, i) => ({ index: i, title: h.title, difficulty: h.difficulty, questions: h.questions, skills: h.skills })) })) })) }; }) }); }
     if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/roadmap$/))) { const gid = Number(m[1]); if (!teaches(me, gid)) return err(res, 403, 'forbidden', 'not your group'); return json(res, 200, groupRoadmap(gid)); }
     return err(res, 404, 'not_found', 'no such route');
   };

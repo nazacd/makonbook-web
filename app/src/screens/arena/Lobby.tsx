@@ -8,7 +8,7 @@ import { describeError } from '@/api/errors';
 import { useGamification } from '@/api/gamification';
 
 import { CupBanner } from './Cups';
-import { Muted, Seg, SubjectIcon, Switch, TierPill } from './parts';
+import { ART, ArtMedia, Muted, Seg, SubjectIcon, Switch, TierEmblem } from './parts';
 
 // Play (spec 32.5): the rating, the choices, the three time controls (a row
 // starts the search at once), other ways to play, and who is around.
@@ -76,31 +76,34 @@ export function Lobby() {
       )}
       {m.cup && !m.playing && <CupBanner cup={m.cup} />}
 
-      <section aria-label={`${SUBJECT_LABEL[prefs.subject]} rating`}>
-        <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-a-soft">
+      <section aria-label={`${SUBJECT_LABEL[prefs.subject]} rating`} className="relative isolate overflow-hidden rounded-[10px] bg-[#120c1d] px-5 pb-5 pt-5 text-white shadow-[0_18px_40px_-24px_var(--color-a-brand-glow)]">
+        <ArtMedia art={ART.lobby} className="absolute inset-0 -z-10 size-full" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0d0816]/90 via-[#0d0816]/50 to-transparent" />
+        <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/70">
           <SubjectIcon subject={prefs.subject} size={14} /> {SUBJECT_LABEL[prefs.subject]} rating
         </p>
-        <div className="mt-1 flex items-end gap-3">
-          <span className="ar-num text-[72px] font-normal leading-[0.95] tracking-[-0.04em] text-a-ink">{rating.rating}</span>
-          <span className="mb-3">
-            <TierPill tier={rating.tier} />
+        <div className="mt-1 flex items-center gap-3">
+          <span className="ar-num text-[72px] font-normal leading-[0.95] tracking-[-0.04em]">{rating.rating}</span>
+          <span className="flex flex-col items-center">
+            <TierEmblem tier={rating.tier} size={44} className="drop-shadow-[0_4px_12px_rgba(0,0,0,.5)]" />
+            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/80">{rating.tier}</span>
           </span>
         </div>
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-a-soft">
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-white/70">
           <span>
-            Rank <b className="ar-num font-semibold text-a-ink">{rating.rank ? `#${rating.rank}` : '—'}</b>
+            Rank <b className="ar-num font-semibold text-white">{rating.rank ? `#${rating.rank}` : 'none yet'}</b>
           </span>
           {xp && (
             <span>
-              Level <b className="ar-num font-semibold text-a-ink">{xp.level}</b>
+              Level <b className="ar-num font-semibold text-white">{xp.level}</b>
             </span>
           )}
           {xp && xp.streak.current > 0 && (
-            <span className="inline-flex items-center gap-1 text-a-gold">
+            <span className="inline-flex items-center gap-1 text-[#f2c86b]">
               <Flame size={14} aria-hidden="true" /> {xp.streak.current}-day streak
             </span>
           )}
-          {m.player.teacher && <span className="text-a-gold">You play as a teacher</span>}
+          {m.player.teacher && <span className="text-[#f2c86b]">You play as a teacher</span>}
         </p>
       </section>
 
@@ -139,7 +142,7 @@ export function Lobby() {
           return (
             <li key={f.code} className={i > 0 ? 'border-t border-a-line' : ''}>
               <button type="button" disabled={join.isPending} onClick={() => play(f.code)} className="ar-row group flex h-20 w-full items-center gap-4 px-1 text-left disabled:opacity-60">
-                <I size={19} strokeWidth={1.5} className="shrink-0 text-a-soft" aria-hidden="true" />
+                <I size={19} strokeWidth={1.5} className="shrink-0 text-a-brand" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[21px] leading-6 text-a-ink">{f.name}</span>
                   <span className="block text-[14px] text-a-soft">{f.blurb}</span>
@@ -156,18 +159,11 @@ export function Lobby() {
       </ul>
       {join.isError && !(join.error instanceof ApiError && join.error.code === 'in_match') && <p className="mt-3 text-[14px] text-a-red">{describeError(join.error)}</p>}
 
-      <div className="mt-6 flex flex-col gap-2.5">
-        <ActionRow to="/arena/rooms" icon={Users} title="Play a friend" sub="Create a room or join with a code" />
-        <Link to="/arena/bots" className="ar-tile flex h-[68px] items-center gap-4 rounded-[8px] border border-a-line px-4">
-          <Bot size={19} strokeWidth={1.5} className="text-a-soft" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-a-ink">Play a bot</span>
-            <span className="block text-[13px] text-a-soft">Pick an opponent, instant casual match</span>
-          </span>
-          <ArrowRight size={16} className="text-a-soft" aria-hidden="true" />
-        </Link>
-        <ActionRow to="/arena/cups" icon={Award} title="Cups" sub="Tournaments, live, round by round" />
-        <ActionRow to="/arena/live" icon={Eye} title="Watch live duels" sub="Spectate matches in progress" />
+      <div className="mt-6 grid grid-cols-2 gap-2.5">
+        <ArtTile to="/arena/rooms" art={ART.rooms.image} icon={Users} title="Play a friend" sub="A room and its code" />
+        <ArtTile to="/arena/cups" art={ART.cups.image} icon={Award} title="Cups" sub="Tournaments, live" />
+        <ArtTile to="/arena/bots" art={ART.bots.image} icon={Bot} title="Play a bot" sub="Thirty to choose from" />
+        <ArtTile to="/arena/live" art={ART.live.image} icon={Eye} title="Watch live" sub="Duels being played" />
       </div>
 
       <footer className="mt-7 flex items-center justify-between text-[12px] text-a-soft">
@@ -176,25 +172,25 @@ export function Lobby() {
             <span className="ar-ping absolute inline-flex size-full rounded-full bg-a-green" />
             <span className="relative inline-flex size-2 rounded-full bg-a-green" />
           </span>
-          {m.online} online · {m.live} {m.live === 1 ? 'duel' : 'duels'} live
+          {m.online} online, {m.live} {m.live === 1 ? 'duel' : 'duels'} live
         </span>
         <span className="font-mono">
-          {m.record.wins}W · {m.record.losses}L · {m.record.draws}D
+          {m.record.wins}W {m.record.losses}L {m.record.draws}D
         </span>
       </footer>
     </div>
   );
 }
 
-function ActionRow({ to, icon: I, title, sub }: { to: string; icon: typeof Bot; title: string; sub: string }) {
+/** Another way to play, as a picture card: its page's art, the title over it. */
+function ArtTile({ to, art, icon: I, title, sub }: { to: string; art: string; icon: typeof Bot; title: string; sub: string }) {
   return (
-    <Link to={to} className="ar-tile flex h-[68px] items-center gap-4 rounded-[8px] border border-a-line px-4">
-      <I size={19} strokeWidth={1.5} className="text-a-soft" aria-hidden="true" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold text-a-ink">{title}</span>
-        <span className="block text-[13px] text-a-soft">{sub}</span>
-      </span>
-      <ArrowRight size={16} className="text-a-soft" aria-hidden="true" />
+    <Link to={to} className="group relative isolate flex h-[118px] flex-col justify-end overflow-hidden rounded-[10px] bg-[#120c1d] p-3.5 text-white transition-transform duration-150 hover:-translate-y-0.5 active:scale-[.99]">
+      <img src={art} alt="" aria-hidden="true" className="absolute inset-0 -z-10 size-full object-cover object-[75%_50%] transition-transform duration-500 group-hover:scale-[1.04]" />
+      <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0d0816]/95 via-[#0d0816]/45 to-transparent" />
+      <I size={17} strokeWidth={1.75} className="mb-1.5 text-[#c9b6ff]" aria-hidden="true" />
+      <span className="text-[15px] font-semibold leading-5">{title}</span>
+      <span className="text-[12px] text-white/70">{sub}</span>
     </Link>
   );
 }
@@ -244,8 +240,8 @@ export function Topics({ subject, chosen, open, onOpen, onChange }: { subject: S
           <p className="pb-1 pt-2 text-[12px] text-a-soft">
             {chosen.length === 0 ? 'Questions from the whole subject.' : (
               <>
-                {chosen.length} chosen ·{' '}
-                <button type="button" onClick={() => onChange([])} className="font-semibold text-a-ink underline-offset-2 hover:underline">
+                {chosen.length} chosen.{' '}
+                <button type="button" onClick={() => onChange([])} className="ml-2 font-semibold text-a-brand underline-offset-2 hover:underline">
                   Clear
                 </button>
               </>

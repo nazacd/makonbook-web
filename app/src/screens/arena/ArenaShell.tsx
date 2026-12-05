@@ -6,13 +6,13 @@ import { ArrowLeft, Award, MessageSquare, Moon, Radio, Swords, Sun, Trophy, User
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
-import { arenaKey, chatsKey, cupsKey, friendsKey, matchKey, mergeMessage, messagesKey, queueKey, roomsKey, useArenaMe, useChats, useCloseRoom, useJoinRoom, FORMAT_LABEL, SUBJECT_LABEL, type ArenaCupEvent, type ArenaMatch, type ArenaMessage, type ArenaRoom, type QueueStatus } from '@/api/arena';
+import { arenaKey, chatsKey, cupsKey, friendsKey, matchKey, mergeMessage, messagesKey, queueKey, roomsKey, useArenaMe, useChats, useCloseRoom, useJoinRoom, type ArenaCupEvent, type ArenaMatch, type ArenaMessage, type ArenaRoom, type QueueStatus } from '@/api/arena';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useTitle } from '@/lib/title';
 import { usePerson } from '@/lib/practice/hooks';
 import { noteCupMatch, noteServerTime, openArenaStream, type StreamState } from '@/lib/arena/stream';
 
-import { ArenaAvatar, Muted, StreamContext, useArenaTheme } from './parts';
+import { ArenaAvatar, Muted, settingsText, StreamContext, useArenaTheme } from './parts';
 
 // The Arena (spec 32): its own frame, full screen. A top bar (back to
 // SATMAKON, the wordmark, the theme, the player) and a bottom tab bar; the
@@ -100,7 +100,7 @@ function BottomTabs() {
     <nav aria-label="Arena" className="fixed inset-x-0 bottom-0 z-30 h-[65px] border-t border-a-line bg-a-canvas/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-[576px] items-stretch justify-around px-2">
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-a-ink' : 'text-a-soft hover:text-a-ink'}`}>
+          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${isActive ? 'text-a-brand before:absolute before:inset-x-4 before:top-0 before:h-[2px] before:rounded-full before:bg-a-brand-fill' : 'text-a-soft hover:text-a-ink'}`}>
             <span className="relative">
               <t.icon size={18} strokeWidth={1.75} aria-hidden="true" />
               {t.to === '/arena/chat' && unread > 0 && <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-a-brand px-1 text-center text-[10px] font-bold leading-4 text-a-canvas">{unread}</span>}
@@ -193,7 +193,7 @@ function ChallengeToasts({ list, onDone }: { list: ArenaRoom[]; onDone: (id: str
           <ArenaAvatar player={r.host} size={32} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[14px] font-semibold text-a-ink">{r.host?.name ?? 'Someone'} challenges you</span>
-            <span className="block text-[12px] text-a-soft">{SUBJECT_LABEL[r.subject]} · {r.format === 'custom' ? `${r.questions} × ${r.seconds}s` : FORMAT_LABEL[r.format]}{r.best_of === 3 ? ' · Bo3' : ''}</span>
+            <span className="block text-[12px] text-a-soft">{settingsText(r)}</span>
           </span>
           <button type="button" className="ar-btn ar-btn-solid h-9 px-3 text-[13px]" disabled={join.isPending}
             onClick={() => join.mutate(r.code, { onSuccess: (m) => { onDone(r.id); navigate(`/arena/duel/${m.id}`); }, onError: () => onDone(r.id) })}>

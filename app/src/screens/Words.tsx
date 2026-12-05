@@ -165,7 +165,7 @@ function StudentWords() {
                     <p className="t-subhead mt-3 flex items-center gap-2 text-white/75">
                       <Clock size={16} aria-hidden="true" />
                       {next != null ? `Next word in ${formatGap(next - nowMs)}` : 'Add a list for more words'}
-                      {newLeft === 0 ? ' · today’s new words are done' : ''}
+                      {newLeft === 0 ? ', and today’s new words are done' : ''}
                     </p>
                     {wordsToPlay >= MIN_WORDS && <p className="t-subhead mt-1.5 text-white/75">A game keeps them warm until then.</p>}
                   </div>
@@ -222,7 +222,7 @@ function StudentWords() {
                                 <span>
                                   <span className="t-headline block text-ink">{listName(l.title)}</span>
                                   <span className="t-footnote text-ink-3">
-                                    {p.total} words · {p.started - p.learned} learning
+                                    {p.total} words, {p.started - p.learned} learning
                                   </span>
                                 </span>
                               </span>
@@ -239,7 +239,7 @@ function StudentWords() {
                   {nearlyDone && (
                     <p className="t-subhead mt-2 flex flex-wrap items-center gap-x-2 text-ink-2">
                       <Icon as={Layers} size={17} className="text-ink-3" />
-                      {listName(nearlyDone.ending.title)} almost done ·
+                      {listName(nearlyDone.ending.title)} almost done
                       <button type="button" onClick={() => add(nearlyDone.next.slug)} className="flex min-h-11 items-center gap-1 font-semibold text-accent hover:underline">
                         <Icon as={Plus} size={15} className="text-accent" />
                         Add {listName(nearlyDone.next.title)}
@@ -262,7 +262,7 @@ function StudentWords() {
                 </span>
                 <span className="relative">
                   <span className="t-headline block text-ink">My decks</span>
-                  <span className="t-footnote text-ink-2">{ownDecks + addedDecks === 0 ? 'Make one with your own words' : `${ownDecks} made${addedDecks ? ` · ${addedDecks} added` : ''}`}</span>
+                  <span className="t-footnote text-ink-2">{ownDecks + addedDecks === 0 ? 'Make one with your own words' : `${ownDecks} made${addedDecks ? `, ${addedDecks} added` : ''}`}</span>
                 </span>
               </Link>
               <Link to="/words/decks?tab=community" className="group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-card p-4 text-white" style={{ background: 'linear-gradient(135deg, #0e7490, #134e4a)' }}>
@@ -292,7 +292,7 @@ function StudentWords() {
                 <div>
                   <h2 className="t-headline text-ink">Today</h2>
                   <p className="t-number mt-0.5 text-[26px] leading-8 text-ink">{doneToday}</p>
-                  <p className="t-footnote text-ink-2">{doneToday === 1 ? 'answer' : 'answers'} so far{toStudy > 0 ? ` · ${toStudy} to go` : ''}</p>
+                  <p className="t-footnote text-ink-2">{doneToday === 1 ? 'answer' : 'answers'} so far{toStudy > 0 ? `, ${toStudy} to go` : ''}</p>
                 </div>
               </div>
               <div className="mt-4 border-t border-line pt-4">
@@ -321,7 +321,7 @@ function StudentWords() {
                 <h2 className="t-headline flex items-center gap-1.5 text-ink">
                   <Trophy size={17} aria-hidden="true" className="text-amber" /> Leaderboard
                 </h2>
-                <span className="t-footnote text-ink-2">{board.data ? `${monthName(board.data.month)} · ${enrolled ? 'your groups' : 'everyone'}` : ''}</span>
+                <span className="t-footnote text-ink-2">{board.data ? `${monthName(board.data.month)}, ${enrolled ? 'your groups' : 'everyone'}` : ''}</span>
               </div>
               {board.data && board.data.entries.length > 0 ? (
                 <ol className="flex flex-col gap-1.5">

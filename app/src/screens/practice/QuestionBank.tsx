@@ -115,8 +115,8 @@ function Analytics({ s }: { s: PracticeStats }) {
         {(
           [
             ['Accuracy by topic', (sub: PracticeStats['subjects']['math']) => <TopicAccuracy subject={sub} />],
-            ['Time by difficulty · grey averages are everyone’s', (sub: PracticeStats['subjects']['math']) => <TimeByDifficulty subject={sub} />],
-            ['Accuracy by difficulty · grey averages are everyone’s', (sub: PracticeStats['subjects']['math']) => <AccuracyByDifficulty subject={sub} />],
+            ['Time by difficulty (grey averages are everyone’s)', (sub: PracticeStats['subjects']['math']) => <TimeByDifficulty subject={sub} />],
+            ['Accuracy by difficulty (grey averages are everyone’s)', (sub: PracticeStats['subjects']['math']) => <AccuracyByDifficulty subject={sub} />],
           ] as const
         ).flatMap(([caption, chart]) =>
           (['english', 'math'] as const).map((k) => (

@@ -10,7 +10,7 @@ import { SUBJECT_LABEL } from '@/lib/practice/run';
 import { AskLater } from './AskLater';
 import { ReportIssue } from './ReportIssue';
 
-// One question of a drill session, as the reference draws it: "QUESTION 1 ·
+// One question of a drill session, as the reference draws it: "QUESTION 1,
 // 4 REMAINING" with Ask later and the flag, the question's number, the
 // question (passage, stem and figures from that test's package), "YOUR
 // RESPONSE", and the footer's "Skip for now" + "Check answer". A right
@@ -107,7 +107,7 @@ export function DrillQuestion({ item, number, remaining, last, keys, onCleared, 
         <div className="mx-auto w-full max-w-[680px] px-4 pb-12 pt-8 sm:px-6 sm:pt-10">
           <div ref={top} tabIndex={-1} className="flex items-center justify-between gap-3 outline-none">
             <p className="t-micro text-ink-3">
-              Question {number} · {remaining} remaining
+              Question {number}, {remaining} remaining
             </p>
             <div className="flex items-center gap-2">
               <AskLater item={item} />

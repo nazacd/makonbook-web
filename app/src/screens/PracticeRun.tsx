@@ -289,7 +289,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
         const now = Date.now();
         shownAt.current = now;
         setStartTs(now);
-        setNote(`Module ${stage.module.module} submitted · Module ${following.module.module} started`);
+        setNote(`Module ${stage.module.module} submitted, Module ${following.module.module} started`);
       }
       latest.current.run = next;
       setRun(next);
@@ -349,7 +349,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
 
   const leave = () => confirm({ title: 'Leave the test?', message: 'Your answers are saved and the clock stops until you come back.', onConfirm: () => void navigate(testPage) });
 
-  const moduleLabel = `${SUBJECT_LABEL[stage.subject]} · Module ${stage.module.module}`;
+  const moduleLabel = `${SUBJECT_LABEL[stage.subject]}, Module ${stage.module.module}`;
 
   if (elsewhere) {
     return (
@@ -618,7 +618,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
           <p className="t-headline truncate text-ink">
             <span className="hidden sm:inline">{moduleLabel}</span>
             <span className="sm:hidden">
-              {SUBJECT_SHORT[stage.subject]} · M{stage.module.module}
+              {SUBJECT_SHORT[stage.subject]}, M{stage.module.module}
             </span>
           </p>
           <button type="button" onClick={() => setShowDirections((v) => !v)} aria-expanded={showDirections} className="t-subhead flex h-7 items-center gap-0.5 text-ink active:text-accent">

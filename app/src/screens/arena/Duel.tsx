@@ -12,7 +12,7 @@ import type { PackageImage } from '@/lib/practice/types';
 import { confirm } from '@/lib/confirm';
 
 import { ChatPane } from './Chat';
-import { ArenaAvatar, ClockRing, NameLine, seatName, useStreamState, useTimeLeft } from './parts';
+import { ArenaAvatar, ClockRing, NameLine, seatName, useStreamState, useTimeLeft, Facts, kindLabel } from './parts';
 
 // A duel (spec 32.4): both seats see the same question at the same time; a
 // right answer is worth 100 and up to 50 more for speed. The server runs
@@ -72,21 +72,25 @@ function Board({ m }: { m: ArenaMatch }) {
         <Link to="/arena" className="font-serif text-[19px] text-a-ink" title="The match goes on if you leave">
           Arena<span className="text-a-brand">.</span>
         </Link>
-        <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-a-soft">
-          {SUBJECT_LABEL[m.subject]} · {FORMAT_LABEL[m.format]} · {m.kind}
-          {m.best_of === 3 ? ` · game ${m.game} of 3` : ''}
-          {m.spectators > 0 ? ` · ${m.spectators} watching` : ''}
-        </span>
+        <Facts
+          className="justify-center text-[11px] font-semibold uppercase tracking-[0.1em] text-a-soft"
+          items={[
+            `${SUBJECT_LABEL[m.subject]} ${FORMAT_LABEL[m.format]}`,
+            kindLabel(m.kind),
+            m.best_of === 3 && `Game ${m.game} of 3`,
+            m.spectators > 0 && <span className="text-a-brand">{m.spectators} watching</span>,
+          ]}
+        />
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => setChat((v) => !v)} aria-pressed={chat} aria-label="Duel chat" title="Duel chat"
-            className={`flex size-8 items-center justify-center rounded-[6px] ${chat ? 'bg-a-ink text-a-canvas' : 'text-a-soft hover:bg-a-surface2 hover:text-a-ink'}`}>
+            className={`flex size-8 items-center justify-center rounded-[6px] ${chat ? 'bg-a-brand-fill text-white' : 'text-a-soft hover:bg-a-surface2 hover:text-a-ink'}`}>
             <MessageSquare size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         {player && m.status === 'playing' ? (
           <span className="flex items-center gap-1">
             {math && (
               <button type="button" onClick={() => setCalc((v) => !v)} aria-pressed={calc} aria-label="Calculator" title="Calculator"
-                className={`flex size-8 items-center justify-center rounded-[6px] ${calc ? 'bg-a-ink text-a-canvas' : 'text-a-soft hover:bg-a-surface2 hover:text-a-ink'}`}>
+                className={`flex size-8 items-center justify-center rounded-[6px] ${calc ? 'bg-a-brand-fill text-white' : 'text-a-soft hover:bg-a-surface2 hover:text-a-ink'}`}>
                 <CalculatorIcon size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
@@ -171,9 +175,9 @@ function Countdown({ m, leftMs }: { m: ArenaMatch; leftMs: number }) {
   return (
     <div className="ar-fade mt-20 flex flex-col items-center text-center" aria-live="polite">
       <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-a-soft">{m.game > 1 ? `Game ${m.game}` : 'Get ready'}</p>
-      <p className="ar-num mt-3 text-[96px] leading-none text-a-ink">{Math.max(1, Math.ceil(leftMs / 1000))}</p>
+      <p className="ar-num mt-3 text-[96px] leading-none text-a-brand">{Math.max(1, Math.ceil(leftMs / 1000))}</p>
       <p className="mt-4 text-[14px] text-a-soft">
-        {m.count} questions · {m.seconds} s each · 1–4 to choose, Enter to submit
+        {m.count} questions, {m.seconds} seconds each. Keys 1 to 4 choose, Enter submits.
       </p>
     </div>
   );
@@ -189,7 +193,7 @@ function Break({ m, me, them, leftMs }: { m: ArenaMatch; me: ArenaSeat; them: Ar
     <div className="ar-fade mt-16 flex flex-col items-center text-center">
       <p className="font-serif text-[34px] leading-10 text-a-ink">{who}</p>
       <p className="ar-num mt-2 text-[28px] text-a-soft">
-        {p1} — {p2}
+        {p1}–{p2}
       </p>
       <p className="mt-5 text-[14px] text-a-soft">Next game in {Math.ceil(leftMs / 1000)} s</p>
     </div>
@@ -260,7 +264,7 @@ function Question({ m, q, me, them, player }: { m: ArenaMatch; q: ArenaQuestion;
             const correct = revealed && m.reveal!.correct === l;
             const wrong = revealed && shown === l && !correct;
             const theirs = revealed && theirReveal?.choice === l;
-            const tone = correct ? 'border-a-green bg-a-green-pale' : wrong ? 'border-a-red bg-a-red-pale' : shown === l ? 'border-[1.5px] border-a-ink' : 'border-a-line';
+            const tone = correct ? 'border-a-green bg-a-green-pale' : wrong ? 'border-a-red bg-a-red-pale' : shown === l ? 'border-[1.5px] border-a-brand bg-a-brand-pale' : 'border-a-line';
             return (
               <li key={l}>
                 <button type="button" role="radio" aria-checked={shown === l} disabled={!canAnswer} onClick={() => setPicked(l)}
@@ -297,7 +301,7 @@ function Question({ m, q, me, them, player }: { m: ArenaMatch; q: ArenaQuestion;
         <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-a-line bg-a-canvas/90 px-4 py-3 backdrop-blur-md">
           <div>
             <button type="button" onClick={submit} disabled={!canAnswer || !picked} className={`ar-btn w-full ${canAnswer && picked ? 'ar-btn-solid' : ''}`}>
-              {m.phase === 'reveal' ? (myReveal?.correct ? 'Right' : 'Next question coming') : submitted ? `Submitted · waiting for ${seatName(them)}` : answer.isPending ? 'Sending…' : 'Submit'}
+              {m.phase === 'reveal' ? (myReveal?.correct ? 'Right' : 'Next question coming') : submitted ? `Submitted. Waiting for ${seatName(them)}` : answer.isPending ? 'Sending…' : 'Submit'}
             </button>
             {(answer.isError && !lost) && <p className="mt-1.5 text-center text-[12px] text-a-red">{describeError(answer.error)}</p>}
           </div>
@@ -314,7 +318,7 @@ function SpectatorEnd({ m }: { m: ArenaMatch }) {
     <div className="ar-fade mt-16 text-center">
       <p className="font-serif text-[34px] text-a-ink">{winner ? `${seatName(winner)} won` : 'A draw'}</p>
       <p className="ar-num mt-2 text-[26px] text-a-soft">
-        {a.total} — {b.total}
+        {a.total}–{b.total}
       </p>
       <Link to="/arena" className="ar-btn mt-6">Back to the Arena</Link>
     </div>

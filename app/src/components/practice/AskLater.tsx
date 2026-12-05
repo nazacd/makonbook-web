@@ -31,11 +31,11 @@ export type QuestionRef = {
   question_id: string;
 };
 
-/** "Day 12 · Math · Module 1 · Q14" (short: "Day 12 · Math · M1 · Q14"). */
+/** "Day 12, Math, Module 1, Q14" (short: "Day 12, Math, M1, Q14"). */
 export function questionPlace(q: { title: string; subject: Subject; module: number; position: number }, short = false): string {
   return short
-    ? `${testName(q.title)} · ${SUBJECT_SHORT[q.subject]} · M${q.module} · Q${q.position}`
-    : `${testName(q.title)} · ${SUBJECT_LABEL[q.subject]} · Module ${q.module} · Q${q.position}`;
+    ? `${testName(q.title)}, ${SUBJECT_SHORT[q.subject]}, M${q.module}, Q${q.position}`
+    : `${testName(q.title)}, ${SUBJECT_LABEL[q.subject]}, Module ${q.module}, Q${q.position}`;
 }
 
 /** Whether a parked question is about this question (same test version, section, module and place). */

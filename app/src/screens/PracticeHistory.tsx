@@ -133,7 +133,7 @@ export function PracticeHistory() {
                       </span>
                       <span className="truncate text-[12.5px] text-ink-3 tabular">
                         {formatWhen(a.finished_at)}
-                        {total ? ` · ${right} of ${total} right` : ''}
+                        {total ? `, ${right} of ${total} right` : ''}
                       </span>
                     </span>
                     <span className="flex flex-col items-end">

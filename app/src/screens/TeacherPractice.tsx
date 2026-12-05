@@ -132,7 +132,7 @@ function ResultRow({ result, group, now, first }: { result: FreshResult; group: 
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="t-body truncate text-ink">{name}</span>
           <span className="t-footnote truncate text-ink-3">
-            {group} · {what} · {when}
+            {group}, {what} {schoolDate(at) === schoolDate(now) ? 'at' : 'on'} {when}
           </span>
         </span>
         {section ? (
@@ -175,7 +175,7 @@ export function GroupPractice({ groupId }: { groupId?: string } = {}) {
   const visit = useLastVisit();
   const group = useMe().data?.groups.find((g) => String(g.id) === id);
   const title = group ? groupTitle(group) : 'Practice';
-  useTitle(embedded ? null : `${title} · Practice`);
+  useTitle(embedded ? null : `${title}, Practice`);
   const lesson = group ? lastClass(group, now) : null;
   const tried = students.filter((s) => s.attempts.length > 0).sort((a, b) => b.attempts[0]!.finished_at.localeCompare(a.attempts[0]!.finished_at));
   const untried = students.filter((s) => s.attempts.length === 0);
@@ -234,7 +234,7 @@ export function GroupPractice({ groupId }: { groupId?: string } = {}) {
 function StudentRow({ student: s, now, fresh, first, open, onToggle }: { student: GroupStudent; now: number; fresh: boolean; first: boolean; open: boolean; onToggle: () => void }) {
   const name = normalCase(`${s.first_name} ${s.last_name}`);
   const { latest, full, change, section } = standing(s);
-  const latestLine = latest ? `${testName(latest.title)} · ${relativeDay(Date.parse(latest.finished_at), now)}` : '';
+  const latestLine = latest ? `${testName(latest.title)}, ${relativeDay(Date.parse(latest.finished_at), now)}` : '';
   return (
     <li className={first ? '' : 'border-t border-line'}>
       <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${name}${fresh ? ', new' : ''}, ${latestLine}, ${full != null ? `${full}${change ? `, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}` : ''}` : section}`} className="-mx-5 flex min-h-16 w-[calc(100%+40px)] items-center gap-3 px-5 py-2 text-left active:bg-surface-2">
@@ -270,13 +270,13 @@ function History({ attempts, now }: { attempts: ServerAttempt[]; now: number }) 
         const full = isFull(a);
         const subject = a.sections[0]!;
         const when = relativeDay(Date.parse(a.finished_at), now);
-        const detail = full ? `${when} · ${a.sections.map((x) => `${SUBJECT_SHORT[x]} ${a.scores[x]?.score}`).join(' · ')}` : `${when} · ${a.scores[subject]?.raw} of ${a.scores[subject]?.questions} right`;
+        const detail = full ? `${when}, ${a.sections.map((x) => `${SUBJECT_SHORT[x]} ${a.scores[x]?.score}`).join(', ')}` : `${when}, ${a.scores[subject]?.raw} of ${a.scores[subject]?.questions} right`;
         return (
           <li key={a.id} className="relative flex min-h-[52px] items-center gap-3" aria-label={`${testName(a.title)}, ${full ? 'full test' : SUBJECT_LABEL[subject]}, ${detail}, ${full ? a.total : `${SUBJECT_SHORT[subject]} ${a.scores[subject]?.score}`}`}>
             <span className={`absolute -left-[35px] size-2.5 rounded-full ${full ? 'bg-primary' : 'border-2 border-line-strong bg-brand'}`} />
             <span className="flex flex-1 flex-col">
               <span className="t-subhead text-ink">
-                {testName(a.title)} · {full ? 'Full test' : SUBJECT_LABEL[subject]}
+                {testName(a.title)}, {full ? 'full test' : SUBJECT_LABEL[subject]}
               </span>
               <span className="t-caption tabular font-normal text-ink-3">{detail}</span>
             </span>

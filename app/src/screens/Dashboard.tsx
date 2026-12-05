@@ -225,7 +225,7 @@ function TodaysPlan({ due, now, repair, vocabToStudy, run, nextTest, loading }: 
     const late = Date.parse(due.due_at) < now;
     body = {
       title: due.mine.status === 'in_progress' ? `Finish ${testName(due.title)}` : testName(due.title),
-      topic: `${KIND[due.kind].label} · ${due.lesson?.title ?? parseClassName(due.group_name).title}`,
+      topic: `${KIND[due.kind].label}, ${due.lesson?.title ?? parseClassName(due.group_name).title}`,
       chips: [
         [CalendarClock, late ? `was due ${dueRelative(due.due_at, now)}` : `due ${dueRelative(due.due_at, now)}`],
         [ClipboardList, `${due.questions} questions`],
@@ -306,7 +306,7 @@ function NextClassWidget({ profile, now }: { profile: Profile; now: number }) {
           </p>
           <p className="t-subhead text-ink-2">{next.start <= now ? `until ${next.slot.end_time}` : describeDay(next.start, now)}</p>
           <p className="t-headline mt-3 truncate text-ink">{parseClassName(next.group.name, next.group.discipline).title}</p>
-          <p className="t-footnote text-ink-2">{[next.slot.classroom && `Room ${roomNumber(next.slot.classroom)}`, next.slot.end_time && `${next.slot.begin_time}–${next.slot.end_time}`].filter(Boolean).join(' · ')}</p>
+          <p className="t-footnote text-ink-2">{[next.slot.classroom && `Room ${roomNumber(next.slot.classroom)}`, next.slot.end_time && `${next.slot.begin_time}–${next.slot.end_time}`].filter(Boolean).join(', ')}</p>
         </Link>
       ) : (
         <p className="t-subhead text-ink-2">{profile.groups.length ? 'No class in the next week.' : 'Classes show up here once you’re in a SATMAKON group.'}</p>
@@ -393,7 +393,7 @@ function YourSat({ goals, latest, now, onEdit }: { goals?: Goals; latest: number
         {latest != null && range
           ? latest >= range.p25
             ? `Your last mock, ${latest}, is in ${dream?.short_name ?? 'your dream'}’s admitted range.`
-            : `Last mock ${latest} · ${range.p25 - latest} points to ${dream?.short_name ?? 'your dream'}’s range.`
+            : `Last mock ${latest}, ${range.p25 - latest} points to ${dream?.short_name ?? 'your dream'}’s range.`
           : latest == null
           ? target
             ? `Take your first mock to start the climb to ${target}.`
@@ -401,7 +401,7 @@ function YourSat({ goals, latest, now, onEdit }: { goals?: Goals; latest: number
           : target
             ? latest >= target
               ? `Your last mock, ${latest}, is on target. Keep it there.`
-              : `Last mock ${latest} · ${target - latest} points to go.`
+              : `Last mock ${latest}, ${target - latest} points to go.`
             : `Your last mock: ${latest}.`}
       </p>
     </section>
@@ -427,7 +427,7 @@ function Mistakes({ repair, attempts, fixed, loading }: { repair: Answered[]; at
             </p>
             <p className="t-footnote text-ink-2">
               From {attempts} {attempts === 1 ? 'assessment' : 'assessments'}
-              {fixed > 0 && ` · ${fixed} already fixed`}. Practise them 20 at a time.
+              {fixed > 0 && `, ${fixed} already fixed`}. Practise them 20 at a time.
             </p>
             {repair.length > 0 && (
               <div className="mt-3">
@@ -501,14 +501,17 @@ function ThisWeek({ answered, activity, g }: { answered: Answered[]; activity: A
         <Link to="/progress" className="mt-3 block rounded-control border border-line bg-surface-2 px-3 py-2 hover:bg-surface">
           <span className="flex items-center justify-between gap-3">
             <span className="t-subhead text-ink">
-              <span className="t-number text-[18px]">Level {g.level}</span> <span className="text-ink-2">· {g.level_title}</span>
+              <span className="t-number text-[18px]">Level {g.level}</span> <span className="ml-1 text-ink-2">{g.level_title}</span>
             </span>
-            <span className="t-caption text-accent">{xp(g.xp_total)} XP · see all →</span>
+            <span className="t-caption flex gap-x-3 text-accent">
+              <span>{xp(g.xp_total)} XP</span>
+              <span>see all →</span>
+            </span>
           </span>
           <Progress value={(g.xp_total - g.level_floor) / Math.max(1, g.next_level_xp - g.level_floor)} className="mt-1.5" />
           <span className="t-caption mt-1 block font-medium text-ink-2">
             {xp(g.next_level_xp - g.xp_total)} XP to level {g.level + 1}
-            {g.xp_today > 0 ? ` · +${xp(g.xp_today)} today` : ''}
+            {g.xp_today > 0 ? `, +${xp(g.xp_today)} today` : ''}
           </span>
         </Link>
       )}
@@ -531,12 +534,13 @@ function ThisWeek({ answered, activity, g }: { answered: Answered[]; activity: A
         </span>
         <span>
           <i className="mr-1 inline-block size-2 rounded-full bg-fill-bad" />
-          mostly wrong · last 14 days
+          mostly wrong
         </span>
+        <span>last 14 days</span>
       </p>
       {(math != null || english != null) && (
         <p className="t-footnote mt-2 text-ink">
-          {[math != null && `Math ${math}% right`, english != null && `Reading & Writing ${english}% right`].filter(Boolean).join(' · ')}
+          {[math != null && `Math ${math}% right`, english != null && `Reading & Writing ${english}% right`].filter(Boolean).join(', ')}
         </p>
       )}
     </Widget>
@@ -588,11 +592,16 @@ function RoadmapWidget() {
             </div>
             <div className="min-w-0">
               <p className="t-headline truncate text-ink">{r.title}</p>
-              <p className="t-caption truncate text-ink-2">{r.current ? `${r.current.unit_title} · ${r.current.university}` : r.lessons_done === r.lessons_total ? 'Journey complete' : 'Enrol to continue'}</p>
+              <p className="t-caption truncate text-ink-2">{r.current ? `${r.current.unit_title} at ${r.current.university}` : r.lessons_done === r.lessons_total ? 'Journey complete' : 'Enrol to continue'}</p>
             </div>
           </div>
-          <p className="t-caption mt-3 text-ink-2">
-            {r.units_done} stops done · {r.units_total - r.units_done} to go · Lessons {r.lessons_done}/{r.lessons_total}
+          <p className="t-caption mt-3 flex flex-wrap gap-x-3 text-ink-2">
+            <span>
+              {r.units_done} stops done, {r.units_total - r.units_done} to go
+            </span>
+            <span>
+              Lessons {r.lessons_done}/{r.lessons_total}
+            </span>
           </p>
           <Link to={r.current ? `/roadmaps/${r.id}/lessons/${r.current.lesson_id}` : `/roadmaps/${r.id}`} className="t-subhead mt-2 inline-flex items-center gap-1 font-bold text-accent hover:underline">
             {r.current ? 'Continue' : 'Open the map'} <ArrowRight size={14} aria-hidden="true" />
@@ -658,7 +667,7 @@ function DueWork({ list, loading, registered, now }: { list?: StudentAssignment[
                   <span className="min-w-0 flex-1">
                     <span className="t-headline block truncate text-ink">{testName(a.title)}</span>
                     <span className={`t-caption ${late ? 'text-bad' : 'text-ink-2'}`}>
-                      {KIND[a.kind].label} · {late ? 'overdue' : 'due'} {dueShort(a.due_at, now)}
+                      {KIND[a.kind].label}, {late ? 'overdue' : 'due'} {dueShort(a.due_at, now)}
                     </span>
                   </span>
                   <ChevronRightIcon />
@@ -709,7 +718,7 @@ function Continue({ runs, book }: { runs: { code: string; title: string; stage: 
                 <Layers size={18} className="shrink-0 text-pink" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="t-headline block truncate text-ink">{testName(r.title)}</span>
-                  <span className="t-caption text-ink-2">Module {r.stage + 1} · saved</span>
+                  <span className="t-caption text-ink-2">Module {r.stage + 1}, saved</span>
                 </span>
                 <ArrowRight size={16} className="text-ink-2" aria-hidden="true" />
               </Link>
@@ -757,7 +766,7 @@ function VocabWidget({ v, now }: { v: ReturnType<typeof useVocabToday>; now: num
             <span className="t-number text-[26px]">{v.toStudy}</span> <span className="t-subhead text-ink-2">to study today</span>
           </p>
           <p className="t-footnote text-ink-2">
-            {v.total} words in {v.lists} {v.lists === 1 ? 'list' : 'lists'} · {v.learned} learned
+            {v.total} words in {v.lists} {v.lists === 1 ? 'list' : 'lists'}, {v.learned} learned
           </p>
         </div>
       </div>
@@ -802,7 +811,7 @@ function Scores({ totals, goal }: { totals: { total: number; at: string; title: 
           <div className="flex gap-8">
             <div>
               <p className="t-number text-[28px] leading-8 text-ink">{last.total}</p>
-              <p className="t-caption text-ink-2">Latest · {testName(last.title)}</p>
+              <p className="t-caption text-ink-2">Latest, {testName(last.title)}</p>
             </div>
             <div>
               <p className="t-number text-[28px] leading-8 text-ink">{best}</p>

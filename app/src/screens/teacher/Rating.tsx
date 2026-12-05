@@ -354,7 +354,7 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
         <div>
           <h2 className="t-headline text-ink">{formatDate(sheet.date)}</h2>
           <p className="t-caption font-medium text-ink-2">
-            {sheet.students.filter((s) => s.rating).length} of {sheet.students.length} rated · each score is 0 to 10, in halves
+            {sheet.students.filter((s) => s.rating).length} of {sheet.students.length} rated. Each score is 0 to 10, in halves.
           </p>
         </div>
         {sheet.editable && blank.length > 0 && (
@@ -408,7 +408,7 @@ function Sheet({ group, sheet, onDirty }: { group: number; sheet: RatingSheet; o
                     <span className="t-caption flex flex-wrap items-center gap-x-2 font-medium text-ink-2">
                       {s.due && !s.rating && <Pill tone={sheet.editable ? 'watch' : 'bad'} className="!h-5 !px-2 !text-[11px]">{sheet.editable ? 'Due' : 'Missed'}</Pill>}
                       {att && <Pill tone={att.tone} className="!h-5 !px-2 !text-[11px]">{att.label}</Pill>}
-                      {s.month.rating != null ? `Month ${points(s.month.rating)} · ${s.month.ratings}` : 'No ratings this month'}
+                      {s.month.rating != null ? `Month ${points(s.month.rating)} from ${s.month.ratings} ${s.month.ratings === 1 ? 'rating' : 'ratings'}` : 'No ratings this month'}
                     </span>
                   </span>
                   <span className={`t-number w-11 shrink-0 text-right text-[18px] lg:hidden ${mean == null ? 'text-ink-3' : 'text-ink'}`}>{mean == null ? '–' : points(mean)}</span>

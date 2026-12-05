@@ -31,7 +31,7 @@ module.exports = function cups(x) {
     if (c.public) {
       const f = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid' }[c.format];
       const at = new Date(c.starts).toLocaleString('en-GB', { timeZone: 'Asia/Tashkent', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      systemCard({ kind: c.official ? 'Official cup' : 'New cup', title: c.name, meta: `${c.subject === 'math' ? 'Math' : 'English'} · ${f} · up to ${c.size} players${c.best_of === 3 ? ' · best of 3' : ''}`, status: `starts ${at}`, link: `/arena/cups/${c.id}` });
+      systemCard({ kind: c.official ? 'Official cup' : 'New cup', title: c.name, meta: `${c.subject === 'math' ? 'Math' : 'English'} ${f}, up to ${c.size} players${c.best_of === 3 ? ', best of 3' : ''}`, status: `starts ${at}`, link: `/arena/cups/${c.id}` });
     }
     return c;
   }
@@ -166,7 +166,7 @@ module.exports = function cups(x) {
     places.forEach((id, i) => { const p = c.players.find((x) => x.id === id); if (p) p.place = i + 1; });
     c.status = 'finished'; c.finished = Date.now();
     notify(c, {});
-    if (c.public && places.length) systemCard({ kind: 'Cup result', title: c.name, meta: `${c.subject === 'math' ? 'Math' : 'English'} · ${c.format[0].toUpperCase()}${c.format.slice(1)} · ${c.players.length} players`, lines: places.map((id, i) => `${i + 1}. ${card(id)?.name ?? '—'}`), link: `/arena/cups/${c.id}` });
+    if (c.public && places.length) systemCard({ kind: 'Cup result', title: c.name, meta: `${c.subject === 'math' ? 'Math' : 'English'} ${c.format[0].toUpperCase()}${c.format.slice(1)}, ${c.players.length} players`, lines: places.map((id, i) => `${i + 1}. ${card(id)?.name ?? '—'}`), link: `/arena/cups/${c.id}` });
   }
 
   function tick() {

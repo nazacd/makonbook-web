@@ -57,8 +57,8 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function NextClass({ next, now }: { next: Occurrence; now: number }) {
   const name = parseClassName(next.group.name, next.group.discipline);
   const happening = next.start <= now;
-  const what = [name.title, name.teacher].filter(Boolean).join(' · ');
-  const where = [next.slot.classroom && `Room ${roomNumber(next.slot.classroom)}`, `until ${next.slot.end_time}`].filter(Boolean).join(' · ');
+  const what = name.teacher ? `${name.title} with ${name.teacher}` : name.title;
+  const where = [next.slot.classroom && `Room ${roomNumber(next.slot.classroom)}`, `until ${next.slot.end_time}`].filter(Boolean).join(', ');
   return (
     <section className="widget" style={{ '--w': 'var(--color-orange)' } as CSSProperties} aria-label={`${happening ? 'Happening now' : 'Next class'}: ${happening ? `until ${next.slot.end_time}` : `${describeDay(next.start, now)}, ${next.slot.begin_time}`}. ${what}. ${where}`}>
       <p className="t-micro text-orange">{happening ? 'Happening now' : 'Next class'}</p>

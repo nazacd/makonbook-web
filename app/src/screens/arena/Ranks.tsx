@@ -6,7 +6,7 @@ import { useLeaderboard, type Subject } from '@/api/arena';
 import { describeError } from '@/api/errors';
 
 import { usePrefs } from './Lobby';
-import { ArenaAvatar, Muted, NameLine, Seg, TierPill } from './parts';
+import { ART, ArenaAvatar, ArtBanner, Muted, NameLine, Seg, TierPill } from './parts';
 
 // The leaderboard (spec 32.1): ranked players of a subject, 50 a page; a
 // search by name or username, and Show me to jump to one's own page of it.
@@ -29,15 +29,11 @@ export function Ranks() {
   const pageOf = (rank: number) => Math.floor((rank - 1) / PAGE) * PAGE;
   return (
     <div className="ar-fade">
-      <header className="mb-5">
-        <h1 className="font-serif text-[34px] leading-10 text-a-ink">Leaderboard</h1>
-        <p className="mt-1 text-[14px] text-a-soft">
-          {b ? (myRank ? <>You: <span className="ar-num text-a-ink">#{myRank}</span> / {b.total}</> : `${b.total} ranked players · play a ranked match to get a place`) : ' '}
-        </p>
-      </header>
+      <ArtBanner art={ART.ranks} title="Leaderboard" className="mb-5"
+        sub={b ? (myRank ? <>You are <span className="ar-num text-white">#{myRank}</span> of {b.total}</> : `${b.total} ranked players. Play a ranked match to get a place.`) : ' '} />
       <Seg label="Subject" value={subject} onChange={(s) => { setSubject(s); setOffset(0); }} options={[{ value: 'math', label: 'Math' }, { value: 'english', label: 'English' }]} />
       <div className="mt-3 flex gap-2">
-        <label className="flex h-10 flex-1 items-center gap-2 rounded-[6px] border border-a-line px-3">
+        <label className="ar-field flex h-10 flex-1 items-center gap-2 rounded-[6px] px-3">
           <Search size={15} className="text-a-soft" aria-hidden="true" />
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="By name or username" aria-label="Search players" className="min-w-0 flex-1 bg-transparent text-[14px] text-a-ink placeholder:text-a-soft focus:outline-none" />
         </label>
@@ -63,7 +59,7 @@ export function Ranks() {
                   <span className="min-w-0 flex-1">
                     <NameLine player={r.player} className="text-[14px] font-semibold text-a-ink" small />
                     <span className="block font-mono text-[11px] text-a-soft">
-                      {r.wins}W · {r.losses}L{r.draws ? ` · ${r.draws}D` : ''}
+                      {r.wins}W {r.losses}L{r.draws ? ` ${r.draws}D` : ''}
                     </span>
                   </span>
                   <TierPill tier={r.tier} />

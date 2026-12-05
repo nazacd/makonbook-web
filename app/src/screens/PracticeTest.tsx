@@ -129,7 +129,7 @@ export function PracticeTest() {
 
       {run ? (
         <p className="text-center text-[14px] font-semibold text-accent" aria-label={`In progress: ${progressLine(run.sections, run.stage)}`}>
-          In progress · {progressLine(run.sections, run.stage)}
+          In progress: {progressLine(run.sections, run.stage)}
         </p>
       ) : (
         !locked && (
@@ -146,7 +146,7 @@ export function PracticeTest() {
                     <input type="radio" name="sections" value={o.value} checked={on} disabled={o.off} onChange={() => setChoice(o.value)} className="sr-only" />
                     <span className={`truncate text-[14px] font-semibold ${on ? 'text-accent' : 'text-ink'}`}>{o.label}</span>
                     <span className="truncate text-[12px] text-ink-2 tabular">
-                      {o.off ? 'Not in this test' : `${minutesLong(minutes(subject))} · ${questions(subject)} q`}
+                      {o.off ? 'Not in this test' : `${minutesLong(minutes(subject))}, ${questions(subject)} q`}
                     </span>
                   </label>
                 );
@@ -189,7 +189,7 @@ export function PracticeTest() {
           {mine.length > 0 && (
             <Link to={`/practice/history/${encodeURIComponent(code)}`} className="inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
               <History size={15} strokeWidth={2} aria-hidden="true" />
-              History · {mine.length}
+              History ({mine.length})
             </Link>
           )}
         </div>

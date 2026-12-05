@@ -82,10 +82,10 @@ export function formatStamp(iso: string): string {
   return d ? `${two(d.getUTCHours())}:${two(d.getUTCMinutes())} ${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}` : '—';
 }
 
-/** "November 3, 2026 · 14:42" for lists of attempts. */
+/** "November 3, 2026 at 14:42" for lists of attempts. */
 export function formatWhen(iso: string): string {
   const d = school(iso);
-  return d ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()} · ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` : '—';
+  return d ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()} at ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` : '—';
 }
 
 /** "29.05%" of students who got a question right. */

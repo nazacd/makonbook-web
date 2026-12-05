@@ -66,7 +66,7 @@ export function ReportModal({ row, code, version, testTitle, onClose }: { row: R
             <legend className="mb-2 text-[13px] font-semibold text-ink">
               What is wrong with this question?{' '}
               <span className="font-medium text-ink-3">
-                Q{row.position} · {testTitle}
+                Q{row.position}, {testTitle}
               </span>
             </legend>
             <div className="flex flex-col gap-2">

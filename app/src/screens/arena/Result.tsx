@@ -6,7 +6,7 @@ import { describeError } from '@/api/errors';
 import { cupOfMatch } from '@/lib/arena/stream';
 
 import { usePrefs } from './Lobby';
-import { NameLine } from './parts';
+import { ART, ArtMedia, kindLabel, TeacherBadge, BotBadge } from './parts';
 
 // After a match (spec 32.2): who won, the score, the rating's change, and on
 // to the review, another match (a cup's: back to the cup), or the lobby.
@@ -52,7 +52,12 @@ export function Result() {
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
       {outcome === 'won' && <Confetti />}
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-a-soft">{m.kind === 'ranked' ? 'Ranked' : m.kind === 'bot' ? 'Casual · bot' : m.kind === 'cup' ? 'Cup match' : m.kind}</p>
+      {outcome !== 'aborted' && (
+        <div className={`ar-pop mb-4 overflow-hidden rounded-[14px] bg-[#120c1d] shadow-[0_18px_40px_-20px_var(--color-a-brand-glow)] ${outcome === 'won' ? 'size-[148px]' : 'size-[112px]'}`}>
+          <ArtMedia art={outcome === 'won' ? ART.win : ART.again} position="center" className="size-full" />
+        </div>
+      )}
+      {kindLabel(m.kind) && <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-a-soft">{m.kind === 'cup' ? 'Cup match' : kindLabel(m.kind)}</p>}
       <h1 className={`ar-pop mt-2 font-serif text-[46px] leading-[52px] tracking-[-0.02em] ${outcome === 'won' ? 'text-a-green' : outcome === 'lost' ? 'text-a-red' : 'text-a-ink'}`}>
         {outcome === 'won' ? 'You won' : outcome === 'lost' ? 'You lost' : outcome === 'draw' ? 'Draw' : 'Called off'}
       </h1>
@@ -60,12 +65,14 @@ export function Result() {
       <div className="mt-7 flex items-end justify-center gap-6">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-a-soft">You</p>
-          <p className="ar-num text-[42px] leading-none text-a-ink">{me.total}</p>
+          <p className={`ar-num text-[42px] leading-none ${outcome === 'won' ? 'text-a-brand' : 'text-a-ink'}`}>{me.total}</p>
         </div>
-        <span className="pb-3 text-a-soft">—</span>
+        <span aria-hidden="true" className="mb-5 h-px w-5 bg-a-line" />
         <div>
-          <p className="flex max-w-[140px] justify-center text-[11px] font-semibold uppercase tracking-[0.1em] text-a-soft">
-            <NameLine player={them.player} bot={them.bot} small />
+          <p className="flex max-w-[180px] flex-wrap items-center justify-center gap-x-1.5 text-[11px] font-semibold uppercase leading-4 tracking-[0.1em] text-a-soft">
+            <span className="break-words">{them.player?.name ?? them.bot?.name ?? 'A former player'}</span>
+            {them.player?.teacher && <TeacherBadge small />}
+            {them.bot && <BotBadge small />}
           </p>
           <p className="ar-num text-[42px] leading-none text-a-soft">{them.total}</p>
         </div>

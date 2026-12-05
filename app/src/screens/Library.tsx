@@ -148,9 +148,8 @@ function BookCard({ book: b, index }: { book: Book; index: number }) {
         <p className="t-micro text-accent">{SUBJECT_LABEL[b.subject]}</p>
         <h2 className="mt-1 line-clamp-2 text-[16px] font-bold leading-[21px] text-ink">{b.title}</h2>
         <p className="mt-1.5 line-clamp-2 text-[13px] leading-[18px] text-ink-2">{b.description}</p>
-        <p className="mt-auto flex items-center gap-x-2.5 pt-3 text-[12px] font-medium text-ink-3 tabular">
+        <p className="mt-auto flex items-center gap-x-3 pt-3 text-[12px] font-medium text-ink-3 tabular">
           <span>{b.pages} pages</span>
-          <span aria-hidden="true">·</span>
           <span>{fileSize(b.bytes)}</span>
           <span className="ml-auto flex items-center gap-1" title={`${b.views} ${b.views === 1 ? 'person has' : 'people have'} opened this book`}>
             <Eye size={13} aria-hidden="true" /> {b.views}

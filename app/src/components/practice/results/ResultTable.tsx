@@ -89,7 +89,7 @@ export function ModuleTable({ mod, score, stats, onReview, onReport }: { mod: Mo
   const correct = mod.rows.filter((r) => r.outcome === 'correct').length;
   const wrong = mod.rows.length - correct;
   const toggle = (key: Sort['key']) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
-  const caption = `${SECTION_LABEL[mod.subject]} · Module ${mod.module}`;
+  const caption = `${SECTION_LABEL[mod.subject]}, Module ${mod.module}`;
   const ariaSort = (key: Sort['key']) => (sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none');
 
   return (
@@ -196,9 +196,8 @@ export function ModuleTable({ mod, score, stats, onReview, onReport }: { mod: Mo
                     Correct <b className="font-bold text-ink">{keyOf(r.q)}</b>
                   </span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
+                <span className="flex items-center gap-3 text-[12px] text-ink-3">
                   <Complexity row={r} stats={stats} />
-                  <span aria-hidden="true">·</span>
                   <span className="tabular">{clock(r.seconds)}</span>
                 </span>
               </span>

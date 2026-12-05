@@ -2,11 +2,11 @@ import { Ban, Check, Eye, Flag, Flame, MessageSquare, Share2, Swords, UserPlus }
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { FORMAT_LABEL, KIND_LABEL, SUBJECT_LABEL, useArenaHistory, useArenaProfile, useBefriend, useBlock, useReport, useSaveArenaSettings, useUnblock, useUnfriend, type ArenaMatchSummary, type ArenaProfile, type ArenaSettings, type ArenaSeat, type Subject } from '@/api/arena';
+import { FORMAT_LABEL, SUBJECT_LABEL, useArenaHistory, useArenaProfile, useBefriend, useBlock, useReport, useSaveArenaSettings, useUnblock, useUnfriend, type ArenaMatchSummary, type ArenaProfile, type ArenaSettings, type ArenaSeat, type Subject } from '@/api/arena';
 import { describeError } from '@/api/errors';
 import { useGamification } from '@/api/gamification';
 
-import { ArenaAvatar, Muted, NameLine, Seg, SubjectIcon, TeacherBadge, TierPill } from './parts';
+import { ArenaAvatar, Facts, kindLabel, Muted, NameLine, Seg, SubjectIcon, TeacherBadge, TierEmblem, TierPill } from './parts';
 import { Challenge } from './Rooms';
 
 // A player's page (spec 32.10): ratings, record, rating history, the last
@@ -40,13 +40,13 @@ function Page({ p, id }: { p: ArenaProfile; id: string }) {
               <Share2 size={16} aria-hidden="true" />
             </button>
           </div>
-          <p className="flex flex-wrap items-center gap-x-2 text-[14px] text-a-soft">
+          <p className="flex flex-wrap items-center gap-x-3 text-[14px] text-a-soft">
             {p.player.teacher && <TeacherBadge />}
             {p.player.username && <span>@{p.player.username}</span>}
-            {xp && <span>· Level {xp.level}</span>}
+            {xp && <span>Level {xp.level}</span>}
             {xp && xp.streak.current > 0 && (
               <span className="inline-flex items-center gap-1 text-a-gold">
-                · <Flame size={13} aria-hidden="true" /> {xp.streak.current}-day streak
+                <Flame size={13} aria-hidden="true" /> {xp.streak.current}-day streak
               </span>
             )}
             {copied && <span className="text-a-green">Link copied</span>}
@@ -58,13 +58,14 @@ function Page({ p, id }: { p: ArenaProfile; id: string }) {
 
       <div className="mt-6 grid grid-cols-2 gap-2.5">
         {p.ratings.map((r) => (
-          <section key={r.subject} className="rounded-[8px] border border-a-line p-4">
+          <section key={r.subject} className="relative overflow-hidden rounded-[8px] border border-a-line bg-gradient-to-br from-a-brand-pale to-transparent p-4">
+            <TierEmblem tier={r.tier} size={56} className="absolute right-3 top-3 opacity-90" />
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-a-soft">
               <SubjectIcon subject={r.subject} size={13} /> {SUBJECT_LABEL[r.subject]}
             </p>
             <p className="ar-num mt-1 text-[40px] leading-[44px] tracking-[-0.03em] text-a-ink">{r.rating}</p>
-            <p className="mt-1 flex items-center gap-2 text-[12px] text-a-soft">
-              <TierPill tier={r.tier} /> {r.rank ? `#${r.rank}` : 'Unranked'}
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-a-soft">
+              <TierPill tier={r.tier} emblem={0} /> {r.rank ? `#${r.rank}` : 'Unranked'}
             </p>
           </section>
         ))}
@@ -232,12 +233,14 @@ function MatchRow({ m, first }: { m: ArenaMatchSummary; first: boolean }) {
       <Link to={`/arena/review/${m.id}`} className="ar-row flex items-center gap-3 px-1 py-2.5">
         <span className={`w-10 shrink-0 text-[12px] font-bold uppercase ${tone}`}>{m.outcome === 'win' ? 'Won' : m.outcome === 'loss' ? 'Lost' : 'Draw'}</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] text-a-soft">
-            {SUBJECT_LABEL[m.subject]} · {FORMAT_LABEL[m.format]} · <span className="uppercase">{KIND_LABEL[m.kind]}</span> ·{' '}
-            <span className="font-mono">
-              {me.total}–{them.total}
-            </span>
-          </span>
+          <Facts
+            className="text-[13px] text-a-soft"
+            items={[
+              `${SUBJECT_LABEL[m.subject]} ${FORMAT_LABEL[m.format]}`,
+              kindLabel(m.kind),
+              <span className="font-mono">{me.total}–{them.total}</span>,
+            ]}
+          />
           <span className="flex items-center gap-1.5 text-[14px] text-a-ink">
             vs <ArenaAvatar player={them.player} bot={them.bot} size={16} /> <NameLine player={them.player} bot={them.bot} small />
           </span>

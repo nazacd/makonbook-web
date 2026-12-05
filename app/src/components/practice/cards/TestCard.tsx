@@ -72,7 +72,7 @@ const number = (value: ReactNode, of?: string) => (
 const dateTile = (iso: string | null | undefined, due?: string | null): Tile => ({
   key: 'date',
   top: <span className="truncate text-[13px] font-medium leading-4 text-ink">{formatDay(due ?? iso)}</span>,
-  bottom: <SolidPill color={REF.deadline}>{due ? 'Deadline' : 'Published'}</SolidPill>,
+  bottom: due ? <SolidPill color={REF.deadline}>Deadline</SolidPill> : <SolidPill color={REF.planned}>Published</SolidPill>,
 });
 const totalTile = (questions: number): Tile => ({ key: 'total', top: label('Total questions'), bottom: number(questions || '—') });
 
@@ -91,30 +91,35 @@ export function ToneBar({ value, color, className = '' }: { value: number; color
   );
 }
 
+/** The modules, each a compact row: its section and number, its count, its
+ *  bar in the status colour, its minutes or status. A full test's four rows fit
+ *  without scrolling; more than four scroll, and then the panel takes focus so
+ *  the keyboard can scroll it. */
 function ModulesPanel({ rows }: { rows: ModuleRow[] }) {
-  // More than two rows overflow the panel; then it takes focus, so the keyboard can scroll it.
-  const scrolls = rows.length > 2;
+  const scrolls = rows.length > 4;
   return (
-    <div role="region" aria-label="Modules" tabIndex={scrolls ? 0 : undefined} className="h-[182px] overflow-y-auto overscroll-contain rounded-control bg-surface-2 p-2">
-      <ul className="flex flex-col gap-2">
+    <div role="region" aria-label="Modules" tabIndex={scrolls ? 0 : undefined} className="h-[200px] overflow-y-auto overscroll-contain rounded-control bg-surface-2 p-1.5">
+      <ul className="flex flex-col gap-1.5">
         {rows.map((m) => {
           const s = STATUS[m.status];
           const what = m.doneMeans === 'right' ? 'right' : 'answered';
           return (
-            <li key={`${m.subject}-${m.module}`} className="rounded-control border border-line bg-surface px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-ink-2 tabular">{minutesShort(m.minutes)}</span>
-                <SolidPill color={s.color}>{s.label}</SolidPill>
-              </div>
-              <div className="mt-1.5 flex items-baseline justify-between gap-3">
-                <span className="truncate text-[14px] font-semibold text-ink">
-                  {SECTION_LABEL[m.subject]} · Module {m.module}
+            <li key={`${m.subject}-${m.module}`} className="rounded-control border border-line bg-surface px-3 py-2" aria-label={`${SECTION_LABEL[m.subject]}, module ${m.module}: ${s.label}, ${m.done} of ${m.questions} ${what}`}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-[13px] text-ink-2">
+                  <span className="font-semibold text-ink">{SECTION_LABEL[m.subject]}</span>
+                  <span className="ml-1.5">Module {m.module}</span>
                 </span>
-                <span className="shrink-0 text-[14px] font-semibold text-ink tabular" aria-label={`${m.done} of ${m.questions} ${what}`} title={`${m.done} of ${m.questions} ${what}`}>
+                <span className="shrink-0 text-[13px] font-semibold text-ink tabular" aria-hidden="true">
                   {m.done}/{m.questions}
                 </span>
               </div>
-              <ToneBar className="mt-2" value={m.questions ? m.done / m.questions : 0} color={s.color} />
+              <div className="mt-1.5 flex items-center gap-2.5" aria-hidden="true">
+                <ToneBar className="flex-1" value={m.questions ? m.done / m.questions : 0} color={s.color} />
+                <span className={`shrink-0 text-[11px] font-semibold tabular ${m.status === 'planned' ? 'text-ink-2' : m.status === 'running' ? 'text-accent' : 'text-good'}`}>
+                  {m.status === 'planned' ? minutesShort(m.minutes) : s.label}
+                </span>
+              </div>
             </li>
           );
         })}
@@ -225,7 +230,7 @@ export function LockedTestCard({ test, name, index }: { test: CatalogTest; name:
             totalTile(test.questions),
           ]}
         />
-        <div className="flex h-[182px] flex-col items-center justify-center gap-2 rounded-control bg-surface-2 p-4 text-center">
+        <div className="flex h-[200px] flex-col items-center justify-center gap-2 rounded-control bg-surface-2 p-4 text-center">
           <span className="mb-1 flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink-3">
             <Lock size={18} strokeWidth={2} aria-hidden="true" />
           </span>
@@ -263,7 +268,7 @@ export function TestCardSkeleton() {
         <Skeleton height={70} radius={12} />
         <Skeleton height={70} radius={12} />
       </div>
-      <Skeleton height={182} radius={12} />
+      <Skeleton height={200} radius={12} />
       <Skeleton height={40} radius={12} />
     </div>
   );

@@ -44,11 +44,11 @@ export function TeacherGroups() {
               <li key={g.id}>
                 <Link to={`/groups/${g.id}`} className="group flex h-full items-center gap-3.5 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-2">
                   <span className={`flex size-11 shrink-0 items-center justify-center rounded-[12px] text-[15px] font-bold ${name.subject === 'Math' ? 'bg-math-tint text-math' : name.subject === 'English' ? 'bg-english-tint text-english' : 'bg-surface-2 text-ink-2'}`}>
-                    {name.subject === 'Math' ? 'M' : name.subject === 'English' ? 'RW' : '·'}
+                    {name.subject === 'Math' ? 'M' : name.subject === 'English' ? 'RW' : <Users size={18} aria-hidden="true" />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="t-headline block truncate text-ink">{groupTitle(g)}</span>
-                    <span className="t-footnote block truncate text-ink-2">{[g.office, slot && `${slot.begin_time} · ${dayLetters(slot.weekdays)}`].filter(Boolean).join(' · ')}</span>
+                    <span className="t-footnote block truncate text-ink-2">{[g.office, slot?.begin_time, slot && dayLetters(slot.weekdays)].filter(Boolean).join(', ')}</span>
                     {n > 0 && <span className="t-caption mt-1 block text-accent">{n} open {n === 1 ? 'assignment' : 'assignments'}</span>}
                   </span>
                   <ChevronRight size={17} className="shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -93,7 +93,11 @@ export function GroupHub() {
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-title">{groupTitle(group)}</h1>
-          <p className="t-subhead text-ink-2">{[group.discipline, group.office, slot && `${slot.begin_time}–${slot.end_time} · ${dayLetters(slot.weekdays)}`].filter(Boolean).join(' · ')}</p>
+          <p className="t-subhead flex flex-wrap gap-x-3 text-ink-2">
+            {[group.discipline, group.office, slot && `${slot.begin_time}–${slot.end_time}`, slot && dayLetters(slot.weekdays)].filter(Boolean).map((x, i) => (
+              <span key={i}>{x}</span>
+            ))}
+          </p>
         </div>
         <Link to={`/assignments/new?group=${group.id}`} className="lift inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover">
           <Plus size={17} strokeWidth={2.4} aria-hidden="true" /> New assignment

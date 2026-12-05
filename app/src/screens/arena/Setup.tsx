@@ -58,7 +58,7 @@ export function MatchSetup({ title, action, busy, error, onClose, onStart, child
         <div role="radiogroup" aria-label="Format" className="mt-3 grid grid-cols-4 gap-2">
           {TILES.map((t) => (
             <button key={t.value} type="button" role="radio" aria-checked={format === t.value} onClick={() => setFormat(t.value)}
-              className={`ar-tile flex flex-col items-center rounded-[6px] border py-2.5 ${format === t.value ? 'border-a-ink' : 'border-a-line'}`}>
+              className={`ar-tile flex flex-col items-center rounded-[6px] border py-2.5 ${format === t.value ? 'border-a-brand bg-a-brand-pale' : 'border-a-line'}`}>
               <span className="text-[13px] font-semibold text-a-ink">{t.name}</span>
               <span className="font-mono text-[12px] text-a-soft">{t.time}</span>
             </button>

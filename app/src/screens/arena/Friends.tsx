@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useBefriend, useFriends, useSearchPlayers, useUnblock, useUnfriend, type ArenaCard } from '@/api/arena';
 import { describeError } from '@/api/errors';
 
-import { ArenaAvatar, Muted, NameLine, SerifTitle } from './parts';
+import { ART, ArenaAvatar, ArtBanner, Muted, NameLine } from './parts';
 import { Challenge } from './Rooms';
 
 // Friends (spec 32.6): find players, requests both ways, friends with what
@@ -27,8 +27,8 @@ export function Friends() {
   const f = friends.data;
   return (
     <div className="ar-fade">
-      <SerifTitle>Friends</SerifTitle>
-      <label className="flex h-10 items-center gap-2 rounded-[6px] border border-a-line px-3">
+      <ArtBanner art={ART.friends} title="Friends" sub="Find players, add them, then challenge them, write to them or watch them play." className="mb-5" />
+      <label className="ar-field flex h-10 items-center gap-2 rounded-[6px] px-3">
         <Search size={15} className="text-a-soft" aria-hidden="true" />
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search players to add" aria-label="Search players" className="min-w-0 flex-1 bg-transparent text-[14px] text-a-ink placeholder:text-a-soft focus:outline-none" />
       </label>
@@ -42,7 +42,7 @@ export function Friends() {
                     <ArenaAvatar player={h.player} size={32} />
                     <span className="min-w-0">
                       <NameLine player={h.player} className="text-[14px] font-semibold text-a-ink" small />
-                      <span className="block font-mono text-[11px] text-a-soft">{h.ratings.math} · {h.ratings.english}</span>
+                      <span className="block font-mono text-[11px] text-a-soft">Math {h.ratings.math}, English {h.ratings.english}</span>
                     </span>
                   </Link>
                   {h.relation === 'none' && <button type="button" className="ar-btn h-8 px-3 text-[13px]" onClick={() => befriend.mutate(h.player.id)}><UserPlus size={14} aria-hidden="true" /> Add</button>}
@@ -74,7 +74,7 @@ export function Friends() {
               <p className="py-4 text-[13px] text-a-soft">No friends yet. Search for players above, or add someone from the leaderboard.</p>
             ) : (
               f.friends.map((fr) => (
-                <Row key={fr.player.id} c={fr.player} online={fr.online} sub={`${fr.ratings.math} math · ${fr.ratings.english} english`}>
+                <Row key={fr.player.id} c={fr.player} online={fr.online} sub={`Math ${fr.ratings.math}, English ${fr.ratings.english}`}>
                   {fr.playing ? (
                     <Link to={`/arena/watch/${fr.playing}`} className="ar-btn h-8 px-3 text-[13px]"><Eye size={14} aria-hidden="true" /> Watch</Link>
                   ) : (

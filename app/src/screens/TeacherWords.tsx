@@ -91,7 +91,7 @@ export function GroupVocab({ groupId }: { groupId?: string } = {}) {
   const query = useGroupVocab(id);
   const group = useMe().data?.groups.find((g) => String(g.id) === id);
   const title = group ? groupTitle(group) : 'Words';
-  useTitle(embedded ? null : `${title} · Words`);
+  useTitle(embedded ? null : `${title}, Words`);
   const students = query.data?.students ?? [];
   const started = students.filter((s) => s.last_review).sort((a, b) => b.last_review!.localeCompare(a.last_review!));
   const notStarted = students.filter((s) => !s.last_review);
@@ -146,9 +146,9 @@ function StudentRow({ student: s, now, first }: { student: GroupVocabStudent; no
   const name = normalCase(`${s.first_name} ${s.last_name}`);
   const day = relativeDay(Date.parse(s.last_review!), now);
   const extra = s as GroupVocabStudent & { games_week?: number; points_month?: number };
-  const games = extra.games_week ? ` · ${extra.games_week} ${extra.games_week === 1 ? 'game' : 'games'}` : '';
-  const points = extra.points_month ? ` · ${extra.points_month} pts this month` : '';
-  const line = `${day[0]!.toUpperCase()}${day.slice(1)} · ${s.reviews_week ? `${s.reviews_week} ${s.reviews_week === 1 ? 'review' : 'reviews'} this week` : 'none this week'}${games}${points}`;
+  const games = extra.games_week ? `, ${extra.games_week} ${extra.games_week === 1 ? 'game' : 'games'}` : '';
+  const points = extra.points_month ? `, ${extra.points_month} pts this month` : '';
+  const line = `${day[0]!.toUpperCase()}${day.slice(1)}, ${s.reviews_week ? `${s.reviews_week} ${s.reviews_week === 1 ? 'review' : 'reviews'} this week` : 'none this week'}${games}${points}`;
   return (
     <li className={`flex min-h-16 items-center gap-3 py-2 ${first ? '' : 'border-t border-line'}`} aria-label={`${name}, last studied ${day}, ${s.reviews_week} reviews this week, ${s.learned} words learned`}>
       <Avatar kind="student" firstName={s.first_name} lastName={s.last_name} id={s.client_id} size={36} />
@@ -182,7 +182,8 @@ function RecentGames({ groupId }: { groupId: string }) {
             <li key={g.id} className={`py-2.5 ${i ? 'border-t border-line' : ''}`}>
               <p className="flex items-baseline justify-between gap-3">
                 <span className="t-body truncate text-ink">
-                  {name} <span className="t-footnote text-ink-3">· {GAMES[g.game].title}</span>
+                  {name}
+                  <span className="t-footnote ml-2 text-ink-3">{GAMES[g.game].title}</span>
                 </span>
                 <span className="t-subhead tabular shrink-0 font-semibold text-ink">{result}</span>
               </p>
