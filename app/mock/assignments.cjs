@@ -182,7 +182,9 @@ module.exports = function assignments(ctx) {
   }
 
   function results(a) {
-    const students = rosterOf(a.group_id).map((s) => ({ client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, ...studentStanding(a, s) }));
+    // Mako's help (spec 34.5): made-up counts for the made-up students.
+    const helpOf = (s, st) => a.kind !== 'exam' && st.status === 'done' && s.client_id % 3 === 0 ? { hints: 1 + (s.client_id % 2), asks: s.client_id % 4 === 0 ? 1 : 0, solved_together: s.client_id % 5 === 0 } : null;
+    const students = rosterOf(a.group_id).map((s) => { const st = studentStanding(a, s); return { client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, ...st, help: helpOf(s, st) }; });
     const works = rosterOf(a.group_id).map((s) => {
       if (s.login) { const first = [...assessments.values()].filter((x) => x.owner === s.login && x.assignment?.id === a.id && x.finished_at).sort((x, y) => x.finished_at.localeCompare(y.finished_at))[0]; return first ? { answers: first.answers, times: first.times || {} } : null; }
       const f = fakeWork(a, s); return f && !f.inProgress ? f : null;
@@ -192,11 +194,11 @@ module.exports = function assignments(ctx) {
       questions = a.question_ids.map((id, i) => {
         const q = byId.get(id); const answers = q.type === 'mcq' ? { A: 0, B: 0, C: 0, D: 0, blank: 0 } : { correct: 0, wrong: 0, blank: 0 }; let correct = 0; const secs = [];
         for (const w of works) { const g = w.answers[id] ?? null; if (right(q, g)) correct++; if (g == null) answers.blank++; else if (q.type === 'mcq') answers[g] = (answers[g] || 0) + 1; else answers[right(q, g) ? 'correct' : 'wrong']++; if (w.times[id]) secs.push(w.times[id]); }
-        return { question_id: id, position: i + 1, subject: a.subject, module: null, skill: q.skill, difficulty: q.difficulty, answered: works.length, correct, answers, avg_seconds: secs.length ? Math.round(secs.reduce((x, y) => x + y, 0) / secs.length) : null };
+        return { question_id: id, position: i + 1, subject: a.subject, module: null, skill: q.skill, difficulty: q.difficulty, answered: works.length, correct, answers, avg_seconds: secs.length ? Math.round(secs.reduce((x, y) => x + y, 0) / secs.length) : null, hints: (i * 5) % 3, asks: i % 3 === 1 ? 1 : 0 };
       });
     } else {
       const pkg = packages[a.test.code]; let pos = 0;
-      for (const sec of pkg.sections) if (a.test.sections.includes(sec.subject)) for (const m of sec.modules) for (const q of m.questions) { pos++; const n = students.filter((s) => s.status === 'done').length; const c = Math.round(n * (0.3 + ((pos * 37) % 60) / 100)); questions.push({ question_id: q.id, position: pos, subject: sec.subject, module: m.module, skill: q.skill, difficulty: q.difficulty, answered: n, correct: Math.min(n, c), answers: q.type === 'mcq' ? { A: Math.min(n, c), B: Math.max(0, n - c - 1), C: n - c > 0 ? 1 : 0, D: 0, blank: 0 } : { correct: Math.min(n, c), wrong: n - Math.min(n, c), blank: 0 }, avg_seconds: 40 + ((pos * 23) % 80) }); }
+      for (const sec of pkg.sections) if (a.test.sections.includes(sec.subject)) for (const m of sec.modules) for (const q of m.questions) { pos++; const n = students.filter((s) => s.status === 'done').length; const c = Math.round(n * (0.3 + ((pos * 37) % 60) / 100)); questions.push({ question_id: q.id, position: pos, subject: sec.subject, module: m.module, skill: q.skill, difficulty: q.difficulty, answered: n, correct: Math.min(n, c), answers: q.type === 'mcq' ? { A: Math.min(n, c), B: Math.max(0, n - c - 1), C: n - c > 0 ? 1 : 0, D: 0, blank: 0 } : { correct: Math.min(n, c), wrong: n - Math.min(n, c), blank: 0 }, avg_seconds: 40 + ((pos * 23) % 80), hints: 0, asks: 0 }); }
     }
     const bySkill = new Map(); for (const q of questions) { const x = bySkill.get(q.skill) || { skill: q.skill, wrong: 0, total: 0 }; x.wrong += q.answered - q.correct; x.total += q.answered; bySkill.set(q.skill, x); }
     return { assignment: out(a), students, questions, skills: [...bySkill.values()].sort((x, y) => y.wrong - x.wrong) };
@@ -350,7 +352,8 @@ module.exports = function assignments(ctx) {
         if (a.kind === 'exam') { const st = standing(a, s); if (!st.attempt_id) return json(res, 200, { assessment: null, attempt: null }); const real = s.login && [...attempts.values()].find((x) => x.id === st.attempt_id); const pkg = packages[a.test.code]; const answers = real?.answers || pkg.sections.filter((x) => a.test.sections.includes(x.subject)).flatMap((x) => x.modules.flatMap((mod) => mod.questions.map((qq, i) => ({ subject: x.subject, module: mod.module, position: qq.position, answer: (i + s.client_id) % 3 ? (qq.correct || (qq.accepted || [''])[0]) : 'A', seconds: 30 + i * 9 })))); return json(res, 200, { assessment: null, attempt: { id: st.attempt_id, test: a.test.code, title: pkg.title, version: pkg.version, sections: a.test.sections, started_at: st.started_at, finished_at: st.finished_at, scores: st.scores, total: a.test.sections.length === 2 ? st.total_score : null, answers } }); }
         let x = s.login && [...assessments.values()].filter((y) => y.owner === s.login && y.assignment?.id === a.id && y.finished_at).sort((p, r) => p.finished_at.localeCompare(r.finished_at))[0];
         if (!x && !s.login) { const f = fakeWork(a, s); if (f && !f.inProgress) { const qs = a.question_ids.map((id, i) => full(byId.get(id), i + 1)); const items = qs.map((qq) => ({ question_id: qq.id, given: f.answers[qq.id] ?? null, correct: right(qq, f.answers[qq.id]), correct_answer: qq.correct || qq.accepted[0], explanation: qq.explanation })); const c = items.filter((i) => i.correct).length; const percent = Math.floor((100 * c) / qs.length); x = { id: `0000000d-0000-4000-8000-${String(s.client_id).padStart(12, '0')}`, kind: a.kind, roadmap_id: a.lesson?.course ?? null, lesson_id: a.lesson?.lesson_id ?? null, homework_index: a.homework_index, assignment: { id: a.id, kind: a.kind, title: a.title, due_at: a.due_at }, title: a.title, subject: a.subject, created_at: f.finished_at, finished_at: f.finished_at, questions: qs, answers: f.answers, times: f.times, result: { percent, correct: c, total: qs.length, passed: a.kind === 'homework' || percent >= 70, lesson_done: false, items } }; } }
-        return json(res, 200, { assessment: x ? ctx.assessmentOut(x) : null, attempt: null });
+        const help = x && s.client_id % 3 === 0 ? { [x.questions[0].id]: { hints: 2, asks: 1, solved_together: false } } : null;
+        return json(res, 200, { assessment: x ? ctx.assessmentOut(x) : null, attempt: null, help });
       }
       if (m[2]) return json(res, 200, results(a));
       if (req.method === 'GET') return json(res, 200, detail(a));

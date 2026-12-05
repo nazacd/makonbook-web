@@ -223,6 +223,7 @@ function Students({ r, onOpen, now }: { r: AssignmentResults; onOpen: (s: Studen
               <span className="t-footnote hidden flex-wrap gap-x-3 text-ink-2 md:flex">
                 {done && <span>{dueRelative(st.finished_at!, now)}</span>}
                 <span>{t.detail}</span>
+                {st.help && <span className="text-accent">Mako: {helpText(st.help)}</span>}
               </span>
               <span className="col-span-2 text-right md:col-span-1">
                 {done && (
@@ -240,6 +241,15 @@ function Students({ r, onOpen, now }: { r: AssignmentResults; onOpen: (s: Studen
 }
 
 const LETTERS = ['A', 'B', 'C', 'D'];
+
+/** Mako's help in words: counts only (spec 34.5). */
+function helpText(h: { hints: number; asks: number; solved_together: boolean }): string {
+  const parts = [];
+  if (h.hints) parts.push(`${h.hints} ${h.hints === 1 ? 'hint' : 'hints'}`);
+  if (h.asks) parts.push(`${h.asks} ${h.asks === 1 ? 'question asked' : 'questions asked'}`);
+  if (h.solved_together) parts.push('solved together');
+  return parts.join(', ') || 'opened';
+}
 
 function Questions({ r, d, img }: { r: AssignmentResults; d: Detail; img: RichImages }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -272,6 +282,11 @@ function Questions({ r, d, img }: { r: AssignmentResults; d: Detail; img: RichIm
               <span className="t-caption flex w-14 items-center gap-1 font-medium text-ink-2 tabular" title="Average time">
                 <Clock size={12} aria-hidden="true" /> {q.avg_seconds != null ? clock(q.avg_seconds) : '—'}
               </span>
+              {(q.hints > 0 || q.asks > 0) && (
+                <span className="t-caption basis-full font-medium text-accent sm:basis-auto" title="Mako's help on this question, across the group">
+                  Mako: {helpText({ hints: q.hints, asks: q.asks, solved_together: false })}
+                </span>
+              )}
             </button>
             {isOpen && item && (
               <div className="border-t border-line p-4">
@@ -400,8 +415,11 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
                     <QuestionTags q={q} />
                     {item && item.given == null && <span className="rounded-full bg-surface-2 px-2 text-[11.5px] font-bold text-ink-2">Left blank</span>}
                   </span>
-                  <span className="t-caption flex items-center gap-1 font-medium text-ink-2 tabular">
-                    <Clock size={12} aria-hidden="true" /> {clock(a.times[q.id])}
+                  <span className="t-caption flex items-center gap-3 font-medium text-ink-2 tabular">
+                    {work.data?.help?.[q.id] && <span className="text-accent">Mako: {helpText(work.data.help[q.id]!)}</span>}
+                    <span className="flex items-center gap-1">
+                      <Clock size={12} aria-hidden="true" /> {clock(a.times[q.id])}
+                    </span>
                   </span>
                 </div>
                 <QuestionView q={full} img={shown} given={item?.given ?? null} compact />
