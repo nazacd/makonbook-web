@@ -60,6 +60,14 @@ with MathJax from `/vendor` (`app/scripts/vendor.mjs`), formulas only, never
 pages keep the strict one. The frame is same-origin, so it is no security
 boundary (its scripts could read the token). It needs `VITE_DESMOS_API_KEY` in `app/.env` (and
 as a GitHub secret for the image).
+The mock tests list (`screens/Practice`): All, In progress and Passed; All is
+every test in the catalog's order, with a button to the first one still to
+do whenever it is out of view. Each test is a cover card
+(`components/practice/cards/TestCard`): every mock test is the same full SAT,
+so a card has no modules or counts, only its cover (`public/covers/test-1…8`,
+SATMAKON's own, rotating by the test's code), the day, one date line, a
+chip (New, Due, In progress, Done, Locked), a progress bar or the score, and
+the action.
 The test screen (`screens/PracticeRun`) follows Bluebook's layout; its
 highlights and notes (`components/practice/Annotations`) are character
 offsets into a block's text, painted with the CSS Custom Highlight API and
@@ -176,7 +184,10 @@ work after the deadline is marked late; one that opens later shows to its
 students locked ("Opens …", not counted as due), and its teacher can Open
 now. Students: `/homework`,
 `/level-checks`, `/exams` (`screens/StudentAssignments`, cards in
-`components/assignments/AssignmentCard`), the sidebar's due counters, the
+`components/assignments/AssignmentCard`: the kind first, its colour and its
+picture from `public/covers`, then the title, what it covers, the teacher's
+note as a quote, one line of where it stands beside its size or result, and
+the action), the sidebar's due counters, the
 dashboard's Due work and Today's plan; homework and level checks run in
 `AssessmentRun` (which also sends seconds per question as `times`), an exam
 opens its mock test with `?sections=` chosen and is matched to the assignment
@@ -275,7 +286,11 @@ particle canvas (`particles.ts`, pre-rendered sprites, wind from the
 pointer, paused when hidden, fewer on other pages, none under reduced
 motion or when Profile → "Seasonal effects" is off: `useSeasonFx`). A
 holiday swaps the mix and Mako's greeting; `burst()` throws particles for
-his celebrations. The logo wears `SeasonOrnament`. Nothing of this talks to
+his celebrations. The logo is the season's own picture of the shield
+(`SeasonShield` in `components/brand/Logo`, `public/brand/shield-<season>-<light|dark>.webp`:
+made from the logo with Higgsfield, frost, blossom, sun or chinar leaves
+around the unchanged shield, deep purple by day and the brighter purple at
+night, shown by `.theme-light-only`/`.theme-dark-only`). Nothing of this talks to
 the API yet (a pinned season would come through `/v1/app/config`).
 
 Gamification (spec §27; `api/gamification.ts`, `useGamification`): XP, the

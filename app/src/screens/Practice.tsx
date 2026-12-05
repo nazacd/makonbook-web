@@ -1,5 +1,5 @@
-import { ClipboardList, CloudUpload, Search, SearchX, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ClipboardList, CloudUpload, Search, SearchX, type LucideIcon } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { isDue, useMyAssignments } from '@/api/assignments';
 import { describeError } from '@/api/errors';
@@ -24,7 +24,7 @@ export function Practice() {
   return kind === 'teacher' ? <TeacherPractice /> : <StudentPractice />;
 }
 
-type Tab = 'new' | 'run' | 'passed';
+type Tab = 'all' | 'run' | 'passed';
 
 type Card =
   | { kind: 'new'; code: string; title: string; test: CatalogTest }
@@ -34,15 +34,15 @@ type Card =
 
 const TAB_KEY = 'mb.practice.tab';
 const EMPTY: Record<Tab, { icon: LucideIcon; title: string }> = {
-  new: { icon: ClipboardList, title: 'Nothing announced yet — the first one will land here.' },
+  all: { icon: ClipboardList, title: 'No mock tests yet. The first one will land here.' },
   run: { icon: ClipboardList, title: 'Nothing half-finished. Clean slate.' },
-  passed: { icon: ClipboardList, title: 'Nothing passed yet — your first result will land here.' },
+  passed: { icon: ClipboardList, title: 'Nothing passed yet. Your first result will land here.' },
 };
 
 function readTab(): Tab | null {
   try {
     const v = sessionStorage.getItem(TAB_KEY);
-    return v === 'new' || v === 'run' || v === 'passed' ? v : null;
+    return v === 'new' || v === 'all' ? 'all' : v === 'run' || v === 'passed' ? v : null;
   } catch {
     return null;
   }
@@ -52,9 +52,11 @@ function readTab(): Tab | null {
 const asLocal = (s: OwnAttempt): LocalAttempt => ({ ...s, code: s.test, uploaded: true });
 
 // Mock tests (the design reference's assessment lists): a search, tabs for
-// New / In progress / Passed, and a grid of cards. A test in progress
-// continues straight into the test; a passed one leads to its results or a
-// retake; tests whose questions are still being checked are dimmed under New.
+// All / In progress / Passed, and a grid of cover cards. All is every test in
+// the catalog's order, as it stands for the student (new, in progress, done;
+// the ones not open yet greyed at the end), with a button to the first one
+// still to do whenever it is out of view. A test in progress continues
+// straight into the test; a passed one leads to its results or a retake.
 function StudentPractice() {
   useTitle('Mock tests');
   const catalog = useCatalog();
@@ -101,9 +103,16 @@ function StudentPractice() {
     return { kind: 'passed', code, title: list[0]!.title, test: tests.find((t) => t.code === code), latest: list[0]!, attempts: list.length };
   });
 
-  const lists: Record<Tab, Card[]> = { new: fresh.filter(matches), run: running.filter(matches), passed: passed.filter(matches) };
-  // Until a tab is chosen: a test in progress first, then what's new, then the results.
-  const tab: Tab = picked ?? (running.length ? 'run' : fresh.some((c) => c.kind === 'new') ? 'new' : passed.length ? 'passed' : 'new');
+  // Every test in the catalog's order, as it stands for this student; tests not open yet last.
+  const byKey = new Map([...fresh, ...running, ...passed].map((c) => [c.code, c]));
+  const all: Card[] = [
+    ...tests.map((t) => (runMap[t.code] ? running.find((c) => c.code === t.code) : byKey.get(t.code))!).filter(Boolean),
+    ...running.filter((c) => !known.has(c.code)),
+    ...passed.filter((c) => !known.has(c.code)),
+  ].sort((a, b) => Number(a.kind === 'locked') - Number(b.kind === 'locked'));
+  const lists: Record<Tab, Card[]> = { all: all.filter(matches), run: running.filter(matches), passed: passed.filter(matches) };
+  // Until a tab is chosen: a test in progress first, else everything.
+  const tab: Tab = picked ?? (running.length ? 'run' : 'all');
   const choose = (t: Tab) => {
     setPicked(t);
     try {
@@ -124,6 +133,8 @@ function StudentPractice() {
     confirm({ title: `Discard your progress in ${name}?`, message: 'The answers you gave in this attempt are deleted.', onConfirm: () => runStore.clear(code) });
 
   const loading = catalog.isPending || runs.isPending || local.isPending;
+  // The first test still to do (or to finish), for the button that goes to it.
+  const next = tab === 'all' ? shown.find((c) => c.kind === 'new' || c.kind === 'run') : undefined;
 
   return (
     <div className="mx-auto w-full max-w-[1240px]">
@@ -152,7 +163,7 @@ function StudentPractice() {
               value={tab}
               onChange={choose}
               options={[
-                { value: 'new', label: 'New', count: loading ? undefined : lists.new.length },
+                { value: 'all', label: 'All', count: loading ? undefined : lists.all.length },
                 { value: 'run', label: 'In progress', count: loading ? undefined : lists.run.length },
                 { value: 'passed', label: 'Passed', count: loading ? undefined : lists.passed.length },
               ]}
@@ -213,7 +224,40 @@ function StudentPractice() {
           })}
         </Grid>
       )}
+      {next && !loading && <NextTestButton code={next.code} name={testName(next.title)} />}
     </div>
+  );
+}
+
+/** Where an element is against the window: in view, above it or below it. */
+function useWhere(id: string): 'in' | 'above' | 'below' {
+  const [where, setWhere] = useState<'in' | 'above' | 'below'>('in');
+  useEffect(() => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e) return;
+      setWhere(e.isIntersecting ? 'in' : e.boundingClientRect.top < 0 ? 'above' : 'below');
+    }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [id]);
+  return where;
+}
+
+/** The way to the first test not done yet, while it is out of view. */
+function NextTestButton({ code, name }: { code: string; name: string }) {
+  const where = useWhere(`test-${code}`);
+  if (where === 'in') return null;
+  const I = where === 'above' ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={() => document.getElementById(`test-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+      className="lift fixed bottom-[calc(80px+env(safe-area-inset-bottom))] left-1/2 z-20 flex h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary pl-4 pr-5 text-[14px] font-bold text-on-primary shadow-[0_10px_28px_-8px_rgba(62,0,142,.55)] md:bottom-8">
+      <I size={16} strokeWidth={2.4} aria-hidden="true" />
+      Your next test: {name}
+    </button>
   );
 }
 

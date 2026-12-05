@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { SeasonOrnament } from '@/components/season/Ornament';
+import { useSeason } from '@/lib/season';
 import { SHIELD_INNER, SHIELD_LETTERS, SHIELD_LOWER, SHIELD_RING, SHIELD_VIEWBOX } from './shield';
 
 /** The shield alone, in the current text colour. */
@@ -25,14 +25,28 @@ export function ShieldMark({ size = 32, className = '', title }: { size?: number
 export const BRAND = 'SATMAKON';
 export const TAGLINE = 'Your road to 1600';
 
+/** The shield as the season dresses it (frost, blossom, sun, chinar leaves):
+ *  pictures made from the logo itself (public/brand), deep purple by day and
+ *  the brighter purple at night. Each is the shield with a fifth of its height
+ *  around it for the decoration, so the shield sits exactly where the plain one
+ *  would and keeps its size whatever the season. */
+export function SeasonShield({ size = 34 }: { size?: number }) {
+  const { season } = useSeason();
+  const pad = size * 0.2;
+  const style = { height: size + 2 * pad, margin: -pad, maxWidth: 'none' } as const;
+  return (
+    <span className="relative flex" style={{ width: (size * 1669) / 2000, height: size }}>
+      <img src={`/brand/shield-${season}-light.webp`} alt="" aria-hidden="true" style={style} className="theme-light-only pointer-events-none" />
+      <img src={`/brand/shield-${season}-dark.webp`} alt="" aria-hidden="true" style={style} className="theme-dark-only pointer-events-none" />
+    </span>
+  );
+}
+
 /** The shield, the name and the tagline, as at the top of the sidebar. */
 export function Wordmark({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5 text-primary">
-      <span className="relative flex">
-        <ShieldMark size={compact ? 30 : 34} />
-        <SeasonOrnament />
-      </span>
+      <SeasonShield size={compact ? 30 : 34} />
       {!compact && (
         <span className="flex flex-col leading-none">
           <span className="text-[21px] font-extrabold tracking-[-0.03em]">{BRAND}</span>

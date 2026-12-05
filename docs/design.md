@@ -59,7 +59,16 @@ on full-screen pages. Holidays (New Year, Navruz, 8 March, the Hayits,
 Independence, Teachers' and Constitution Day) swap the particles and Mako's
 greeting. Everything stops under reduced motion and with Profile →
 "Seasonal effects" off; the washes stay, because they are the theme, not an
-effect.
+effect. The logo changes with the season too: the same shield, with frost,
+a blossom sprig, a sun or chinar leaves beside it (pictures, not a drawn cap
+on top), the shield itself never moved or resized.
+
+**Covers.** Cards that are all alike in content (the mock tests) are told
+apart by pictures, not by more figures: a cover on SATMAKON purple with one
+study object lit softly (a stopwatch, a calculator, a path up a hill), the
+title in white over its darker corner. Assignments show their kind's picture
+(a notebook, a clipboard with a tick, a stopwatch and papers) beside the
+title instead.
 
 **Mako the panda** is the mascot: drawn in code, so he has emotions rather
 than poses. He lives at the top of the dashboard beside "Welcome back", with
