@@ -585,7 +585,9 @@ function MakeCup({ onClose }: { onClose: () => void }) {
       { onSuccess: (c) => navigate(`/arena/cups/${c.id}`) },
     );
   };
-  const error = !make.isError ? null : make.error instanceof ApiError && make.error.code === 'too_many_cups' ? 'You already have three cups waiting to start.' : describeError(make.error);
+  // A name the automatic check refused goes under the name (spec 33).
+  const nameRefused = make.error instanceof ApiError && make.error.code === 'name_not_allowed';
+  const error = !make.isError || nameRefused ? null : make.error instanceof ApiError && make.error.code === 'too_many_cups' ? 'You already have three cups waiting to start.' : describeError(make.error);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Make a cup" className="ar-pop max-h-[92dvh] w-full max-w-[420px] overflow-y-auto rounded-t-[12px] border border-a-line bg-a-surface p-5 sm:rounded-[8px]" onClick={(e) => e.stopPropagation()}>
@@ -598,9 +600,11 @@ function MakeCup({ onClose }: { onClose: () => void }) {
         <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(); }}>
           <label className="flex flex-col gap-1 text-[12px] font-semibold text-a-soft">
             Name
-            <input value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} placeholder={teacher ? 'Group 7 Friday cup' : 'Saturday blitz'} required autoFocus
-              className="h-11 rounded-[6px] border border-a-line bg-a-canvas px-3 text-[15px] font-normal text-a-ink placeholder:text-a-soft" />
+            <input value={name} onChange={(e) => { setName(e.target.value.slice(0, 60)); if (nameRefused) make.reset(); }} placeholder={teacher ? 'Group 7 Friday cup' : 'Saturday blitz'} required autoFocus
+              aria-invalid={nameRefused || undefined} aria-describedby={nameRefused ? 'cup-name-error' : undefined}
+              className={`h-11 rounded-[6px] border bg-a-canvas px-3 text-[15px] font-normal text-a-ink placeholder:text-a-soft ${nameRefused ? 'border-a-red' : 'border-a-line'}`} />
           </label>
+          {nameRefused && <p id="cup-name-error" className="mt-1 text-[12px] text-a-red">That name can’t be used for a cup. Choose another one.</p>}
           <Seg className="mt-3" label="Subject" value={subject} onChange={setSubject} options={[{ value: 'math', label: 'Math' }, { value: 'english', label: 'English' }]} />
           <div role="radiogroup" aria-label="Format" className="mt-3 grid grid-cols-3 gap-2">
             {FORMAT_TILES.map((t) => (
@@ -642,7 +646,7 @@ function MakeCup({ onClose }: { onClose: () => void }) {
           {teacher && <p className="mt-3 text-[12px] text-a-gold">A teacher’s cup is marked official.</p>}
           {error && <p className="mt-3 text-[13px] text-a-red">{error}</p>}
           <button type="submit" className="ar-btn ar-btn-solid mt-4 w-full" disabled={make.isPending || !name.trim() || (!!password && password.length < 4)}>
-            {make.isPending ? 'Making…' : 'Make the cup'}
+            {make.isPending ? 'Checking the name…' : 'Make the cup'}
           </button>
         </form>
       </div>

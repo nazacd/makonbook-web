@@ -43,6 +43,10 @@ export function describeError(error: unknown): string {
       return 'Use 8 to 128 characters, and not your phone number.';
     case 'invalid_profile':
       return 'Enter your first name and surname (up to 60 characters each).';
+    case 'name_not_allowed':
+      return 'That name can’t be used here. Choose another one.';
+    case 'muted':
+      return 'Several of your messages were taken down today, so you can’t write for a while.';
     case 'invalid_email':
       return 'Enter a valid email address.';
     case 'email_unavailable':

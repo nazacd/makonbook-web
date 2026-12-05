@@ -299,7 +299,9 @@ export function mergeMessage(list: ArenaMessage[] | undefined, m: ArenaMessage):
   if (m.deleted) return list.filter((x) => x.id !== m.id);
   const at = list.findIndex((x) => x.id === m.id);
   if (at >= 0) return list.map((x) => (x.id === m.id ? m : x));
-  return [...list, m];
+  // A new one goes last; one the office put back goes where it was.
+  const last = list[list.length - 1];
+  return !last || m.id > last.id ? [...list, m] : [...list, m].sort((a, b) => a.id - b.id);
 }
 
 export function useSend(channel: string) {

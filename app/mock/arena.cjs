@@ -215,15 +215,47 @@ module.exports = function arena(ctx) {
   const areFriends = (a, b) => !!friendsOf.get(pairKey(a, b))?.accepted;
   const relation = (me, other) => { const f = friendsOf.get(pairKey(me, other)); return !f ? 'none' : f.accepted ? 'friends' : f.requester === me ? 'requested' : 'incoming'; };
   const rooms = new Map(); // id -> room
-  const messages = []; // { id, channel, player, body, data, created, edited, deleted }
+  const messages = []; // { id, channel, player, body, data, created, edited, deleted, review, category }
+  const moderation = require('./moderation.cjs');
+  const mutedUntil = new Map(); // player -> ms
+  const removals = new Map(); // player -> [times]
+  // Others read a message once the check passed it (spec 33).
+  const seen = (m, reader) => !m.review || m.review === 'ok' || m.player === reader;
+  const whereOf = (key) => (key === 'global' ? 'global' : key.startsWith('dm:') ? 'direct' : 'match');
   let nextMsg = 1;
   const reads = new Map(); // `${player}|${channel}` -> last id
   const sent = new Map(); // player -> [times]
   const online = (id) => !!conns.get(id)?.size;
   const chanKey = (name, me) => { if (name === 'global') return 'global'; const d = /^dm-(\d+)$/.exec(name); if (d) { const o = Number(d[1]); return `dm:${Math.min(me, o)}:${Math.max(me, o)}`; } const m = /^match-(.+)$/.exec(name); return m ? `match:${m[1]}` : null; };
   const nameFor = (key, reader) => { if (key.startsWith('dm:')) { const [, a, b] = key.split(':').map(Number); return `dm-${a === reader ? b : a}`; } return key.replace('match:', 'match-'); };
-  const msgOut = (m, reader) => ({ id: m.id, channel: nameFor(m.channel, reader), player: m.player ? card(m.player) : null, body: m.deleted ? '' : m.body, data: m.data || null, created_at: iso(m.created), edited_at: m.edited ? iso(m.edited) : null, deleted: !!m.deleted, mine: m.player === reader });
-  const deliver = (m) => {
+  const msgOut = (m, reader) => {
+    const gone = m.deleted || !seen(m, reader);
+    return { id: m.id, channel: nameFor(m.channel, reader), player: m.player ? card(m.player) : null, body: gone ? '' : m.body, data: m.data || null, created_at: iso(m.created), edited_at: m.edited ? iso(m.edited) : null,
+      deleted: !!gone, mine: m.player === reader, pending: m.player === reader && m.review === 'pending', removed: m.player === reader && m.review === 'removed' ? m.category : null };
+  };
+  // A message others may not read goes to its writer alone (unless they read an earlier text: shown).
+  const deliver = (m, shown) => {
+    if (m.player && m.review && m.review !== 'ok' && !shown) return toPlayer(m.player, 'chat', msgOut(m, m.player));
+    deliverAll(m);
+  };
+  // The check answers a moment later; three removals in a day mute for an hour.
+  const check = (m, shown) => {
+    const text = m.body;
+    setTimeout(() => {
+      if (m.deleted || m.body !== text || m.review !== 'pending') return;
+      const v = moderation.judge(text, whereOf(m.channel));
+      m.review = v.allowed ? 'ok' : 'removed';
+      m.category = v.allowed ? null : v.category;
+      deliver(m, shown);
+      if (!v.allowed && v.category !== 'self_harm') {
+        const times = [...(removals.get(m.player) || []).filter((t) => Date.now() - t < 86400e3), Date.now()];
+        removals.set(m.player, times);
+        if (times.length >= 3) mutedUntil.set(m.player, Date.now() + 3600e3);
+      }
+    }, moderation.DELAY);
+  };
+  const muted = (id) => (mutedUntil.get(id) || 0) > Date.now();
+  const deliverAll = (m) => {
     const to = new Set();
     if (m.channel === 'global') for (const id of conns.keys()) to.add(id);
     else if (m.channel.startsWith('dm:')) m.channel.split(':').slice(1).map(Number).forEach((id) => to.add(id));
@@ -296,8 +328,9 @@ module.exports = function arena(ctx) {
         return { id: m.id, subject: m.subject, format: m.format, kind: m.kind, best_of: m.best_of, seats: v.seats, game: m.game, index: m.index, count: v.count, spectators: v.spectators, created_at: iso(m.created) }; }) });
     }
     if (url === '/v1/arena/chat' && req.method === 'GET') {
-      const unread = (key) => messages.filter((m) => m.channel === key && !m.deleted && m.player !== id && m.id > (reads.get(`${id}|${key}`) || 0)).length;
-      const last = (key) => { const l = messages.filter((m) => m.channel === key && !m.deleted).pop(); return l ? msgOut(l, id) : null; };
+      const unread = (key) => messages.filter((m) => m.channel === key && !m.deleted && seen(m, id) && m.player !== id && m.id > (reads.get(`${id}|${key}`) || 0)).length;
+      // The last one everyone may read (in a direct chat, or one's own still being checked).
+      const last = (key) => { const l = messages.filter((m) => m.channel === key && !m.deleted && (!m.review || m.review === 'ok' || (key !== 'global' && m.player === id && m.review === 'pending'))).pop(); return l ? msgOut(l, id) : null; };
       const fr = [...friendsOf].filter(([k, f]) => f.accepted && k.split(':').map(Number).includes(id)).map(([k]) => k.split(':').map(Number).find((x) => x !== id));
       return json(res, 200, { chats: [{ channel: 'global', player: null, online: false, last: last('global'), unread: 0 }, ...fr.map((o) => ({ channel: `dm-${o}`, player: card(o), online: online(o), last: last(pairKey(id, o).replace(/^/, 'dm:')), unread: unread(`dm:${pairKey(id, o)}`) }))] });
     }
@@ -306,15 +339,19 @@ module.exports = function arena(ctx) {
       const key = chanKey(cm[1], id); if (!key) return err(res, 404, 'not_found', 'no such chat');
       if (key.startsWith('dm:')) { const o = Number(cm[1].slice(3)); if (!areFriends(id, o) || blockedEither(id, o)) return err(res, 403, 'not_friends', 'direct messages are between friends'); }
       if (cm[2]) { reads.set(`${id}|${key}`, Math.max(reads.get(`${id}|${key}`) || 0, Number(body.last_id) || 0)); return ok(); }
-      if (req.method === 'GET') { const before = Number(q.get('before')) || Infinity; const list = messages.filter((m) => m.channel === key && !m.deleted && m.id < before && !(m.player && blockedEither(id, m.player))).slice(-50); return json(res, 200, { messages: list.map((m) => msgOut(m, id)) }); }
+      if (req.method === 'GET') { const before = Number(q.get('before')) || Infinity; const list = messages.filter((m) => m.channel === key && !m.deleted && seen(m, id) && m.id < before && !(m.player && blockedEither(id, m.player))).slice(-50); return json(res, 200, { messages: list.map((m) => msgOut(m, id)) }); }
       const text = String(body.body || '').trim(); if (!text || text.length > 500) return err(res, 422, 'invalid_arena', 'a message of 1 to 500 characters');
+      if (muted(id)) return json(res, 403, { error: { code: 'muted', message: "you can't write in the chats for a while", request_id: 'req_demo' }, muted_until: iso(mutedUntil.get(id)) });
       const times = (sent.get(id) || []).filter((t) => Date.now() - t < 10e3); if (times.length >= 5) return err(res, 429, 'slow_down', 'slow down a little'); sent.set(id, [...times, Date.now()]);
-      const m = { id: nextMsg++, channel: key, player: id, body: text, created: Date.now() }; messages.push(m); deliver(m); return json(res, 201, msgOut(m, id));
+      const m = { id: nextMsg++, channel: key, player: id, body: text, created: Date.now(), review: 'pending' }; messages.push(m); deliver(m); check(m, false); return json(res, 201, msgOut(m, id));
     }
     const mm = /^\/v1\/arena\/messages\/(\d+)$/.exec(url);
     if (mm) { const m = messages.find((x) => x.id === Number(mm[1]) && x.player === id && !x.deleted); if (!m) return err(res, 404, 'not_found', 'no such message');
-      if (req.method === 'DELETE') { m.deleted = true; deliver(m); return ok(); }
-      m.body = String(body.body || '').trim().slice(0, 500); m.edited = Date.now(); deliver(m); return json(res, 200, msgOut(m, id)); }
+      if (req.method === 'DELETE') { m.deleted = true; deliver(m, m.review === 'ok'); return ok(); }
+      if (m.review === 'removed') return err(res, 404, 'not_found', 'no such message');
+      if (muted(id)) return json(res, 403, { error: { code: 'muted', message: "you can't write in the chats for a while", request_id: 'req_demo' }, muted_until: iso(mutedUntil.get(id)) });
+      const shown = m.review === 'ok';
+      m.body = String(body.body || '').trim().slice(0, 500); m.edited = Date.now(); m.review = 'pending'; deliver(m); check(m, shown); return json(res, 200, msgOut(m, id)); }
     if (url === '/v1/arena/reports' && req.method === 'POST') return ok();
     return false;
   }
@@ -338,7 +375,8 @@ module.exports = function arena(ctx) {
       if (url === '/v1/arena/me' && req.method === 'GET') {
         const page = playerPage(id, id);
         return json(res, 200, { player: page.player, settings: page.settings, ratings: page.ratings, record: page.record, queue: qstatus(id), playing: inMatch.get(id) ?? null,
-          online: conns.size, live: [...matches.values()].filter((m) => m.status === 'playing').length, formats: FORMATS.map(({ mix, ...f }) => f), cup: cupsApi.myCup(id) });
+          online: conns.size, live: [...matches.values()].filter((m) => m.status === 'playing').length, formats: FORMATS.map(({ mix, ...f }) => f), cup: cupsApi.myCup(id),
+          muted_until: muted(id) ? iso(mutedUntil.get(id)) : null });
       }
       if (url === '/v1/arena/me/settings' && req.method === 'PUT') {
         if (!['everyone', 'friends', 'nobody'].includes(body.challenge)) return err(res, 422, 'invalid_arena', 'challenge is everyone, friends or nobody');

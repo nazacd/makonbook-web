@@ -28,6 +28,8 @@ const tokens = new Map();
 for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: true, has_password: true, email: null, login });
 const passwords = new Map(); // login -> own password (sign-ups, resets)
 const codes = new Map(); // phone:purpose -> { code, at }
+// Names people type go through the automatic check (spec 33; mock/moderation.cjs).
+const nameOK = (s) => require('./moderation.cjs').judge(s, 'name').allowed;
 const tickets = new Map(); // ticket -> { phone, purpose } | { google: { sub, first_name, last_name, email } }
 const googleLinks = new Map(); // sub -> login
 const tgLinks = new Map(); // telegram id -> login
@@ -291,6 +293,7 @@ http.createServer(async (req, res) => {
     const t = tickets.get(body.email_ticket); if (!t?.email) return err(res, 422, 'invalid_ticket', 'check the email again');
     const fn = String(body.first_name || '').trim(); const ln = String(body.last_name || '').trim();
     if (!fn || !ln) return err(res, 422, 'invalid_profile', 'name and surname are needed');
+    if (!nameOK(`${fn} ${ln}`)) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another");
     if (String(body.password || '').length < 8) return err(res, 422, 'weak_password', 'password must be 8–128 characters');
     if (byEmail(t.email)) return err(res, 409, 'email_taken', 'an account has this email');
     tickets.delete(body.email_ticket);
@@ -457,6 +460,7 @@ http.createServer(async (req, res) => {
     for (const k of ['first_name', 'last_name']) {
       const v = body[k] == null ? null : String(body[k]).trim();
       if (v === '' || (v && v.length > 60)) return err(res, 422, 'invalid_profile', 'names are 1–60 characters');
+      if (v && !nameOK(v)) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another");
     }
     if (body.first_name) me.first_name = body.first_name.trim(); if (body.last_name) me.last_name = body.last_name.trim();
     return json(res, 200, me);
@@ -469,7 +473,8 @@ http.createServer(async (req, res) => {
     me.must_change_password = false; return json(res, 204);
   }
   if (me.must_change_password) return err(res, 403, 'password_change_required', 'change the password first');
-  if (url === '/v1/auth/username') { if (body.username === 'taken') return err(res, 409, 'username_taken', 'taken'); me.username = body.username; return json(res, 200, { username: body.username }); }
+  if (url === '/v1/auth/username') { if (body.username === 'taken') return err(res, 409, 'username_taken', 'taken');
+    if (!nameOK(body.username)) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another"); me.username = body.username; return json(res, 200, { username: body.username }); }
   if (url === '/v1/me/photo' && req.method === 'PUT') {
     if (!isImage) return err(res, 422, 'invalid_photo', 'send the picture as image/jpeg, png or webp');
     if (raw.length > 512 * 1024) return err(res, 413, 'photo_too_large', 'at most 512 KB');

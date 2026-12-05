@@ -14,7 +14,7 @@ its own), not the phone's. The API contract is `app/api/openapi.yaml` (a copy
 of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
-§25 the Library, §32 the Arena).
+§25 the Library, §32 the Arena, §33 moderation).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -479,6 +479,19 @@ K."; bots carry a Bot badge. Free accounts play once they have a phone
 each other in two browsers) with `mock/arena-cups.cjs` (the cups' rules;
 made-up players are always there and play each other in seconds; a cup being
 played, two starting soon and one finished).
+
+Automatic moderation (spec 33; the API checks with Claude, the web only
+shows it): an Arena chat message is held until it passes. Its writer sees it
+at once with `pending` ("Checking"), everyone else once it passes; one taken
+down comes back to its writer alone with `removed` (the check's category,
+worded by `REMOVED_FOR` in `screens/arena/Chat.tsx`), and others drop it.
+Three removals in a day mute a player: `me.muted_until` puts a note in place
+of the box (`403 muted`). Cup names, usernames, typed names and the email
+sign-up can answer `422 name_not_allowed`, shown at the field; a shared deck
+the check flags comes back hidden with its reason (`hidden_reason`). Nothing
+of it is configured here: it is on when the API has a key. The office's side
+is the admin panel's Arena page, in the API repo. The mock plays the check
+with a few made-up rules (`mock/moderation.cjs`, 0.9 s).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless
