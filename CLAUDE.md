@@ -293,7 +293,14 @@ his celebrations. The logo is the season's own picture of the shield
 (`SeasonShield` in `components/brand/Logo`, `public/brand/shield-<season>-<light|dark>.webp`:
 made from the logo with Higgsfield, frost, blossom, sun or chinar leaves
 around the unchanged shield, deep purple by day and the brighter purple at
-night, shown by `.theme-light-only`/`.theme-dark-only`). Nothing of this talks to
+night, shown by `.theme-light-only`/`.theme-dark-only`). Winter also dresses
+the frame (styles.css, "Winter's dressing", keyed on `html[data-season]`,
+`data-season-fx` and `data-festive`, which `SeasonLayer` sets): `.mb-row` rows
+wear a snow cap with icicles and snowflakes when open (`.mb-row-on`) or under
+the pointer, `.mb-snowfall` snows inside the sidebar, `.mb-avatar` has a frost
+ring; in the festive weeks (`isFestive`: 1 December to 14 January) the open row
+has holly and `SeasonShield` lays a Santa hat (`public/brand/hat.webp`,
+Higgsfield) over the shield's corner. Nothing of this talks to
 the API yet (a pinned season would come through `/v1/app/config`).
 
 Gamification (spec §27; `api/gamification.ts`, `useGamification`): XP, the

@@ -677,6 +677,86 @@ html[data-season="winter"] { --mbs-accent: #3a86c8; }
   .mbs-front { display: none; }
 }
 @media print { .mbs-layer, .mbs-front, .mk-panda { display: none !important; } }
+/* ------------------------------------------------------------------------
+   Winter's dressing on the frame (docs/design.md, "Seasons and Mako"):
+   snow on the open row and the one under the pointer (a cap with icicles
+   and a few snowflakes), frost round one's own avatar, a light snowfall
+   inside the sidebar, and holly on the open row in the festive weeks
+   (html[data-festive]). SATMAKON's own drawings, below as data URIs (drawn
+   by a script, not by hand). Off with Profile's "Seasonal effects"
+   (data-season-fx="off"); the snowfall stands still under reduced motion. */
+:root {
+  --mbw-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='18' viewBox='0 0 120 18'%3E%3Cpath d='M0 0H120V6.8L117.0 6.8L114.0 6.0L111.0 5.4L108.0 5.1L105.0 5.3L105.6 5.4L104.0 13.6L102.4 5.4L102.0 5.6L99.0 5.7L96.0 5.6L93.0 5.3L90.0 5.2L89.6 5.1L88.0 9.8L86.4 5.1L87.0 5.3L84.0 5.9L81.0 6.7L78.0 7.4L75.0 7.8L72.0 7.6L72.6 7.0L71.0 16.2L69.4 7.0L69.0 7.2L66.0 6.6L63.0 6.3L60.0 6.3L57.0 6.4L54.0 6.4L53.6 5.9L52.0 11.6L50.4 5.9L51.0 6.1L48.0 5.5L45.0 4.9L42.0 4.5L39.0 4.6L36.0 5.2L33.0 5.9L34.6 6.4L33.0 17.1L31.4 6.4L30.0 6.6L27.0 6.9L24.0 6.8L21.0 6.7L18.0 6.6L15.0 6.8L15.6 7.0L14.0 14.2L12.4 7.0L12.0 7.2L9.0 7.5L6.0 7.5L3.0 7.0L0.0 6.2Z' fill='%23a9bfdc' transform='translate(0 1.3)' opacity='.75'/%3E%3Cpath d='M0 0H120V6.8L117.0 6.8L114.0 6.0L111.0 5.4L108.0 5.1L105.0 5.3L105.6 5.4L104.0 13.6L102.4 5.4L102.0 5.6L99.0 5.7L96.0 5.6L93.0 5.3L90.0 5.2L89.6 5.1L88.0 9.8L86.4 5.1L87.0 5.3L84.0 5.9L81.0 6.7L78.0 7.4L75.0 7.8L72.0 7.6L72.6 7.0L71.0 16.2L69.4 7.0L69.0 7.2L66.0 6.6L63.0 6.3L60.0 6.3L57.0 6.4L54.0 6.4L53.6 5.9L52.0 11.6L50.4 5.9L51.0 6.1L48.0 5.5L45.0 4.9L42.0 4.5L39.0 4.6L36.0 5.2L33.0 5.9L34.6 6.4L33.0 17.1L31.4 6.4L30.0 6.6L27.0 6.9L24.0 6.8L21.0 6.7L18.0 6.6L15.0 6.8L15.6 7.0L14.0 14.2L12.4 7.0L12.0 7.2L9.0 7.5L6.0 7.5L3.0 7.0L0.0 6.2Z' fill='%23f7fbff'/%3E%3Cpath d='M0 2.2H120' stroke='%23ffffff' stroke-width='1.4' opacity='.9'/%3E%3C/svg%3E");
+  --mbw-flakes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40'%3E%3Cpath d='M62.00 22.00L73.00 22.00M68.05 22.00L70.54 19.51M68.05 22.00L70.54 24.49M70.80 22.00L72.51 20.29M70.80 22.00L72.51 23.71M62.00 22.00L67.50 31.53M65.03 27.24L68.43 28.15M65.03 27.24L64.11 30.64M66.40 29.62L68.74 30.25M66.40 29.62L65.77 31.96M62.00 22.00L56.50 31.53M58.98 27.24L59.89 30.64M58.98 27.24L55.57 28.15M57.60 29.62L58.23 31.96M57.60 29.62L55.26 30.25M62.00 22.00L51.00 22.00M55.95 22.00L53.46 24.49M55.95 22.00L53.46 19.51M53.20 22.00L51.49 23.71M53.20 22.00L51.49 20.29M62.00 22.00L56.50 12.47M58.97 16.76L55.57 15.85M58.97 16.76L59.89 13.36M57.60 14.38L55.26 13.75M57.60 14.38L58.23 12.04M62.00 22.00L67.50 12.47M65.02 16.76L64.11 13.36M65.02 16.76L68.43 15.85M66.40 14.38L65.77 12.04M66.40 14.38L68.74 13.75' stroke='%23000' stroke-width='1.50' stroke-linecap='round' fill='none'/%3E%3Cpath d='M37.00 30.00L43.00 30.00M40.30 30.00L41.66 28.64M40.30 30.00L41.66 31.36M41.80 30.00L42.73 29.07M41.80 30.00L42.73 30.93M37.00 30.00L40.00 35.20M38.65 32.86L40.50 33.35M38.65 32.86L38.15 34.71M39.40 34.16L40.68 34.50M39.40 34.16L39.06 35.43M37.00 30.00L34.00 35.20M35.35 32.86L35.85 34.71M35.35 32.86L33.50 33.35M34.60 34.16L34.94 35.43M34.60 34.16L33.32 34.50M37.00 30.00L31.00 30.00M33.70 30.00L32.34 31.36M33.70 30.00L32.34 28.64M32.20 30.00L31.27 30.93M32.20 30.00L31.27 29.07M37.00 30.00L34.00 24.80M35.35 27.14L33.50 26.65M35.35 27.14L35.85 25.29M34.60 25.84L33.32 25.50M34.60 25.84L34.94 24.57M37.00 30.00L40.00 24.80M38.65 27.14L38.15 25.29M38.65 27.14L40.50 26.65M39.40 25.84L39.06 24.57M39.40 25.84L40.68 25.50' stroke='%23000' stroke-width='1.20' stroke-linecap='round' fill='none'/%3E%3Cpath d='M75.00 6.00L79.50 6.00M77.47 6.00L78.49 4.98M77.47 6.00L78.49 7.02M78.60 6.00L79.30 5.30M78.60 6.00L79.30 6.70M75.00 6.00L77.25 9.90M76.24 8.14L77.63 8.52M76.24 8.14L75.86 9.53M76.80 9.12L77.76 9.37M76.80 9.12L76.54 10.07M75.00 6.00L72.75 9.90M73.76 8.14L74.14 9.53M73.76 8.14L72.37 8.52M73.20 9.12L73.46 10.07M73.20 9.12L72.24 9.37M75.00 6.00L70.50 6.00M72.53 6.00L71.51 7.02M72.53 6.00L71.51 4.98M71.40 6.00L70.70 6.70M71.40 6.00L70.70 5.30M75.00 6.00L72.75 2.10M73.76 3.86L72.37 3.48M73.76 3.86L74.14 2.47M73.20 2.88L72.24 2.63M73.20 2.88L73.46 1.93M75.00 6.00L77.25 2.10M76.24 3.86L75.86 2.47M76.24 3.86L77.63 3.48M76.80 2.88L76.54 1.93M76.80 2.88L77.76 2.63' stroke='%23000' stroke-width='1.00' stroke-linecap='round' fill='none'/%3E%3Cpath d='M46.00 9.00L49.50 9.00M47.92 9.00L48.72 8.21M47.92 9.00L48.72 9.79M48.80 9.00L49.34 8.46M48.80 9.00L49.34 9.54M46.00 9.00L47.75 12.03M46.96 10.67L48.04 10.96M46.96 10.67L46.67 11.75M47.40 11.42L48.14 11.62M47.40 11.42L47.20 12.17M46.00 9.00L44.25 12.03M45.04 10.67L45.33 11.75M45.04 10.67L43.96 10.96M44.60 11.42L44.80 12.17M44.60 11.42L43.86 11.62M46.00 9.00L42.50 9.00M44.08 9.00L43.28 9.79M44.08 9.00L43.28 8.21M43.20 9.00L42.66 9.54M43.20 9.00L42.66 8.46M46.00 9.00L44.25 5.97M45.04 7.33L43.96 7.04M45.04 7.33L45.33 6.25M44.60 6.58L43.86 6.38M44.60 6.58L44.80 5.83M46.00 9.00L47.75 5.97M46.96 7.33L46.67 6.25M46.96 7.33L48.04 7.04M47.40 6.58L47.20 5.83M47.40 6.58L48.14 6.38' stroke='%23000' stroke-width='0.90' stroke-linecap='round' fill='none'/%3E%3C/svg%3E");
+  --mbw-holly: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='16' viewBox='0 0 26 16'%3E%3Cpath d='M13 8C10 3 6 2 1 4c2 1 2 3 1 4 2 0 3 2 2 4 3-1 6-1 9-4Z' fill='%231f7a3a'/%3E%3Cpath d='M13 8c3-5 7-6 12-4-2 1-2 3-1 4-2 0-3 2-2 4-3-1-6-1-9-4Z' fill='%232b9448'/%3E%3Ccircle cx='11' cy='9.5' r='2.6' fill='%23d92b3a'/%3E%3Ccircle cx='15' cy='9.8' r='2.6' fill='%23c41f2f'/%3E%3Ccircle cx='13' cy='6.6' r='2.5' fill='%23e8404d'/%3E%3Ccircle cx='12.2' cy='5.9' r='.7' fill='%23fff' opacity='.7'/%3E%3C/svg%3E");
+  --mbw-ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='20.3' fill='none' stroke='%23a9bfdc' stroke-width='3' opacity='.7' transform='translate(0 .8)'/%3E%3Ccircle cx='24' cy='24' r='20.3' fill='none' stroke='%23f3f8ff' stroke-width='2.6'/%3E%3Cellipse cx='13.7' cy='7.0' rx='5.0' ry='3.2' transform='rotate(-30 13.7 7.0)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='13.7' cy='6.2' rx='5.0' ry='3.2' transform='rotate(-30 13.7 6.2)' fill='%23f7fbff'/%3E%3Cellipse cx='22.2' cy='4.3' rx='6.0' ry='3.6' transform='rotate(-5 22.2 4.3)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='22.2' cy='3.5' rx='6.0' ry='3.6' transform='rotate(-5 22.2 3.5)' fill='%23f7fbff'/%3E%3Cellipse cx='31.0' cy='5.4' rx='5.5' ry='3.3' transform='rotate(20 31.0 5.4)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='31.0' cy='4.6' rx='5.5' ry='3.3' transform='rotate(20 31.0 4.6)' fill='%23f7fbff'/%3E%3Cellipse cx='37.8' cy='9.5' rx='4.2' ry='2.6' transform='rotate(42 37.8 9.5)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='37.8' cy='8.7' rx='4.2' ry='2.6' transform='rotate(42 37.8 8.7)' fill='%23f7fbff'/%3E%3Cellipse cx='8.2' cy='11.6' rx='3.8' ry='2.4' transform='rotate(-50 8.2 11.6)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='8.2' cy='10.8' rx='3.8' ry='2.4' transform='rotate(-50 8.2 10.8)' fill='%23f7fbff'/%3E%3Cellipse cx='4.6' cy='17.8' rx='2.6' ry='1.8' transform='rotate(-70 4.6 17.8)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='4.6' cy='17.0' rx='2.6' ry='1.8' transform='rotate(-70 4.6 17.0)' fill='%23f7fbff'/%3E%3Cellipse cx='42.2' cy='15.1' rx='2.8' ry='1.8' transform='rotate(62 42.2 15.1)' fill='%23a9bfdc' opacity='.6' dy='1'/%3E%3Cellipse cx='42.2' cy='14.3' rx='2.8' ry='1.8' transform='rotate(62 42.2 14.3)' fill='%23f7fbff'/%3E%3C/svg%3E");
+  --mbw-snow: rgba(120, 150, 190, .42);
+}
+:root[data-theme="dark"] { --mbw-snow: rgba(255, 255, 255, .38); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mbw-snow: rgba(255, 255, 255, .38); } }
+
+.mb-row { position: relative; isolation: isolate; }
+.mb-snowfall, .mb-row::before, .mb-row::after, .mb-avatar::after { display: none; }
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-row::before,
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-row::after {
+  content: ''; display: block; position: absolute; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .2s ease;
+}
+/* The cap: snow along the top edge, heaped a little over it, icicles hanging. */
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-row::before {
+  left: 0; right: 0; top: -2px; height: 18px;
+  border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  background: var(--mbw-cap) left top / 120px 18px repeat-x;
+}
+html[data-season="winter"][data-festive]:not([data-season-fx="off"]) .mb-row-on:not(.mb-row-compact)::before {
+  background: var(--mbw-holly) right 6px top -1px / 26px 16px no-repeat, var(--mbw-cap) left top / 120px 18px repeat-x;
+}
+/* The snowflakes: faint, on the row's right. */
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-row::after {
+  right: 26px; top: 0; bottom: 0; width: 80px; background-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
+  -webkit-mask: var(--mbw-flakes) right center / 80px 40px no-repeat; mask: var(--mbw-flakes) right center / 80px 40px no-repeat;
+}
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-row-on::after { background-color: rgba(255, 255, 255, .24); }
+html[data-season="winter"]:not([data-season-fx="off"]) :is(.mb-row-on, .mb-row-soft, .mb-row:hover)::before,
+html[data-season="winter"]:not([data-season-fx="off"]) :is(.mb-row-on, .mb-row-soft, .mb-row:hover)::after { opacity: 1; }
+/* A row of the collapsed sidebar, or a phone's tab, is too small for flakes. */
+html[data-season="winter"]:not([data-season-fx="off"]) :is(.mb-row-compact, .mb-row-soft)::after { display: none; }
+/* The rows' list leaves room for the first row's heap. */
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-rows { padding-top: 3px; }
+
+/* Frost round the avatar, snow heaped on top. */
+.mb-avatar { position: relative; display: inline-flex; }
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-avatar::after {
+  content: ''; display: block; position: absolute; inset: -5px; pointer-events: none;
+  background: var(--mbw-ring) center / contain no-repeat;
+}
+
+/* Snow falling inside the sidebar: two layers of dots, at two speeds. */
+.mb-snowpanel { isolation: isolate; }
+html[data-season="winter"]:not([data-season-fx="off"]) .mb-snowfall {
+  display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none;
+}
+.mb-snowfall::before, .mb-snowfall::after { content: ''; position: absolute; inset: -260px 0 0; }
+.mb-snowfall::before {
+  background-image:
+    radial-gradient(circle at 22px 40px, var(--mbw-snow) 1.3px, transparent 2px),
+    radial-gradient(circle at 118px 150px, var(--mbw-snow) 1px, transparent 1.7px),
+    radial-gradient(circle at 196px 72px, var(--mbw-snow) 1.5px, transparent 2.2px),
+    radial-gradient(circle at 70px 214px, var(--mbw-snow) 1.1px, transparent 1.8px);
+  background-size: 240px 260px;
+  animation: mb-snowfall 26s linear infinite;
+}
+.mb-snowfall::after {
+  background-image:
+    radial-gradient(circle at 160px 30px, var(--mbw-snow) .9px, transparent 1.5px),
+    radial-gradient(circle at 48px 120px, var(--mbw-snow) .8px, transparent 1.4px),
+    radial-gradient(circle at 210px 200px, var(--mbw-snow) .9px, transparent 1.5px);
+  background-size: 240px 260px;
+  opacity: .8;
+  animation: mb-snowfall 40s linear infinite;
+}
+@keyframes mb-snowfall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 260px, 0); } }
+@media (prefers-reduced-motion: reduce) { .mb-snowfall::before, .mb-snowfall::after { animation: none; } }
+
 /* A picture in two versions, one per theme (the seasonal shields). */
 .theme-dark-only { display: none; }
 :root[data-theme="dark"] .theme-dark-only { display: block; }

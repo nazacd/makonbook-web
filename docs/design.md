@@ -63,6 +63,17 @@ effect. The logo changes with the season too: the same shield, with frost,
 a blossom sprig, a sun or chinar leaves beside it (pictures, not a drawn cap
 on top), the shield itself never moved or resized.
 
+**Winter dresses the frame.** In winter (with "Seasonal effects" on) the
+sidebar row that is open, and the one under the pointer, wear snow: a cap
+along the top edge with icicles hanging over the row, and a few faint
+snowflakes on its right, clear of the count. Snow falls lightly inside the
+sidebar, and one's own avatar has a ring of frost with snow heaped on top.
+In the festive weeks (1 December to 14 January) the open row also carries a
+sprig of holly and the shield wears a Santa hat on its top-left corner (a
+picture laid over the shield, never baked into it). The collapsed sidebar
+and the phone's tabs keep the cap only. All SATMAKON's own drawings, in its
+purple, not a copy of anyone's.
+
 **Covers.** Cards that are all alike in content (the mock tests) are told
 apart by pictures, not by more figures: a cover on SATMAKON purple with one
 study object lit softly (a stopwatch, a calculator, a path up a hill), the
