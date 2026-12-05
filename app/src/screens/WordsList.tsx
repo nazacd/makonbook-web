@@ -100,7 +100,7 @@ export function WordsList() {
         <ScreenTitle title={listName(list.title)} />
         <UnitBar progress={p} height={8} />
         <p className="t-subhead tabular mt-2 text-ink-2">
-          <span className="font-semibold text-ink">{p.learned}</span> learned · {learning.length} learning · {fresh.length} new
+          <span className="font-semibold text-ink">{p.learned}</span> learned, {learning.length} learning, {fresh.length} new
         </p>
       </div>
       {section('Learning', learning, 'learning')}

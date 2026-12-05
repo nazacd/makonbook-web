@@ -39,7 +39,7 @@ export function Attendance() {
   const query = useMyAttendance();
   const group = query.data?.groups.find((g) => String(g.group_id) === groupId);
   const title = group ? parseClassName(group.group_name, group.discipline).title : 'Attendance';
-  useTitle(`${title} · Attendance`);
+  useTitle(`${title}, Attendance`);
 
   return (
     <div>

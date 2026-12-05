@@ -162,7 +162,7 @@ function Round({ from, onAgain }: { from: GameWords; onAgain: () => void }) {
         <div className={`mt-8 flex flex-wrap justify-center gap-1.5 ${phase === 'wrong' ? 'shake' : phase === 'right' ? 'pulse-good' : ''}`} aria-label={`${letters.length} of ${answer.length} letters placed`} role="group">
           {answer.split('').map((_, k) => (
             <span key={k} className={`flex h-12 w-9 items-center justify-center rounded-chip border-b-[3px] text-[22px] font-extrabold uppercase sm:h-14 sm:w-11 sm:text-[26px] ${letters[k] ? slotTone : 'border-line-strong bg-surface-2 text-transparent'}`}>
-              {letters[k] ?? '·'}
+              {letters[k] ?? '\u00a0'}
             </span>
           ))}
         </div>

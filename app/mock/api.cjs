@@ -237,7 +237,7 @@ function buildRoadmap(p, id) {
     const status = lessons.every((l) => l.status === 'done') ? 'done' : beyond ? 'locked' : lessons.some((l) => l.status !== 'locked') ? 'open' : 'locked';
     if (status === 'done') unitsDone++;
     return { id: u.id, title: u.title, domain: u.domain, summary: u.summary, stop: { ...u.stop, logo_url: logoUrl(u.stop.university) }, status, lock: beyond ? 'enrolled_only' : status === 'locked' ? 'previous' : null, lessons }; });
-  const summary = { id, subject: c.subject, level: c.level, title: `${c.subject === 'math' ? 'Math' : 'English'} · ${LEVEL_LABEL[c.level]}`, source: free ? 'onboarding' : 'group', group_name: free ? null : (p.groups.find((g) => g.discipline.toUpperCase().includes(c.subject.toUpperCase())) || {}).name || null,
+  const summary = { id, subject: c.subject, level: c.level, title: `${LEVEL_LABEL[c.level]} ${c.subject === 'math' ? 'Math' : 'English'}`, source: free ? 'onboarding' : 'group', group_name: free ? null : (p.groups.find((g) => g.discipline.toUpperCase().includes(c.subject.toUpperCase())) || {}).name || null,
     lessons_done: lessonsDone, lessons_total: units.reduce((a, u) => a + u.lessons.length, 0), units_done: unitsDone, units_total: units.length, current, free_units: freeUnits };
   return { ...summary, countries: c.countries.map((k) => ({ ...k, code: COUNTRY_CODES[k.id] || null })), units };
 }

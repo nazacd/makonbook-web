@@ -101,7 +101,7 @@ export function ReportIssue({ question, onClose }: { question: QuestionRef | Set
           <>
             <p id="issue-reason" className="t-footnote mt-5 font-bold text-ink">
               What is wrong with this question?{' '}
-              <span className="font-medium text-ink-3">{'assessment' in question ? question.label : `Q${question.position} · ${testName(question.title)} · ${SUBJECT_LABEL[question.subject]} · Module ${question.module}`}</span>
+              <span className="font-medium text-ink-3">{'assessment' in question ? question.label : `Q${question.position}, ${testName(question.title)}, ${SUBJECT_LABEL[question.subject]}, Module ${question.module}`}</span>
             </p>
             <div role="radiogroup" aria-labelledby="issue-reason" className="mt-2.5 flex flex-col gap-2">
               {REPORT_REASONS.map((r) => {

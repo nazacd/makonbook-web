@@ -34,7 +34,7 @@ export function Drill() {
 
 function DrillFor({ filter }: { filter: DrillFilter }) {
   const topic = filter.skill ?? filter.domain ?? 'Your mistakes';
-  useTitle(`${topic} · Training Hall`);
+  useTitle(`${topic}, Training Hall`);
   // Opened straight from the dashboard, or in a browser that hasn't synced
   // yet: bring in the server's attempts first, then take the session's list.
   const sync = useUploadAttempts(true);

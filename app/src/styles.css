@@ -105,6 +105,8 @@
   --color-a-blue-pale: #142836;
   --color-a-brand: #b59cff;
   --color-a-brand-pale: #2a2140;
+  --color-a-brand-fill: #7c3aed;   /* SATMAKON purple as a fill: the main button, the chosen segment, a switch on */
+  --color-a-brand-glow: rgba(124, 58, 237, .28);
 
   /* Radius 10 (nav rows, chips) · 12 (controls, tiles) · 16 (cards) · 20 (panels, modals). */
   --radius-chip: 10px;
@@ -845,7 +847,7 @@ html[data-season="winter"] { --mbs-accent: #3a86c8; }
   --color-a-ink: #1a1a1a; --color-a-soft: #66655f;
   --color-a-red: #9f2f2d; --color-a-red-pale: #fdebec; --color-a-gold: #855900; --color-a-gold-pale: #fbf3db;
   --color-a-green: #2f5f33; --color-a-green-pale: #edf3ec; --color-a-blue: #1f6c9f; --color-a-blue-pale: #e1f3fe;
-  --color-a-brand: #3e008e; --color-a-brand-pale: #efe7fb;
+  --color-a-brand: #3e008e; --color-a-brand-pale: #efe7fb; --color-a-brand-fill: #3e008e; --color-a-brand-glow: rgba(62, 0, 142, .16);
   color-scheme: light;
 }
 .arena ::selection { background: var(--color-a-brand-pale); }
@@ -856,15 +858,22 @@ html[data-season="winter"] { --mbs-accent: #3a86c8; }
   .ar-btn:hover { background: var(--color-a-surface2); }
   .ar-btn:active { transform: scale(.98); }
   .ar-btn:disabled { color: var(--color-a-soft); cursor: not-allowed; transform: none; background: transparent; }
-  .ar-btn-solid { background: var(--color-a-ink); color: var(--color-a-canvas); border-color: var(--color-a-ink); }
-  .ar-btn-solid:hover { background: color-mix(in srgb, var(--color-a-ink) 82%, var(--color-a-canvas)); }
+  .ar-btn-solid { background: var(--color-a-brand-fill); color: #fff; border-color: var(--color-a-brand-fill); box-shadow: 0 6px 18px -8px var(--color-a-brand-glow); }
+  .ar-btn-solid:hover { background: color-mix(in srgb, var(--color-a-brand-fill) 86%, #fff); }
+  .ar-btn-solid:disabled { background: var(--color-a-surface2); border-color: var(--color-a-line); box-shadow: none; }
   .ar-row { transition: background-color .15s cubic-bezier(.4, 0, .2, 1); border-radius: 6px; }
   .ar-row:hover { background: var(--color-a-surface2); }
   .ar-tile { transition: all .15s; }
-  .ar-tile:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-a-ink) 30%, transparent); }
+  .ar-tile:hover:not(:disabled) { border-color: color-mix(in srgb, var(--color-a-brand) 55%, transparent); }
+  /* A field that draws its own border (an icon beside an input): it lights up as one, never a ring inside a box. */
+  .ar-field { border: 1px solid var(--color-a-line); transition: border-color .15s, box-shadow .15s; }
+  .ar-field:focus-within { border-color: var(--color-a-brand); box-shadow: 0 0 0 1px var(--color-a-brand); }
   .ar-tile:active:not(:disabled) { transform: scale(.995); }
 }
-.ar-focus:focus-visible, .arena button:focus-visible, .arena a:focus-visible, .arena input:focus-visible { outline: 2px solid var(--color-a-brand); outline-offset: 2px; }
+.ar-focus:focus-visible, .arena button:focus-visible, .arena a:focus-visible { outline: 2px solid var(--color-a-brand); outline-offset: 2px; }
+/* Inputs light their own border instead of a second ring around it. */
+.arena input:focus-visible, .arena textarea:focus-visible { outline: none; border-color: var(--color-a-brand); box-shadow: 0 0 0 1px var(--color-a-brand); }
+.arena .ar-field input:focus-visible { border-color: transparent; box-shadow: none; }
 .ar-breathe { animation: ar-breathe 2.4s ease-in-out infinite; }
 .ar-ring { animation: ar-ring 2.4s cubic-bezier(.2, .6, .4, 1) infinite; }
 .ar-ping { animation: ar-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }

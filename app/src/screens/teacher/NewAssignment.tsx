@@ -121,7 +121,7 @@ export function NewAssignment() {
     }
   }
 
-  const defaultTitle = kind === 'exam' ? (chosenTest ? testName(chosenTest.title) : '') : kind === 'level_check' ? (lesson ? `${lesson.title} · Level check` : '') : source === 'curriculum' ? (lesson?.homework[setIndex]?.title ?? '') : `Homework: ${skills.slice(0, 2).join(', ')}${skills.length > 2 ? '…' : ''}`;
+  const defaultTitle = kind === 'exam' ? (chosenTest ? testName(chosenTest.title) : '') : kind === 'level_check' ? (lesson ? `Level check: ${lesson.title}` : '') : source === 'curriculum' ? (lesson?.homework[setIndex]?.title ?? '') : `Homework: ${skills.slice(0, 2).join(', ')}${skills.length > 2 ? '…' : ''}`;
 
   const go = (to: Step) => {
     if (to === 3 && kind !== 'exam') void draw();
@@ -175,7 +175,7 @@ export function NewAssignment() {
             ) : (
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {groups.map((g) => (
-                  <Option key={g.id} on={g.id === groupId} onClick={() => setGroupId(g.id)} title={groupTitle(g)} text={`${g.office} · ${g.schedule[0] ? `${g.schedule[0].begin_time}, ${g.schedule[0].weekdays.join(' ')}` : 'no schedule'}`} />
+                  <Option key={g.id} on={g.id === groupId} onClick={() => setGroupId(g.id)} title={groupTitle(g)} text={`${g.office}, ${g.schedule[0] ? `${g.schedule[0].begin_time}, ${g.schedule[0].weekdays.join(' ')}` : 'no schedule'}`} />
                 ))}
               </div>
             )}
@@ -206,7 +206,7 @@ export function NewAssignment() {
                 <option value="">Choose a test…</option>
                 {published.map((t) => (
                   <option key={t.code} value={t.code}>
-                    {testName(t.title)} · {t.questions} questions
+                    {testName(t.title)}, {t.questions} questions
                   </option>
                 ))}
               </select>
@@ -251,7 +251,7 @@ export function NewAssignment() {
             <Section title="Which homework set?">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {lesson.homework.map((h) => (
-                  <Option key={h.index} on={setIndex === h.index} onClick={() => setSetIndex(h.index)} title={h.title} text={`${h.questions} questions · ${h.difficulty} · ${h.skills.join(', ')}`} />
+                  <Option key={h.index} on={setIndex === h.index} onClick={() => setSetIndex(h.index)} title={h.title} text={`${h.questions} ${h.difficulty} questions${h.skills.length ? `: ${h.skills.join(', ')}` : ''}`} />
                 ))}
               </div>
             </Section>
@@ -381,7 +381,7 @@ function LessonPicker({ courses, loading, error, course, setCourse, lessonId, se
         <select value={lessonId ?? ''} onChange={(e) => setLessonId(e.target.value)} aria-label="Lesson" className="h-11 w-full rounded-control border border-line bg-surface px-3 text-[15px] text-ink">
           <option value="">Choose a lesson…</option>
           {c?.units.map((u, ui) => (
-            <optgroup key={u.id} label={`${ui + 1}. ${u.title} · ${u.university}`}>
+            <optgroup key={u.id} label={`${ui + 1}. ${u.title} at ${u.university}`}>
               {u.lessons.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
@@ -411,7 +411,7 @@ function SkillPicker({ subject, setSubject, skills, setSkills, mix, setMix }: { 
           { value: 'english', label: 'Reading & Writing' },
         ]}
       />
-      <Section title={`Skills${skills.length ? ` · ${skills.length} chosen` : ''}`}>
+      <Section title={`Skills${skills.length ? ` (${skills.length} chosen)` : ''}`}>
         {taxonomy.isPending ? (
           <Skeleton height={200} radius={16} />
         ) : (
@@ -440,7 +440,7 @@ function SkillPicker({ subject, setSubject, skills, setSkills, mix, setMix }: { 
           </div>
         )}
       </Section>
-      <Section title={`How many · ${total}`}>
+      <Section title={`How many: ${total}`}>
         <div className="grid grid-cols-3 gap-2.5">
           {(['easy', 'medium', 'hard'] as const).map((d) => (
             <div key={d} className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface p-3">
@@ -540,7 +540,7 @@ function Review({ items, drawing, error, img, subject, onRedraw, onSet, onRemove
 function Summary({ group, kind, title, questions }: { group?: Group; kind: AssignmentKind; title: string; questions: number }) {
   return (
     <p className="t-subhead rounded-card border border-line bg-surface-2 px-4 py-3 text-ink-2">
-      <b className="text-ink">{title || 'Untitled'}</b> · {KINDS.find((k) => k.kind === kind)!.label} · {questions} questions · for {group ? groupTitle(group) : '—'}. Every student of the group gets a notification.
+      <b className="text-ink">{title || 'Untitled'}</b>: {KINDS.find((k) => k.kind === kind)!.label}, {questions} questions, for {group ? groupTitle(group) : '—'}. Every student of the group gets a notification.
     </p>
   );
 }

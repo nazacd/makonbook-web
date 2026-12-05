@@ -73,7 +73,7 @@ function Lesson({ d, roadmapId, subject }: { d: LessonDetail; roadmapId: string;
         </div>
         <h1 className="mt-3 text-[28px] font-semibold leading-9 tracking-[-0.02em] text-title">{l.title}</h1>
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-          <Step done={lc.passed} label="Level check" detail={lc.passed ? `Passed${lc.best != null ? ` · ${lc.best}%` : ''}` : lc.best != null ? `Best ${lc.best}% · ${lc.pass_percent}% to pass` : `${lc.pass_percent}% to pass`} />
+          <Step done={lc.passed} label="Level check" detail={lc.passed ? `Passed${lc.best != null ? ` with ${lc.best}%` : ''}` : lc.best != null ? `Best ${lc.best}%, ${lc.pass_percent}% to pass` : `${lc.pass_percent}% to pass`} />
           <Step done={hwDone === homework.length} label="Homework" detail={`${hwDone} of ${homework.length} done`} />
         </div>
         {l.status === 'done' && <p className="t-footnote mt-3 font-semibold text-good">Lesson complete. The next one is open.</p>}
@@ -117,7 +117,7 @@ function Lesson({ d, roadmapId, subject }: { d: LessonDetail; roadmapId: string;
         </Section>
       )}
 
-      <Section icon={ClipboardCheck} title="Level check" right={<span className="t-footnote text-ink-2">{lc.questions} questions · {lc.pass_percent}% to pass</span>}>
+      <Section icon={ClipboardCheck} title="Level check" right={<span className="t-footnote text-ink-2">{lc.questions} questions, {lc.pass_percent}% to pass</span>}>
         <AssessmentRow
           roadmapId={roadmapId}
           lessonId={l.id}
@@ -140,7 +140,7 @@ function Lesson({ d, roadmapId, subject }: { d: LessonDetail; roadmapId: string;
               lessonId={l.id}
               kind={{ kind: 'homework', index: h.index }}
               title={h.title}
-              detail={`${h.questions} questions · ${h.difficulty}${h.attempt ? ` · last ${h.attempt.percent}%` : ''}`}
+              detail={`${h.questions} ${h.difficulty} questions${h.attempt ? `, last ${h.attempt.percent}%` : ''}`}
               state={h.open ? 'continue' : h.done ? 'again' : 'start'}
               done={h.done}
               openId={h.open?.id ?? null}

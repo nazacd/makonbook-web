@@ -10,7 +10,7 @@ import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 
 import { usePrefs } from './Lobby';
-import { ArenaAvatar, mmss, Muted, NameLine, Seg, SerifTitle, Switch, useTimeLeft } from './parts';
+import { ART, ArenaAvatar, ArtBanner, Facts, mmss, Muted, NameLine, Seg, Switch, useTimeLeft } from './parts';
 
 // Cups (spec 32.12): tournaments any player makes, played live, round by
 // round. The list (playing, starting, finished; all, official or yours), a
@@ -31,7 +31,7 @@ function untilText(ms: number): string {
 const whenText = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tashkent' });
 
-const metaOf = (c: Pick<ArenaCupSummary, 'subject' | 'format' | 'best_of'>) => `${SUBJECT_LABEL[c.subject]} · ${FORMAT_LABEL[c.format]}${c.best_of === 3 ? ' · best of 3' : ''}`;
+const metaOf = (c: Pick<ArenaCupSummary, 'subject' | 'format' | 'best_of'>) => `${SUBJECT_LABEL[c.subject]} ${FORMAT_LABEL[c.format]}${c.best_of === 3 ? ', best of 3' : ''}`;
 
 const running = (s: ArenaCupSummary['status']) => s === 'groups' || s === 'knockout';
 
@@ -62,7 +62,7 @@ export function Cups() {
   const done = list.filter((c) => c.status === 'finished');
   return (
     <div className="ar-fade">
-      <SerifTitle sub="Tournaments played live, round by round. Join one before it starts.">Cups</SerifTitle>
+      <ArtBanner art={ART.cups} title="Cups" sub="Tournaments played live, round by round. Join one before it starts." className="mb-5" />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" className="ar-btn ar-btn-solid whitespace-nowrap" onClick={() => setMaking(true)}>
           <Plus size={16} aria-hidden="true" /> Make a cup
@@ -118,17 +118,17 @@ function CupRows({ cups }: { cups: ArenaCupSummary[] }) {
       {cups.map((c, i) => (
         <li key={c.id} className={i ? 'border-t border-a-line' : ''}>
           <Link to={`/arena/cups/${c.id}`} className="ar-row group flex items-center gap-3 px-1 py-3">
-            <Trophy size={19} strokeWidth={1.5} className={`shrink-0 ${c.official ? 'text-a-gold' : 'text-a-soft'}`} aria-hidden="true" />
+            <Trophy size={19} strokeWidth={1.5} className={`shrink-0 ${c.official ? 'text-a-gold' : 'text-a-brand'}`} aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
                 <span className="truncate font-serif text-[19px] leading-6 text-a-ink">{c.name}</span>
                 {c.official && <OfficialBadge />}
                 {c.has_password && <Lock size={13} className="shrink-0 text-a-soft" aria-label="Has a password" />}
               </span>
-              <span className="block truncate text-[13px] text-a-soft">
-                {metaOf(c)} · {c.players}/{c.size}
-                {c.joined && <b className="font-semibold text-a-brand"> · You’re in</b>}
-              </span>
+              <Facts
+                className="text-[13px] text-a-soft"
+                items={[metaOf(c), `${c.players} of ${c.size} joined`, c.joined && <b className="font-semibold text-a-brand">You’re in</b>]}
+              />
             </span>
             <CupWhen cup={c} />
             <ArrowRight size={16} className="shrink-0 text-a-soft transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -189,18 +189,20 @@ export function CupPage() {
       <Link to="/arena/cups" className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-a-soft hover:text-a-ink">
         <ArrowLeft size={15} aria-hidden="true" /> Cups
       </Link>
-      <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-a-soft">
-        {c.official ? <OfficialBadge /> : 'Cup'} <span>{CUP_STATUS_LABEL[c.status]}</span>
-      </p>
-      <h1 className="mt-1 break-words font-serif text-[34px] leading-[40px] tracking-[-0.02em] text-a-ink">{c.name}</h1>
-      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[14px] text-a-soft">
-        {metaOf(c)} · up to {c.size} players
-        {c.creator && (
-          <>
-            {' '}· by <NameLine player={c.creator} small className="text-a-ink" />
-          </>
-        )}
-      </p>
+      <ArtBanner art={{ image: ART.cups.image }}>
+        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+          {c.official ? <OfficialBadge /> : 'Cup'} <span>{CUP_STATUS_LABEL[c.status]}</span>
+        </p>
+        <h1 className="mt-1 break-words font-serif text-[34px] leading-[40px] tracking-[-0.02em]">{c.name}</h1>
+        <Facts
+          className="mt-1 text-[14px] text-white/75"
+          items={[
+            metaOf(c),
+            `up to ${c.size} players`,
+            c.creator && <>made by <NameLine player={c.creator} small className="text-white" /></>,
+          ]}
+        />
+      </ArtBanner>
 
       <StatusPanel cup={c} me={me} />
 
@@ -217,7 +219,7 @@ export function CupPage() {
             options={[
               ...(started ? [{ value: 'bracket' as View, label: 'Bracket' }] : []),
               ...(hasGroups ? [{ value: 'groups' as View, label: 'Groups' }] : []),
-              { value: 'players' as View, label: `Players · ${c.players}` },
+              { value: 'players' as View, label: `Players (${c.players})` },
             ]}
           />
           <div className="mt-4">
@@ -254,7 +256,7 @@ function StatusPanel({ cup: c, me }: { cup: ArenaCup; me: number | undefined }) 
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-a-soft">Starts in</p>
             <p className="font-mono text-[32px] font-semibold leading-10 tracking-[-0.02em] text-a-ink">{toStart > 0 ? untilText(toStart) : 'a moment'}</p>
-            <p className="text-[13px] text-a-soft">{whenText(c.starts_at)} · Tashkent time</p>
+            <p className="text-[13px] text-a-soft">{whenText(c.starts_at)}, Tashkent time</p>
           </div>
           <p className="text-right">
             <span className="ar-num block text-[32px] leading-10 text-a-ink">
@@ -298,12 +300,12 @@ function StatusPanel({ cup: c, me }: { cup: ArenaCup; me: number | undefined }) 
     return (
       <section className="mt-6 rounded-[8px] border border-a-line p-4" aria-live="polite">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-a-green">
-          <span className="ar-breathe size-2 rounded-full bg-a-green" /> Round {c.round} of {c.rounds} · {stage}
+          <span className="ar-breathe size-2 rounded-full bg-a-green" /> Round {c.round} of {c.rounds}, {stage.toLowerCase()}
         </p>
         <p className="mt-1 font-mono text-[24px] font-semibold text-a-ink">{toRound > 0 ? `Starts in ${untilText(toRound)}` : 'Being played'}</p>
         {mine && mine.status === 'playing' && mine.match_id && (
           <Link to={`/arena/duel/${mine.match_id}`} className="ar-btn ar-btn-solid mt-3 w-full">
-            Your match is on · go to it <ArrowRight size={16} aria-hidden="true" />
+            Your match is on. Go to it <ArrowRight size={16} aria-hidden="true" />
           </Link>
         )}
         {mine && mine.status === 'waiting' && (
@@ -603,7 +605,7 @@ function MakeCup({ onClose }: { onClose: () => void }) {
           <div role="radiogroup" aria-label="Format" className="mt-3 grid grid-cols-3 gap-2">
             {FORMAT_TILES.map((t) => (
               <button key={t.value} type="button" role="radio" aria-checked={format === t.value} onClick={() => setFormat(t.value)}
-                className={`ar-tile flex flex-col items-center rounded-[6px] border py-2.5 ${format === t.value ? 'border-a-ink' : 'border-a-line'}`}>
+                className={`ar-tile flex flex-col items-center rounded-[6px] border py-2.5 ${format === t.value ? 'border-a-brand bg-a-brand-pale' : 'border-a-line'}`}>
                 <span className="text-[13px] font-semibold text-a-ink">{t.name}</span>
                 <span className="font-mono text-[12px] text-a-soft">{t.time}</span>
               </button>
@@ -616,7 +618,7 @@ function MakeCup({ onClose }: { onClose: () => void }) {
           <div className="mt-1 flex flex-wrap gap-1.5">
             {STARTS.map((s) => (
               <button key={s.value} type="button" aria-pressed={startIn === s.value} onClick={() => setStartIn(s.value)}
-                className={`h-8 rounded-[6px] border px-3 text-[13px] font-semibold ${startIn === s.value ? 'border-a-ink bg-a-ink text-a-canvas' : 'border-a-line text-a-ink hover:bg-a-surface2'}`}>
+                className={`h-8 rounded-[6px] border px-3 text-[13px] font-semibold ${startIn === s.value ? 'border-a-brand-fill bg-a-brand-fill text-white' : 'border-a-line text-a-ink hover:bg-a-surface2'}`}>
                 {s.label}
               </button>
             ))}

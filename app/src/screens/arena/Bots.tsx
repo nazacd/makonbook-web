@@ -5,7 +5,7 @@ import { usePlayBot, useArenaMe, useBots, type ArenaBot } from '@/api/arena';
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 
-import { ArenaAvatar, Muted, SerifTitle, SubjectIcon } from './parts';
+import { ART, ArenaAvatar, ArtBanner, Muted, SubjectIcon } from './parts';
 import { MatchSetup } from './Setup';
 
 // Play a bot (spec 32.4): any of thirty, any format, always casual.
@@ -15,7 +15,7 @@ export function Bots() {
   const [chosen, setChosen] = useState<ArenaBot | null>(null);
   return (
     <div className="ar-fade">
-      <SerifTitle sub="Instant matches against a bot are always casual — no rating change.">Play a bot</SerifTitle>
+      <ArtBanner art={ART.bots} title="Play a bot" sub="Thirty opponents from easy to fierce. They start at once and never move your rating." className="mb-6" />
       {bots.isPending ? (
         <Muted>Loading…</Muted>
       ) : bots.isError ? (

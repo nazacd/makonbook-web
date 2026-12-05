@@ -14,6 +14,7 @@ import { ShieldMark } from '@/components/brand/Logo';
 import { GoalsModal } from '@/components/dashboard/GoalsModal';
 import { Icon } from '@/components/Icon';
 import { useProvePhone } from '@/components/shell/ProvePhone';
+import { Skeleton } from '@/components/States';
 import { Pill } from '@/components/ui';
 import { ScreenTitle } from '@/layouts/AppShell';
 import { useAppearance, type AppearanceMode } from '@/lib/appearance';
@@ -129,7 +130,7 @@ export function Profile() {
             <div className="rounded-control bg-surface-2 p-3.5">
               <p className="t-micro text-ink-3">Target score</p>
               <p className="t-number mt-1 text-[28px] leading-8 text-ink">{g?.target_total ?? '—'}</p>
-              {g?.target_math != null && g.target_rw != null && <p className="t-footnote text-ink-2">Math {g.target_math} · English {g.target_rw}</p>}
+              {g?.target_math != null && g.target_rw != null && <p className="t-footnote text-ink-2">Math {g.target_math}, English {g.target_rw}</p>}
             </div>
             <div className="mt-2.5 rounded-control bg-surface-2 p-3.5">
               <p className="t-micro text-ink-3">Exam day</p>
@@ -219,7 +220,7 @@ function SeasonalEffects() {
       <div className="min-w-0">
         <p className="t-headline text-ink">Seasonal effects</p>
         <p className="t-footnote text-ink-2">
-          {meta.label} · {meta.uz}: falling {meta.particles}
+          {meta.label} ({meta.uz}): falling {meta.particles}
           {holiday ? `, and ${holiday.english.replace(/!$/, '')} this week` : ''}. The season itself is chosen by MakonBook.
         </p>
       </div>
@@ -269,12 +270,16 @@ function Sounds() {
 function ParentCode({ code, failed }: { code: string | null; failed: boolean }) {
   return (
     <div>
-      <p
-        className={`t-number select-all text-[26px] leading-8 ${code ? 'text-ink' : 'text-ink-3'}`}
-        style={{ letterSpacing: 6 }}
-        aria-label={code ? `Parent code ${code.split('').join(' ')}` : undefined}>
-        {code ?? (failed ? '—' : '·····')}
-      </p>
+      {code || failed ? (
+        <p
+          className={`t-number select-all text-[26px] leading-8 ${code ? 'text-ink' : 'text-ink-3'}`}
+          style={{ letterSpacing: 6 }}
+          aria-label={code ? `Parent code ${code.split('').join(' ')}` : undefined}>
+          {code ?? '—'}
+        </p>
+      ) : (
+        <Skeleton width={120} height={32} />
+      )}
       <p className="t-caption mt-0.5 text-ink-3">Parents enter it in the MakonBook app, under “Ota-onalar uchun”.</p>
     </div>
   );

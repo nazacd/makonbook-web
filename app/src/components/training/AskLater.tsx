@@ -75,7 +75,7 @@ function AskLaterDialog({ item, folders, current, onClose }: { item: Answered; f
   return (
     <Modal
       title="Ask about this later"
-      subtitle={`${testName(item.title)} · ${SUBJECT_NAME[item.subject]} · Q${item.position}`}
+      subtitle={`${testName(item.title)}, ${SUBJECT_NAME[item.subject]}, Q${item.position}`}
       onClose={onClose}
       width={520}
       footer={

@@ -5,7 +5,7 @@ import { DRILL_SIZE, drillHref, type DomainSummary, type SkillSummary } from '@/
 import type { Subject } from '@/lib/practice/types';
 
 // One topic (domain) of the Training Hall, as the reference draws it: a 76px
-// header (icon tile, name, "SAT Math · N questions · M to repair", the
+// header (icon tile, name, "SAT Math, N questions, M to repair", the
 // percentage over a four-square meter), its subtopics two to a row, and a
 // footer with the session that repairs it.
 
@@ -39,10 +39,7 @@ export function DomainCard({ domain: d }: { domain: DomainSummary }) {
         <div className="min-w-0 flex-1">
           <h2 className="text-[18px] font-medium leading-6 text-ink sm:truncate">{d.domain}</h2>
           <p className="mt-0.5 truncate text-[12px] font-medium leading-4 text-ink-3">
-            {SUBJECT_NAME[d.subject]}
-            <Dot />
-            {d.seen} {d.seen === 1 ? 'question' : 'questions'}
-            <Dot />
+            {SUBJECT_NAME[d.subject]}, {d.seen} {d.seen === 1 ? 'question' : 'questions'},{' '}
             {clear ? <span className="text-good">all clear</span> : <span className="text-accent">{d.repair} to repair</span>}
           </p>
         </div>
@@ -88,14 +85,6 @@ export function DomainCard({ domain: d }: { domain: DomainSummary }) {
         )}
       </footer>
     </article>
-  );
-}
-
-function Dot() {
-  return (
-    <span aria-hidden="true" className="mx-1.5 text-line-strong">
-      ·
-    </span>
   );
 }
 

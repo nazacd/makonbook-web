@@ -221,7 +221,7 @@ export function UniversityPage() {
                       <span className="t-subhead">{ROUND[d.round] ?? d.round}</span>
                       <span className="t-subhead tabular font-semibold">
                         {day(d.date)}
-                        {d.date < today && ' · passed'}
+                        {d.date < today && ' (passed)'}
                       </span>
                     </li>
                   ))}
@@ -256,7 +256,7 @@ export function UniversityPage() {
                     <p className="t-subhead font-semibold text-ink">{s.name}</p>
                     <p className="t-footnote text-ink-2">
                       {s.covers === 'full' ? 'Covers everything' : s.covers === 'tuition' ? 'Covers tuition' : 'Covers part'}
-                      {s.amount && money(s.amount) ? ` · ${money(s.amount)}` : ''}
+                      {s.amount && money(s.amount) ? `, ${money(s.amount)}` : ''}
                     </p>
                     {s.url && (
                       <a href={s.url} target="_blank" rel="noreferrer" className="t-footnote mt-1 inline-flex items-center gap-0.5 font-semibold text-accent hover:underline">
@@ -328,7 +328,7 @@ export function UniversityPage() {
         <details className="mt-4 rounded-card border border-line bg-surface p-4">
           <summary className="t-subhead cursor-pointer font-semibold text-ink">
             <Globe2 size={15} className="mr-1.5 inline align-[-2px] text-ink-3" aria-hidden="true" />
-            Where these facts come from{r.retrieved ? ` · collected ${day(r.retrieved)}` : ''}
+            Where these facts come from{r.retrieved ? ` (collected ${day(r.retrieved)})` : ''}
           </summary>
           <ul className="t-footnote mt-3 grid gap-1 sm:grid-cols-2">
             {Object.entries(r.sources).map(([path, src]) => (
@@ -366,7 +366,7 @@ function intake(s: string) {
 function english(e: NonNullable<Record['admissions']>['english']): string | null {
   if (!e) return null;
   const parts = [e.ielts?.overall != null && `IELTS ${e.ielts.overall}${e.ielts.min_band != null ? ` (each part ${e.ielts.min_band})` : ''}`, e.toefl_ibt?.total != null && `TOEFL iBT ${e.toefl_ibt.total}`, e.duolingo?.total != null && `Duolingo ${e.duolingo.total}`].filter(Boolean);
-  return parts.length ? parts.join(' · ') : e.note ? 'See the note' : null;
+  return parts.length ? parts.join(', ') : e.note ? 'See the note' : null;
 }
 
 function yesNo(v: boolean | null | undefined): ReactNode {

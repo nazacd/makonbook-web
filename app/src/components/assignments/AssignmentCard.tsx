@@ -94,7 +94,7 @@ export function AssignmentCard({ a, index, onStart, starting }: { a: StudentAssi
       <div className="flex h-[182px] flex-col gap-2 overflow-y-auto overscroll-contain rounded-control bg-surface-2 p-2">
         {exam ? (
           a.test!.sections.map((s) => (
-            <Row key={s} top={`${SECTION_LABEL[s]} · 2 modules`} status={status} title={testName(a.test!.title)} count={`${a.test![s]} q`} value={tab === 'passed' ? 1 : 0} />
+            <Row key={s} top={`${SECTION_LABEL[s]}, 2 modules`} status={status} title={testName(a.test!.title)} count={`${a.test![s]} q`} value={tab === 'passed' ? 1 : 0} />
           ))
         ) : (
           <Row

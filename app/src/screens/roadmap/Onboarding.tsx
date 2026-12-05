@@ -504,7 +504,7 @@ function Welcome({ count, countries, onStart }: { count: number; countries: numb
       <p className="mt-3 max-w-[480px] text-[16px] leading-6 text-[var(--onb-ink-2)] md:text-[17px]">Choose your dream university. We’ll build the road there from Tashkent, lesson by lesson.</p>
       {count > 0 && (
         <p className="mt-4 text-[13px] font-semibold text-[var(--onb-ink-3)]">
-          {count.toLocaleString('en-US')} universities · {countries} countries
+          {count.toLocaleString('en-US')} universities in {countries} countries
         </p>
       )}
       <button type="button" onClick={onStart} className="cta mt-6 flex h-[52px] items-center gap-2 rounded-full px-7 text-[16px] font-bold">
@@ -564,7 +564,7 @@ function DateLeaf({ date, expected, now, on, onClick }: { date: string; expected
         </span>
         <span className="block text-[12.5px] text-[var(--onb-ink-2)]">
           {away}
-          {expected && ' · expected'}
+          {expected && ', expected'}
         </span>
       </span>
       {on && (

@@ -26,6 +26,9 @@ Ground rules, short:
   nginx in it), and try the flow in a real browser at laptop and phone widths.
 - Branch on the API's `error.code`, never on its message. A 401 on a
   signed-in request means the session is gone: sign out locally.
+- No " · " between words anywhere a person reads (nor an em dash or a
+  bullet in its place): commas, plain words, or separate elements with a gap.
+  `lib/groups.ts` still has one ("IV · names"), to change in the phone app first.
 - Don't open pull requests unless asked; push to the branch named.
 
 Layout: `landing/` (Vite, plain HTML/CSS/JS; the designed page, don't
@@ -420,7 +423,22 @@ after each reveal, which the server enforces), `Live` and the spectator view
 `?watch=`). The stream's `chat`, `friends`, `challenge` (a toast to accept or
 decline, `ChallengeToasts`) and `room` (a room someone joined goes to the
 match) events land in the shell. `MatchSetup` (`Setup.tsx`) is the one
-dialog for a match's settings (bots, rooms, challenges). **Cups** (spec
+dialog for a match's settings (bots, rooms, challenges). **A bot is marked
+once wherever it shows**: the Bot tag beside its name (`NameLine`); its
+avatar has initials like anyone's, and a match's kind is never written as
+"bot" (`kindLabel` gives null for it). Facts on one line go side by side
+with a gap (`Facts`), and settings in words come from `settingsText`.
+**The Arena's pictures** (`ART` in `parts.tsx`, files in `public/arena`) were
+made for it with Higgsfield in its night palette (near black, SATMAKON purple
+light, a little gold) and stay dark in both themes, as framed cards with white
+type: `ArtBanner` heads Cups, Live, Play a friend, Bots, the leaderboard and
+Friends; the lobby's rating sits over the pencils; the lobby's other ways to
+play are picture tiles; the result shows the wreath (a win) or the lone
+pencil. `ArtMedia` plays the silent loops (`lobby`, `cups`, `win`, WebM then
+MP4) and shows the still under reduced motion. Tiers have emblems
+(`public/arena/tiers`, `TierEmblem`). SATMAKON purple is the Arena's accent:
+`--color-a-brand-fill` for the main button, the chosen segment, a switch
+that is on and the active tab. **Cups** (spec
 §32.12, `screens/arena/Cups.tsx`, the Cups tab): tournaments any player makes
 (a teacher's is official), listed or joined by a code, with an optional
 password; `/arena/cups` lists them (being played, starting soon, finished

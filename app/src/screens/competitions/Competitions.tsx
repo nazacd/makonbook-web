@@ -140,7 +140,7 @@ export function StartsIn({ at, skew }: { at: number; skew: number }) {
         <span className="tabular">Starts in {clock(left)}</span>
       ) : (
         <>
-          Starts in {untilWords(left)} · {dueLong(new Date(at).toISOString())}
+          Starts in {untilWords(left)} ({dueLong(new Date(at).toISOString())})
         </>
       )}
     </span>

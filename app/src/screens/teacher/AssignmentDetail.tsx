@@ -74,11 +74,11 @@ export function AssignmentDetail() {
               <SolidPill color={pill.color}>{pill.text}</SolidPill>
             </div>
             <p className="t-subhead mt-1 text-ink-2">
-              {KIND[d.kind].label} · <Link to={`/groups/${d.group_id}`} className="font-semibold text-accent hover:underline">{teacherTitle(parseClassName(d.group_name))}</Link>
-              {d.status === 'scheduled' && <> · opens {dueLong(d.opens_at)} ({dueRelative(d.opens_at, now)})</>} · due {dueLong((a ?? d).due_at)} ({dueRelative((a ?? d).due_at, now)})
+              {KIND[d.kind].label} for <Link to={`/groups/${d.group_id}`} className="font-semibold text-accent hover:underline">{teacherTitle(parseClassName(d.group_name))}</Link>
+              {d.status === 'scheduled' && <>, opens {dueLong(d.opens_at)} ({dueRelative(d.opens_at, now)})</>}, due {dueLong((a ?? d).due_at)} ({dueRelative((a ?? d).due_at, now)})
             </p>
-            {d.lesson && <p className="t-footnote mt-0.5 text-ink-3">{d.lesson.unit_title} · {d.lesson.title}</p>}
-             {d.test && <p className="t-footnote mt-0.5 text-ink-3">{testName(d.test.title)} · {d.test.sections.map((x) => SECTION_LABEL[x]).join(' + ')}</p>}
+            {d.lesson && <p className="t-footnote mt-0.5 text-ink-3">{d.lesson.unit_title}, {d.lesson.title}</p>}
+             {d.test && <p className="t-footnote mt-0.5 text-ink-3">{testName(d.test.title)}, {d.test.sections.map((x) => SECTION_LABEL[x]).join(' + ')}</p>}
             {(a ?? d).instructions && <p className="t-footnote mt-2 max-w-2xl whitespace-pre-line text-ink-2">{(a ?? d).instructions}</p>}
           </div>
         </div>
@@ -177,7 +177,7 @@ function Actions({ d, hasWork, onEdit }: { d: Detail; hasWork: boolean; onEdit: 
 function standingText(st: StudentResult, exam: boolean): { score: string; detail: string } {
   if (st.status === 'new') return { score: '—', detail: 'Not started' };
   if (st.status === 'in_progress' && !st.finished_at) return { score: '—', detail: 'Working on it' };
-  if (exam) return { score: String(st.total_score ?? '—'), detail: Object.entries(st.scores ?? {}).map(([k, v]) => `${k === 'math' ? 'Math' : 'R&W'} ${v.score}`).join(' · ') };
+  if (exam) return { score: String(st.total_score ?? '—'), detail: Object.entries(st.scores ?? {}).map(([k, v]) => `${k === 'math' ? 'Math' : 'R&W'} ${v.score}`).join(', ') };
   return { score: `${st.percent}%`, detail: `${st.correct} of ${st.total} right` };
 }
 
@@ -207,8 +207,9 @@ function Students({ r, onOpen, now }: { r: AssignmentResults; onOpen: (s: Studen
                 <Avatar kind="student" firstName={st.first_name} lastName={st.last_name} id={st.client_id} size={34} />
                 <span className="min-w-0">
                   <span className="t-subhead block truncate font-semibold text-ink">{name}</span>
-                  <span className="t-caption block font-normal text-ink-3 md:hidden">
-                    {pill.text === t.detail ? pill.text : `${pill.text} · ${t.detail}`}
+                  <span className="t-caption flex flex-wrap gap-x-3 font-normal text-ink-3 md:hidden">
+                    <span>{pill.text}</span>
+                    {pill.text !== t.detail && <span>{t.detail}</span>}
                   </span>
                 </span>
               </span>
@@ -217,10 +218,11 @@ function Students({ r, onOpen, now }: { r: AssignmentResults; onOpen: (s: Studen
               </span>
               <span className="text-right md:text-left">
                 <span className={`t-headline tabular ${!exam && st.passed === false ? 'text-bad' : 'text-ink'}`}>{t.score}</span>
-                {st.tries > 1 && <span className="t-caption block font-normal text-ink-3">best {exam ? st.best : `${st.best}%`} · {st.tries} tries</span>}
+                {st.tries > 1 && <span className="t-caption block font-normal text-ink-3">best {exam ? st.best : `${st.best}%`} in {st.tries} tries</span>}
               </span>
-              <span className="t-footnote hidden text-ink-2 md:block">
-                {done ? `${dueRelative(st.finished_at!, now)} · ${t.detail}` : t.detail}
+              <span className="t-footnote hidden flex-wrap gap-x-3 text-ink-2 md:flex">
+                {done && <span>{dueRelative(st.finished_at!, now)}</span>}
+                <span>{t.detail}</span>
               </span>
               <span className="col-span-2 text-right md:col-span-1">
                 {done && (
@@ -255,7 +257,7 @@ function Questions({ r, d, img }: { r: AssignmentResults; d: Detail; img: RichIm
               <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-ink text-[13px] font-bold text-surface tabular">{q.position}</span>
               <span className="min-w-0 flex-1 basis-48">
                 <QuestionTags q={{ skill: q.skill, difficulty: q.difficulty, type: item?.type ?? 'mcq' }} />
-                {q.module != null && <span className="t-caption font-normal text-ink-3">{SECTION_LABEL[q.subject]} · Module {q.module}</span>}
+                {q.module != null && <span className="t-caption font-normal text-ink-3">{SECTION_LABEL[q.subject]}, Module {q.module}</span>}
               </span>
               <span className="flex w-40 flex-col gap-1">
                 <span className="flex justify-between text-[12.5px]">
@@ -312,7 +314,7 @@ function Skills({ r }: { r: AssignmentResults }) {
             <ToneBar value={s.total ? s.wrong / s.total : 0} color={REF.deadline} />
           </span>
           <span className="t-footnote w-36 text-right text-ink-2 tabular">
-            {s.wrong} wrong of {s.total} · {pct(s.wrong, s.total)}%
+            {s.wrong} wrong of {s.total} ({pct(s.wrong, s.total)}%)
           </span>
         </li>
       ))}
@@ -377,7 +379,7 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
   const workImg = useRichImages(a?.images);
   const shown = a ? workImg : img;
   return (
-    <Modal title={name} subtitle={`${testName(assignment.title)} · ${t.score} · ${t.detail}${student.late ? ' · late' : ''}`} onClose={onClose} width={760}>
+    <Modal title={name} subtitle={`${testName(assignment.title)}, ${t.score} (${t.detail})${student.late ? ', late' : ''}`} onClose={onClose} width={760}>
       {work.isPending ? (
         <div className="flex flex-col gap-3">
           <Skeleton height={140} radius={16} />
@@ -412,7 +414,7 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
           <div className="flex flex-wrap gap-2">
             {attempt.sections.map((s) => (
               <span key={s} className="inline-flex h-[34px] items-center gap-1 rounded-[8px] border border-line bg-surface px-2.5 text-[14px] font-semibold text-ink">
-                <span className="font-medium text-ink-2">{SECTION_LABEL[s]}</span> {attempt.scores[s]?.score} / 800 · {attempt.scores[s]?.raw} of {attempt.scores[s]?.questions} right
+                <span className="font-medium text-ink-2">{SECTION_LABEL[s]}</span> {attempt.scores[s]?.score} / 800 ({attempt.scores[s]?.raw} of {attempt.scores[s]?.questions} right)
               </span>
             ))}
           </div>
@@ -421,7 +423,7 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
               <span key={`${x.subject}-${x.module}-${x.position}`} className="flex flex-col items-center rounded-[8px] border border-line bg-surface-2 py-1.5" title={`${SECTION_LABEL[x.subject]} M${x.module} #${x.position}: ${x.answer ?? 'blank'}, ${clock(x.seconds)}`}>
                 <span className="text-[10.5px] font-semibold text-ink-3">
                   {x.subject === 'math' ? 'M' : 'RW'}
-                  {x.module}·{x.position}
+                  {x.module} Q{x.position}
                 </span>
                 <span className="text-[14px] font-bold text-ink">{x.answer ?? '–'}</span>
                 <span className="text-[10.5px] text-ink-3 tabular">{clock(x.seconds)}</span>

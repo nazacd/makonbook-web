@@ -213,7 +213,7 @@ function Header({ name, code, what, when, sent }: { name: string; code: string; 
           <h1 className="text-[22px] font-medium leading-8 text-title">Results - {name}</h1>
           <p className="t-footnote flex flex-wrap items-center gap-x-2 text-ink-3">
             <span>
-              {what} · {when}
+              {what} on {when}
             </span>
             {sent && (
               <span className="flex items-center gap-1">

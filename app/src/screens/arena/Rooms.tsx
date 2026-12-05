@@ -2,11 +2,11 @@ import { Copy, Swords } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { FORMAT_LABEL, SUBJECT_LABEL, useArenaMe, useCloseRoom, useFriends, useJoinRoom, useOpenRoom, useRooms, type ArenaCard, type ArenaRoom } from '@/api/arena';
+import { useArenaMe, useCloseRoom, useFriends, useJoinRoom, useOpenRoom, useRooms, type ArenaCard, type ArenaRoom } from '@/api/arena';
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 
-import { ArenaAvatar, Muted, NameLine, SerifTitle, Switch } from './parts';
+import { ART, ArenaAvatar, ArtBanner, Muted, NameLine, settingsText, Switch } from './parts';
 import { MatchSetup } from './Setup';
 
 // Play a friend (spec 32.6): open a room and share its code, join one by
@@ -30,10 +30,10 @@ export function Rooms() {
       },
     });
   const r = rooms.data;
-  const joinError = join.isError && !(join.error instanceof ApiError && join.error.code === 'in_match') ? (join.error instanceof ApiError && join.error.code === 'no_room' ? 'No room with that code — it may have closed.' : describeError(join.error)) : null;
+  const joinError = join.isError && !(join.error instanceof ApiError && join.error.code === 'in_match') ? (join.error instanceof ApiError && join.error.code === 'no_room' ? 'No room with that code. It may have closed.' : describeError(join.error)) : null;
   return (
     <div className="ar-fade">
-      <SerifTitle sub="Create a room or join with a code. Friendly matches don’t change ratings.">Play a friend</SerifTitle>
+      <ArtBanner art={ART.rooms} title="Play a friend" sub="Open a room and share its code, or join one. Friendly matches don’t change ratings." className="mb-6" />
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" className="ar-btn ar-btn-solid whitespace-nowrap" onClick={() => setCreating(true)}>Create room</button>
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim()) doJoin(code); }}>
@@ -113,8 +113,7 @@ export function Rooms() {
 }
 
 function meta(r: ArenaRoom) {
-  const f = r.format === 'custom' ? `${r.questions} × ${r.seconds}s` : FORMAT_LABEL[r.format];
-  return `${SUBJECT_LABEL[r.subject]} · ${f}${r.best_of === 3 ? ' · Bo3' : ''}${r.topics.length ? ` · ${r.topics.length} topics` : ''}`;
+  return settingsText(r);
 }
 
 function MyRoom({ room, onClose }: { room: ArenaRoom; onClose: () => void }) {
@@ -129,8 +128,9 @@ function MyRoom({ room, onClose }: { room: ArenaRoom; onClose: () => void }) {
       </div>
       <p className="mt-2 flex items-center gap-2 text-[13px] text-a-soft">
         <span className="ar-breathe size-2 rounded-full bg-a-green" />
-        {room.invited ? <>Waiting for <NameLine player={room.invited} small className="text-a-ink" /> to accept</> : 'Waiting for someone to join'} · {meta(room)}
+        {room.invited ? <>Waiting for <NameLine player={room.invited} small className="text-a-ink" /> to accept</> : 'Waiting for someone to join'}
       </p>
+      <p className="mt-1 text-[13px] text-a-soft">{meta(room)}</p>
       <button type="button" onClick={onClose} className="mt-3 text-[13px] font-semibold text-a-soft hover:text-a-red">{room.invited ? 'Cancel the challenge' : 'Close the room'}</button>
     </section>
   );

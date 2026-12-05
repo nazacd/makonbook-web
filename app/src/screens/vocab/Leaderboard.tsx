@@ -37,7 +37,7 @@ export function Leaderboard() {
       <PageHeader
         icon={Trophy}
         title="Leaderboard"
-        subtitle={data ? `${monthName(data.month)} · ${data.learners} ${data.learners === 1 ? 'learner' : 'learners'}` : 'This month'}
+        subtitle={data ? `${data.learners} ${data.learners === 1 ? 'learner' : 'learners'} in ${monthName(data.month)}` : 'This month'}
         actions={
           enrolled ? (
             <Segmented<Scope>
@@ -66,11 +66,13 @@ export function Leaderboard() {
       ) : (
         <>
           <Podium entries={data!.entries.slice(0, 3)} />
-          <ol className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
-            {data!.entries.slice(3).map((e, i) => (
-              <Row key={`${e.rank}-${e.name}-${i}`} entry={e} first={i === 0} />
-            ))}
-          </ol>
+          {data!.entries.length > 3 && (
+            <ol className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
+              {data!.entries.slice(3).map((e, i) => (
+                <Row key={`${e.rank}-${e.name}-${i}`} entry={e} first={i === 0} />
+              ))}
+            </ol>
+          )}
           {data!.me && data!.me.rank > data!.entries.length && (
             <div className="mt-3 overflow-hidden rounded-card border border-primary/40 bg-surface">
               <Row entry={data!.me} first />
@@ -104,10 +106,12 @@ function Row({ entry: e, first }: { entry: BoardEntry; first: boolean }) {
   );
 }
 
+// Each place has its own column, so one or two entries still stand where
+// they belong: the winner in the middle, second on the left, third on the right.
 const PLACE = [
-  { h: 'h-[118px]', medal: 'bg-[#e8b923] text-[#3d2c00]', order: 'order-2' },
-  { h: 'h-[88px]', medal: 'bg-[#c4ccd6] text-[#253041]', order: 'order-1' },
-  { h: 'h-[68px]', medal: 'bg-[#d08a52] text-[#3b1d06]', order: 'order-3' },
+  { h: 'h-[118px]', medal: 'bg-[#e8b923] text-[#3d2c00]', col: 'col-start-2' },
+  { h: 'h-[88px]', medal: 'bg-[#c4ccd6] text-[#253041]', col: 'col-start-1' },
+  { h: 'h-[68px]', medal: 'bg-[#d08a52] text-[#3b1d06]', col: 'col-start-3' },
 ];
 
 /** The first three on steps, the winner in the middle. */
@@ -119,7 +123,7 @@ function Podium({ entries }: { entries: BoardEntry[] }) {
           const p = PLACE[i]!;
           const n = nameParts(e.name);
           return (
-            <div key={`${e.rank}-${e.name}`} className={`flex flex-col items-center ${p.order}`}>
+            <div key={`${e.rank}-${e.name}`} className={`row-start-1 flex min-w-0 flex-col items-center ${p.col}`}>
               {i === 0 && <Crown size={22} className="mb-1 text-[#f5cf4a]" aria-hidden="true" />}
               <span className={`rounded-full p-[3px] ${e.me ? 'bg-white' : 'bg-white/25'}`}>
                 <Avatar kind="student" firstName={n.first} lastName={n.last} id={e.rank * 7 + e.name.length} size={i === 0 ? 60 : 48} photo={e.photo_url} />

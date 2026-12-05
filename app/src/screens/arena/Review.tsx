@@ -32,10 +32,10 @@ export function Review() {
       <header className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="font-serif text-[34px] leading-10 text-a-ink">Review</h1>
         <span className="rounded-[4px] bg-a-surface2 px-2 text-[11px] font-bold uppercase leading-[22px] tracking-[0.08em] text-a-soft">
-          {SUBJECT_LABEL[m.subject]} · {FORMAT_LABEL[m.format]}
+          {SUBJECT_LABEL[m.subject]} {FORMAT_LABEL[m.format]}
         </span>
         <span className="ml-auto text-[13px] text-a-soft">
-          {seatName(me)} <span className="ar-num text-a-ink">{me.total}</span> — <span className="ar-num text-a-ink">{them.total}</span> {seatName(them)}
+          {seatName(me)} <span className="ar-num text-a-ink">{me.total}–{them.total}</span> {seatName(them)}
         </span>
       </header>
       {items.length === 0 && <Muted>No question was answered in this match.</Muted>}
@@ -75,7 +75,7 @@ function Item({ it, bestOf, meSeat, me, them }: { it: ReviewItem; bestOf: number
     <li className="rounded-[8px] border border-a-line bg-a-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-[12px] text-a-soft">
-          {bestOf === 3 ? `G${it.game} · ` : ''}Q{it.index + 1}
+          {bestOf === 3 ? `Game ${it.game}, Q` : 'Q'}{it.index + 1}
         </span>
         <span className="flex items-center gap-2">
           <Chip a={mine} label="You" />

@@ -185,15 +185,13 @@ export function DeckCard({ deck: d, community = false, teacher = false }: { deck
         <span className="flex flex-1 flex-col px-4 pb-3 pt-3">
           <span className="t-headline line-clamp-2 text-ink group-hover:text-accent">{d.title}</span>
           {d.description && <span className="t-footnote mt-0.5 line-clamp-2 text-ink-2">{d.description}</span>}
-          <span className="t-footnote mt-auto flex flex-wrap items-center gap-x-2 pt-2 text-ink-3">
-            <span>{d.word_count} words</span>·<span>{d.mine ? 'by you' : `by ${d.owner}`}</span>
+          <span className="t-footnote mt-auto flex flex-wrap items-center gap-x-3 pt-2 text-ink-3">
+            <span>{d.word_count} words</span>
+            <span>{d.mine ? 'by you' : `by ${d.owner}`}</span>
             {d.published && (
-              <>
-                ·
-                <span className="inline-flex items-center gap-1">
-                  <Users size={12} aria-hidden="true" /> {d.adds}
-                </span>
-              </>
+              <span className="inline-flex items-center gap-1">
+                <Users size={12} aria-hidden="true" /> {d.adds}
+              </span>
             )}
           </span>
         </span>

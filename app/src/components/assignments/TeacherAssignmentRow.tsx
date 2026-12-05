@@ -44,7 +44,7 @@ export function TeacherAssignmentRow({ a, now, showGroup = true }: { a: Assignme
             <SolidPill color={pill.color}>{pill.text}</SolidPill>
           </span>
           <span className="t-footnote mt-0.5 block truncate text-ink-2">
-            {[KIND[a.kind].label, showGroup && group, `${a.questions} q`, a.status === 'scheduled' ? `opens ${dueShort(a.opens_at, now)}` : `due ${dueShort(a.due_at, now)}`].filter(Boolean).join(' · ')}
+            {[KIND[a.kind].label, showGroup && group, `${a.questions} q`, a.status === 'scheduled' ? `opens ${dueShort(a.opens_at, now)}` : `due ${dueShort(a.due_at, now)}`].filter(Boolean).join(', ')}
           </span>
         </span>
         <span className="hidden w-40 shrink-0 flex-col gap-1.5 sm:flex">
