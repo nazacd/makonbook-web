@@ -49,6 +49,7 @@ export function Username() {
       onError: (err) => {
         if (err instanceof ApiError && err.code === 'username_taken') setServerError('Someone already has this username. Try another.');
         else if (err instanceof ApiError && err.code === 'invalid_username') setServerError(err.message);
+        else if (err instanceof ApiError && err.code === 'name_not_allowed') setServerError('This username can’t be used. Choose another one.');
         else setProblem(describeError(err));
       },
     });

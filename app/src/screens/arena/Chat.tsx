@@ -3,7 +3,7 @@ import { ArrowLeft, Ban, Flag, MoreHorizontal, Pencil, Send, Trash2 } from 'luci
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { messagesKey, markRead, olderMessages, useBlock, useChats, useDeleteMessage, useEditMessage, useMessages, useReport, useSend, type ArenaChatEntry, type ArenaMessage } from '@/api/arena';
+import { arenaKey, messagesKey, markRead, olderMessages, useArenaMe, useBlock, useChats, useDeleteMessage, useEditMessage, useMessages, useReport, useSend, type ArenaChatEntry, type ArenaMessage } from '@/api/arena';
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { usePerson } from '@/lib/practice/hooks';
@@ -12,7 +12,31 @@ import { ART, ArenaAvatar, Muted, NameLine } from './parts';
 
 // Chat (spec 32.7): the global chat and one per friend. Two panes on wide
 // screens, the list then a conversation on phones. ChatPane is also the
-// duel's chat drawer.
+// duel's chat drawer. Messages are checked before others read them (spec
+// 33): the writer's own shows "Checking" until it passes, and one taken
+// down stays with its writer alone, saying why.
+
+/** Why a message was taken down, in words (the check's categories). */
+const REMOVED_FOR: Record<string, string> = {
+  insult: 'insulting someone',
+  harassment: 'harassing someone',
+  hate: 'hateful words',
+  sexual: 'sexual content',
+  violence: 'threats or violence',
+  profanity: 'swearing',
+  drugs: 'drugs, alcohol or betting',
+  spam: 'advertising or spam',
+  personal_info: 'contact details in a public chat',
+  cheating: 'sharing test answers',
+  impersonation: 'pretending to be staff',
+};
+
+/** When a mute ends, for a sentence: "15:40", or "Sat 6 Dec, 15:40". */
+function untilText(iso: string) {
+  const t = new Date(iso);
+  const time = t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return t.toDateString() === new Date().toDateString() ? time : `${t.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+}
 
 export function Chat() {
   const { channel } = useParams();
@@ -98,16 +122,22 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
   const queryClient = useQueryClient();
   const person = usePerson();
   const send = useSend(channel);
+  const me = useArenaMe();
+  const [now] = useState(() => Date.now());
+  const mutedUntil = me.data?.muted_until && Date.parse(me.data.muted_until) > now ? me.data.muted_until : null;
   const [text, setText] = useState('');
   const [older, setOlder] = useState<'idle' | 'loading' | 'done'>('idle');
   const scroller = useRef<HTMLDivElement>(null);
   const list = messages.data ?? [];
-  const lastId = list.length ? list[list.length - 1]!.id : 0;
-  // The newest in view, and read.
+  const last = list.length ? list[list.length - 1]! : null;
+  const lastId = last?.id ?? 0;
+  // The last message changes height when its check answers (a removal adds a note).
+  const lastState = last ? `${last.id}:${last.pending}:${last.removed ?? ''}` : '';
+  // The newest in view (also when the box gives way to a mute's note), and read.
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [lastId]);
+  }, [lastState, mutedUntil]);
   useEffect(() => {
     if (lastId && !channel.startsWith('match-')) void markRead(channel, lastId).then(() => queryClient.invalidateQueries({ queryKey: ['arena', person, 'chats'] }));
   }, [channel, lastId, queryClient, person]);
@@ -121,9 +151,21 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
   const submit = () => {
     const body = text.trim();
     if (!body || send.isPending) return;
-    send.mutate(body, { onSuccess: () => setText('') });
+    send.mutate(body, {
+      onSuccess: () => setText(''),
+      onError: (e) => {
+        if (e instanceof ApiError && e.code === 'muted') void queryClient.invalidateQueries({ queryKey: [...arenaKey(person), 'me'] });
+      },
+    });
   };
-  const sendError = send.error instanceof ApiError && send.error.code === 'slow_down' ? 'Slow down a little.' : send.isError ? describeError(send.error) : null;
+  const sendError =
+    send.error instanceof ApiError && send.error.code === 'slow_down'
+      ? 'Slow down a little.'
+      : send.error instanceof ApiError && send.error.code === 'muted'
+        ? null
+        : send.isError
+          ? describeError(send.error)
+          : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-live="polite">
@@ -150,7 +192,12 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
           </>
         )}
       </div>
-      {!messages.isError && (
+      {!messages.isError && mutedUntil && (
+        <p className="shrink-0 border-t border-a-line px-3 py-3 text-[13px] leading-[18px] text-a-soft" role="status">
+          Several of your messages were taken down today, so you can write again at <b className="font-semibold text-a-ink">{untilText(mutedUntil)}</b>. You can still read along.
+        </p>
+      )}
+      {!messages.isError && !mutedUntil && (
         <form className="shrink-0 border-t border-a-line p-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <div className="flex items-end gap-2">
             <textarea
@@ -203,7 +250,8 @@ function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
           </Link>
           <span>{time}</span>
           {m.edited_at && <span>(edited)</span>}
-          {reported && <span className="text-a-green">Reported</span>}
+          {m.pending && <span className="text-a-soft">Checking</span>}
+          {reported && <span className="text-a-green">Reported, thank you</span>}
           <span className="relative ml-auto">
             <button type="button" onClick={() => setMenu(!menu)} aria-label="Message options" aria-expanded={menu} className="flex size-6 items-center justify-center rounded-[4px] text-a-soft opacity-0 hover:bg-a-surface2 group-hover:opacity-100 focus:opacity-100">
               <MoreHorizontal size={15} aria-hidden="true" />
@@ -212,7 +260,7 @@ function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
               <span role="menu" className="absolute right-0 top-7 z-10 flex w-40 flex-col rounded-[6px] border border-a-line bg-a-surface py-1 shadow-lg" onMouseLeave={() => setMenu(false)}>
                 {m.mine ? (
                   <>
-                    <MenuButton icon={Pencil} label="Edit" onClick={() => { setEditing(true); setDraft(m.body); setMenu(false); }} />
+                    {!m.removed && <MenuButton icon={Pencil} label="Edit" onClick={() => { setEditing(true); setDraft(m.body); setMenu(false); }} />}
                     <MenuButton icon={Trash2} label="Delete" onClick={() => { del.mutate(m.id); setMenu(false); }} />
                   </>
                 ) : (
@@ -231,8 +279,17 @@ function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
             <button type="submit" className="ar-btn h-8 px-3 text-[13px]">Save</button>
             <button type="button" onClick={() => setEditing(false)} className="ar-btn h-8 px-3 text-[13px]">Cancel</button>
           </form>
+        ) : m.removed ? (
+          <div className="mt-0.5 rounded-[6px] border border-dashed border-a-line px-2.5 py-1.5">
+            <p className="whitespace-pre-wrap break-words text-[14px] leading-5 text-a-soft line-through decoration-a-soft/60">{m.body}</p>
+            <p className="mt-1 text-[12px] leading-4 text-a-soft">
+              {m.removed === 'self_harm'
+                ? 'Held for a person at SAT MAKON to read. If something is wrong, please talk to a teacher or someone you trust.'
+                : `Taken down for ${REMOVED_FOR[m.removed] ?? 'breaking the chat rules'}. Only you can see it.`}
+            </p>
+          </div>
         ) : (
-          <p className="whitespace-pre-wrap break-words text-[14px] leading-5 text-a-ink">{m.body}</p>
+          <p className={`whitespace-pre-wrap break-words text-[14px] leading-5 ${m.pending ? 'text-a-ink/70' : 'text-a-ink'}`}>{m.body}</p>
         )}
       </div>
     </li>

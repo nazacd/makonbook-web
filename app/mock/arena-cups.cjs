@@ -247,6 +247,7 @@ module.exports = function cups(x) {
         if (body.password && (body.password.length < 4 || body.password.length > 64)) return err(res, 422, 'invalid_arena', 'a password of 4 to 64 characters');
         const at = Date.parse(body.starts_at); if (!at || at < Date.now() - 60e3 || at > Date.now() + 14 * 86400e3) return err(res, 422, 'invalid_arena', 'a start within two weeks');
         if ([...all.values()].filter((c) => c.creator === id && c.status === 'registration').length >= 3) return err(res, 409, 'too_many_cups', 'you have three cups waiting to start');
+        if (!require('./moderation.cjs').judge(name, 'cup_name').allowed) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another");
         const c = make(id, { ...body, name, starts: Math.max(at, Date.now() + 60e3) });
         return json(res, 201, full(c, id));
       }
