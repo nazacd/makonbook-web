@@ -67,7 +67,10 @@ do whenever it is out of view. Each test is a cover card
 so a card has no modules or counts, only its cover (`public/covers/test-1…8`,
 SATMAKON's own, rotating by the test's code), the day, one date line, a
 chip (New, Due, In progress, Done, Locked), a progress bar or the score, and
-the action.
+the action. A result (`screens/PracticeResult`) leads with the score
+(`ScoreHero` in `components/practice/results/Summary`: the total of 1600
+large, each section of 800 beside it, then right and wrong), and so does the
+screen a finished test lands on (`Completion`); the questions come after.
 The test screen (`screens/PracticeRun`) follows Bluebook's layout; its
 highlights and notes (`components/practice/Annotations`) are character
 offsets into a block's text, painted with the CSS Custom Highlight API and

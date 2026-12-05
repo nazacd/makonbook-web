@@ -9,7 +9,7 @@ import { resultModules, weakestSkills, type ResultRow } from '@/components/pract
 import { ReportModal } from '@/components/practice/results/ReportModal';
 import { ModuleTable, TableSkeleton } from '@/components/practice/results/ResultTable';
 import { ReviewModal } from '@/components/practice/results/ReviewModal';
-import { Chip, Completion, NextStep, StatCards, StatCardsSkeleton } from '@/components/practice/results/Summary';
+import { Completion, NextStep, ScoreHero, ScoreHeroSkeleton } from '@/components/practice/results/Summary';
 import { EmptyState, Skeleton } from '@/components/States';
 import { useIsDark } from '@/layouts/AppShell';
 import { useAppearance } from '@/lib/appearance';
@@ -64,7 +64,7 @@ export function PracticeResult() {
   const stats = useQuestionStats(code || undefined).data;
   const resolved = useResolved();
   const name = shown ? testName(shown.title) : '';
-  useTitle(shown ? `Results - ${name}` : 'Results');
+  useTitle(shown ? `${name} results` : 'Results');
 
   const [filter, setFilter] = useState<Filter>('all');
   const [hidden, setHidden] = useState(false);
@@ -118,6 +118,7 @@ export function PracticeResult() {
   const correct = modules ? rows.filter((r) => r.outcome === 'correct').length : scoreList.reduce((n, s) => n + s.raw, 0);
   const repairRows = rows.filter((r) => r.outcome !== 'correct' && !(resolved[r.q.id] && resolved[r.q.id]! >= shown.finished_at));
   const skills = weakestSkills(repairRows);
+  const sectionScores = sections.map((subject) => ({ subject, score: shown.scores[subject] }));
 
   if (completing) {
     const toDetails = () => {
@@ -129,6 +130,8 @@ export function PracticeResult() {
         name={name}
         total={total}
         correct={correct}
+        score={shown.total ?? null}
+        sections={sectionScores}
         repair={modules ? repairRows.length : 0}
         skills={skills}
         showNext={!later}
@@ -159,23 +162,12 @@ export function PracticeResult() {
     <div className="mx-auto flex w-full max-w-[1260px] flex-col gap-5">
       <Header name={name} code={code} what={shown.total != null ? 'Full test' : SECTION_LABEL[sections[0]!]} when={formatWhen(shown.finished_at)} sent={sent} />
 
-      <StatCards total={total} correct={correct} />
+      <ScoreHero total={shown.total ?? null} sections={sectionScores} questions={total} correct={correct} />
 
       {modules && repairRows.length > 0 && !later && <NextStep repair={repairRows.length} skills={skills} onLater={() => setLater(true)} />}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" aria-label="Scores">
-          {sections.map((s) => (
-            <Chip key={s} label={`${SECTION_LABEL[s]}: ${shown.scores[s]?.score ?? 'unknown'} of 800`}>
-              <span className="font-medium text-ink-2">{SECTION_LABEL[s]}</span> {shown.scores[s]?.score ?? '–'} / 800
-            </Chip>
-          ))}
-          {shown.total != null && (
-            <Chip label={`Total: ${shown.total} of 1600`}>
-              <span className="font-medium text-ink-2">Total</span> <span className="text-primary">{shown.total}</span> / 1600
-            </Chip>
-          )}
-        </div>
+        <h2 className="text-[17px] font-bold text-ink">Every question</h2>
         <SubjectFilter value={filter} onChange={setFilter} has={sections} />
       </div>
 
@@ -210,7 +202,7 @@ function Header({ name, code, what, when, sent }: { name: string; code: string; 
           <ChevronLeft size={24} strokeWidth={2.4} className="transition-transform duration-200 group-hover:-translate-x-[3px]" aria-hidden="true" />
         </Link>
         <div className="min-w-0 pt-0.5">
-          <h1 className="text-[22px] font-medium leading-8 text-title">Results - {name}</h1>
+          <h1 className="text-[22px] font-medium leading-8 text-title">{name} results</h1>
           <p className="t-footnote flex flex-wrap items-center gap-x-2 text-ink-3">
             <span>
               {what} on {when}
@@ -269,7 +261,7 @@ function ResultsSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-[1260px] flex-col gap-5" aria-busy="true" aria-label="Loading the results">
       <Skeleton height={56} radius={16} />
-      <StatCardsSkeleton />
+      <ScoreHeroSkeleton />
       <div className="flex justify-end">
         <Skeleton width={270} height={38} radius={12} />
       </div>
