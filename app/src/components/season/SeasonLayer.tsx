@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Particles, recipe } from '@/components/season/particles';
 import { SCENES } from '@/components/season/scenes';
 import { useIsDark } from '@/lib/appearance';
-import { onBurst, useReducedMotion, useSeason, useSeasonFx } from '@/lib/season';
+import { isFestive, onBurst, useReducedMotion, useSeason, useSeasonFx } from '@/lib/season';
 
 // The season behind the page (docs/design.md, "Seasons"): a fixed layer at
 // z-index -1, so it paints over the canvas colour but under every card and
@@ -16,7 +16,8 @@ import { onBurst, useReducedMotion, useSeason, useSeasonFx } from '@/lib/season'
 // washes stay). Mako's celebrations burst into it (lib/season `burst`).
 
 export function SeasonLayer({ full }: { full: boolean }) {
-  const { season, holiday } = useSeason();
+  const state = useSeason();
+  const { season, holiday } = state;
   const dark = useIsDark();
   const [fx] = useSeasonFx();
   const reduce = useReducedMotion();
@@ -25,12 +26,21 @@ export function SeasonLayer({ full }: { full: boolean }) {
   const engine = useRef<Particles | null>(null);
   const particles = fx && !reduce;
 
+  // For the rest of the page: the season, whether its dressing is on (the
+  // snow on the sidebar's rows), and the festive weeks (holly, the hat).
+  const festive = isFestive(state);
   useEffect(() => {
-    document.documentElement.dataset.season = season;
+    const html = document.documentElement;
+    html.dataset.season = season;
+    html.dataset.seasonFx = fx ? 'on' : 'off';
+    if (festive) html.dataset.festive = '';
+    else delete html.dataset.festive;
     return () => {
-      delete document.documentElement.dataset.season;
+      delete html.dataset.season;
+      delete html.dataset.seasonFx;
+      delete html.dataset.festive;
     };
-  }, [season]);
+  }, [season, fx, festive]);
 
   // The engine lives as long as its canvases do.
   useEffect(() => {

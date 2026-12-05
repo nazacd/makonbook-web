@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { useSeason } from '@/lib/season';
+import { isFestive, useSeason } from '@/lib/season';
 import { SHIELD_INNER, SHIELD_LETTERS, SHIELD_LOWER, SHIELD_RING, SHIELD_VIEWBOX } from './shield';
 
 /** The shield alone, in the current text colour. */
@@ -31,13 +31,24 @@ export const TAGLINE = 'Your road to 1600';
  *  around it for the decoration, so the shield sits exactly where the plain one
  *  would and keeps its size whatever the season. */
 export function SeasonShield({ size = 34 }: { size?: number }) {
-  const { season } = useSeason();
+  const state = useSeason();
+  const { season } = state;
   const pad = size * 0.2;
   const style = { height: size + 2 * pad, margin: -pad, maxWidth: 'none' } as const;
   return (
     <span className="relative flex" style={{ width: (size * 1669) / 2000, height: size }}>
       <img src={`/brand/shield-${season}-light.webp`} alt="" aria-hidden="true" style={style} className="theme-light-only pointer-events-none" />
       <img src={`/brand/shield-${season}-dark.webp`} alt="" aria-hidden="true" style={style} className="theme-dark-only pointer-events-none" />
+      {/* The festive weeks: a hat on the shield's corner (made with Higgsfield, public/brand/hat.webp). */}
+      {isFestive(state) && (
+        <img
+          src="/brand/hat.webp"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute max-w-none drop-shadow-[0_1px_1.5px_rgba(20,10,40,.35)]"
+          style={{ width: size * 0.84, left: -size * 0.3, top: -size * 0.3, transform: 'rotate(-20deg)' }}
+        />
+      )}
     </span>
   );
 }

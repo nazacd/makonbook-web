@@ -120,6 +120,16 @@ export function currentSeason(at: number = Date.now()): SeasonState {
   return { season, holiday: h, date: d.iso, preview: !!(preview.season || preview.holiday) };
 }
 
+/**
+ * The festive weeks around New Year (1 December to 14 January in Tashkent, or
+ * a previewed New Year): the shield wears its hat and the open row its holly.
+ */
+export function isFestive(s: SeasonState): boolean {
+  if (s.holiday?.key === 'new-year') return true;
+  const [, m, d] = s.date.split('-').map(Number);
+  return s.season === 'winter' && (m === 12 || (m === 1 && d! <= 14));
+}
+
 /** Today's season and holiday; re-read as the day turns. */
 export function useSeason(): SeasonState {
   const now = useNow();

@@ -189,11 +189,13 @@ export function AppShell() {
 const isActive = (pathname: string, item: Item) => (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
 function Sidebar({ items, collapsed, onCollapse, onSearch, onNotifications, unread, isLocked, onLocked }: { items: Item[]; collapsed: boolean; onCollapse: (v: boolean) => void; onSearch: () => void; onNotifications: () => void; unread: number; isLocked: (item: Item) => boolean; onLocked: (item: Item) => void }) {
-  const row = `flex h-[39px] w-full items-center gap-2.5 rounded-chip px-2.5 text-[15px] text-nav transition-colors duration-150 hover:bg-surface-2 hover:text-ink ${collapsed ? 'justify-center' : ''}`;
+  const row = `mb-row flex h-[39px] w-full items-center gap-2.5 rounded-chip px-2.5 text-[15px] text-nav transition-colors duration-150 hover:bg-surface-2 hover:text-ink ${collapsed ? 'mb-row-compact justify-center' : ''}`;
   return (
     <aside
-      className={`sticky top-0 m-2 hidden h-[calc(100dvh-16px)] shrink-0 flex-col rounded-panel border border-line-soft bg-surface px-2.5 py-3.5 transition-[width] duration-300 md:flex ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
+      className={`mb-snowpanel sticky top-0 m-2 hidden h-[calc(100dvh-16px)] shrink-0 flex-col rounded-panel border border-line-soft bg-surface px-2.5 py-3.5 transition-[width] duration-300 md:flex ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
       aria-label="Sections">
+      {/* Winter's snowfall (styles.css, "Winter's dressing"); nothing otherwise. */}
+      <span className="mb-snowfall" aria-hidden="true" />
       <div className={`mb-4 flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between pl-2'}`}>
         <NavLink to="/" aria-label="SATMAKON, home">
           <Wordmark compact={collapsed} />
@@ -229,7 +231,7 @@ function Sidebar({ items, collapsed, onCollapse, onSearch, onNotifications, unre
           )}
         </button>
       </div>
-      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar">
+      <nav className="mb-rows flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar">
         {items.map((item) =>
           isLocked(item) ? (
             <button key={item.to} type="button" onClick={() => onLocked(item)} title={collapsed ? `${item.label} (locked)` : undefined} className={`${row} opacity-45`}>
@@ -248,8 +250,8 @@ function Sidebar({ items, collapsed, onCollapse, onSearch, onNotifications, unre
             end={item.end}
             title={collapsed ? item.label : undefined}
             className={({ isActive: on }) =>
-              `flex h-[39px] items-center gap-2.5 rounded-chip px-2.5 text-[15px] transition-colors duration-150 ${collapsed ? 'justify-center' : ''} ${
-                on ? 'bg-primary font-semibold text-on-primary' : 'text-nav hover:bg-surface-2 hover:text-ink'
+              `mb-row flex h-[39px] items-center gap-2.5 rounded-chip px-2.5 text-[15px] transition-colors duration-150 ${collapsed ? 'mb-row-compact justify-center' : ''} ${
+                on ? 'mb-row-on bg-primary font-semibold text-on-primary' : 'text-nav hover:bg-surface-2 hover:text-ink'
               }`
             }>
             <span className="relative">
@@ -322,7 +324,9 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         aria-expanded={open}
         aria-haspopup="menu"
         className={`flex w-full items-center gap-2.5 rounded-chip p-1.5 text-left hover:bg-surface-2 ${collapsed ? 'justify-center' : ''}`}>
-        <Avatar kind={me.kind} firstName={me.first_name} lastName={me.last_name} id={me.id} size={32} photo={me.photo_url} />
+        <span className="mb-avatar">
+          <Avatar kind={me.kind} firstName={me.first_name} lastName={me.last_name} id={me.id} size={32} photo={me.photo_url} />
+        </span>
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{name}</span>
@@ -412,7 +416,7 @@ function BottomBar({ items, tabs, onMore, onAssessments, assessmentsActive, asse
 }
 
 const tabClass = (on: boolean) =>
-  `flex h-[52px] w-[72px] flex-col items-center justify-center gap-0.5 rounded-chip transition-colors ${on ? 'bg-primary/10 text-primary' : 'text-ink-2'}`;
+  `mb-row flex h-[52px] w-[72px] flex-col items-center justify-center gap-0.5 rounded-chip transition-colors ${on ? 'mb-row-soft bg-primary/10 text-primary' : 'text-ink-2'}`;
 
 function MoreSheet({ items, isLocked, onLocked, onClose, title = 'More', profile = true }: { items: Item[]; isLocked: (item: Item) => boolean; onLocked: (item: Item) => void; onClose: () => void; title?: string; profile?: boolean }) {
   const me = useMe().data;
