@@ -1,9 +1,10 @@
-import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
 import { useMe } from '@/api/queries';
+import { useExamAppeals, useExamSessions } from '@/api/termExams';
 import { useAuth } from '@/auth/session';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark, Wordmark } from '@/components/brand/Logo';
@@ -43,6 +44,7 @@ const STUDENT: Item[] = [
   { to: '/progress', label: 'Progress', icon: Medal },
   { to: '/room', label: 'Mako’s room', icon: Armchair },
   { to: '/rating', label: 'Rating', icon: Crown, enrolledOnly: true },
+  { to: '/term-exams', label: 'Term exams', icon: ScrollText, enrolledOnly: true },
   ...ASSESSMENTS,
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/training-hall', label: 'Training Hall', icon: Dumbbell },
@@ -62,6 +64,7 @@ const TEACHER: Item[] = [
   { to: '/assignments', label: 'Assignments', icon: FileStack },
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/rating', label: 'Rating', icon: Crown },
+  { to: '/term-exams', label: 'Term exams', icon: ScrollText },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/words', label: 'Vocabulary', icon: SpellCheck },
   { to: '/competitions', label: 'Competitions', icon: Trophy },
@@ -118,7 +121,11 @@ export function AppShell() {
   const due = (kind: string) => (assignments.data ?? []).filter((a) => a.kind === kind && isDue(a)).length;
   const notifications = useNotifications(!!me && !phoneless);
   const unread = notifications.data?.unread ?? 0;
-  const items = teacher ? TEACHER : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i));
+  // Teachers: the exam sittings with papers to check, and re-checks to answer.
+  const examSessions = useExamSessions(teacher);
+  const examAppeals = useExamAppeals(teacher);
+  const examsToDo = (examSessions.data ?? []).filter((s) => s.open && s.mine.pending > 0).length + (examAppeals.data ?? []).filter((a) => a.status === 'open').length;
+  const items = teacher ? TEACHER.map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i)) : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i));
   const tabs = teacher ? TEACHER_TABS : STUDENT_TABS;
   const [collapsed, setCollapsed] = useCollapsed();
   const { pathname } = useLocation();
