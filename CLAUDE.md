@@ -309,10 +309,12 @@ night, shown by `.theme-light-only`/`.theme-dark-only`). Winter also dresses
 the frame (styles.css, "Winter's dressing", keyed on `html[data-season]`,
 `data-season-fx` and `data-festive`, which `SeasonLayer` sets): `.mb-row` rows
 wear a snow cap with icicles and snowflakes when open (`.mb-row-on`); the
-row under the pointer is frozen instead, a thin rim of snow on top and frost
-ferns from both ends (`--mbw-rim`, `--mbw-frost-l/-r`, drawn by a script);
-cards can wear the rim (`.mb-snowrim`) or frost in a corner
-(`.mb-frostcorner`, `.mb-frost-light` on a coloured card); `.mb-snowfall`
+row under the pointer is frozen instead, a thin rim of snow on top and
+vector snowflakes at both edges (`--mbw-rim`, `--mbw-flakes-l/-r`; every
+flake is six-armed, V-branched, barred, ringed or a star, drawn by a script,
+never frost ferns); cards can wear the rim (`.mb-snowrim`) or a cluster of
+flakes in a corner (`.mb-frostcorner`, `--mbw-flakes-corner`,
+`.mb-frost-light` on a coloured card); `.mb-snowfall`
 snows inside the sidebar, `.mb-avatar` has a frost
 ring; in the festive weeks (`isFestive`: 1 December to 14 January) the open row
 has holly and `SeasonShield` lays a Santa hat (`public/brand/hat.webp`,

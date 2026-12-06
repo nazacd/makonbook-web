@@ -67,10 +67,12 @@ on top), the shield itself never moved or resized.
 sidebar row that is open wears snow: a cap along the top edge with icicles
 hanging over the row, and a few faint snowflakes on its right, clear of the
 count. The row under the pointer is frozen instead: a thin rim of snow along
-its top and frost ferns creeping in from both ends, around its grip. The
+its top and a few vector snowflakes at both edges, half cut off by them,
+clear of the icon and the grip. Every flake is the classic six-armed kind
+(V-branched, barred, ringed or a star), never feathery frost. The
 shield is frozen solid for the season: its gaps turned to frosted ice, snow
 heaped on top and icicles below. The profile's cards wear the same rim and
-frost in their corners. Snow falls lightly inside the
+a cluster of those snowflakes in a corner. Snow falls lightly inside the
 sidebar, and one's own avatar has a ring of frost with snow heaped on top.
 In the festive weeks (1 December to 14 January) the open row also carries a
 sprig of holly and the shield wears a Santa hat on its top-left corner (a
