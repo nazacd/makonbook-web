@@ -30,15 +30,26 @@ module.exports = function support(shared) {
   people[teacherLogin].support = true;
 
   const office = { id: 1, name: 'Novza' };
+  // The API's own topics (its migration 00065, the old MakonBook's list).
   const topics = [
-    { id: 1, subject: 'english', name: 'Transitions', description: 'Choosing the word that links two ideas', minutes: 60, capacity: 6 },
-    { id: 2, subject: 'english', name: 'Command of evidence', description: 'Quotes and data that support a claim, paired passages', minutes: 60, capacity: 6 },
-    { id: 3, subject: 'english', name: 'Boundaries', description: 'Commas, semicolons, colons and dashes', minutes: 45, capacity: 8 },
-    { id: 4, subject: 'english', name: 'Inferences', description: 'What a passage implies, and how to check it', minutes: 60, capacity: 6 },
-    { id: 5, subject: 'math', name: 'Linear equations', description: 'Solving and graphing lines, systems of two equations', minutes: 60, capacity: 6 },
-    { id: 6, subject: 'math', name: 'Quadratics', description: 'Factoring, the vertex, the discriminant', minutes: 60, capacity: 5 },
-    { id: 7, subject: 'math', name: 'Percentages and ratios', description: 'Word problems with rates and percent change', minutes: 45, capacity: 8 },
-    { id: 8, subject: 'math', name: 'Circles', description: 'Arcs, sectors and the circle equation', minutes: 60, capacity: 6 },
+    { id: 1, subject: 'math', name: 'Algebra', description: 'Linear equations, inequalities, functions and systems', minutes: 60, capacity: 20 },
+    { id: 2, subject: 'math', name: 'Advanced Math', description: 'Equivalent expressions, nonlinear equations and functions', minutes: 60, capacity: 20 },
+    { id: 3, subject: 'math', name: 'Problem-Solving and Data Analysis', description: 'Ratios, rates, percentages, probability and data', minutes: 60, capacity: 20 },
+    { id: 4, subject: 'math', name: 'Geometry and Trigonometry', description: 'Area and volume, lines and angles, triangles, circles', minutes: 60, capacity: 20 },
+    { id: 5, subject: 'math', name: 'Review Math mistakes', description: 'The Math questions you got wrong, one by one', minutes: 60, capacity: 20 },
+    { id: 6, subject: 'math', name: 'Time management', description: 'Pacing through the Math modules', minutes: 60, capacity: 20 },
+    { id: 7, subject: 'math', name: 'Module strategy', description: 'How to work through the two modules', minutes: 60, capacity: 20 },
+    { id: 8, subject: 'math', name: 'Full test review', description: 'The Math of a mock test you took, question by question', minutes: 60, capacity: 20 },
+    { id: 9, subject: 'math', name: 'Other question', description: 'Anything else, told in your note', minutes: 60, capacity: 20 },
+    { id: 10, subject: 'english', name: 'Information and Ideas', description: 'Central ideas, details, command of evidence and inferences', minutes: 60, capacity: 20 },
+    { id: 11, subject: 'english', name: 'Craft and Structure', description: 'Words in context, text structure and purpose, cross-text connections', minutes: 60, capacity: 20 },
+    { id: 12, subject: 'english', name: 'Expression of Ideas', description: 'Rhetorical synthesis and transitions', minutes: 60, capacity: 20 },
+    { id: 13, subject: 'english', name: 'Standard English Conventions', description: 'Boundaries, form, structure and sense', minutes: 60, capacity: 20 },
+    { id: 14, subject: 'english', name: 'Review Reading and Writing mistakes', description: 'The Reading and Writing questions you got wrong, one by one', minutes: 60, capacity: 20 },
+    { id: 15, subject: 'english', name: 'Time management', description: 'Pacing through the Reading and Writing modules', minutes: 60, capacity: 20 },
+    { id: 16, subject: 'english', name: 'Module strategy', description: 'How to work through the two modules', minutes: 60, capacity: 20 },
+    { id: 17, subject: 'english', name: 'Full test review', description: 'The Reading and Writing of a mock test you took, question by question', minutes: 60, capacity: 20 },
+    { id: 18, subject: 'english', name: 'Other question', description: 'Anything else, told in your note', minutes: 60, capacity: 20 },
   ];
   const T = people[teacherLogin];
   const teachers = [
@@ -64,30 +75,30 @@ module.exports = function support(shared) {
     requests.push(r); return r;
   };
   // demo.student's lessons.
-  const sB = session(81, 5, at(2, 15), 60, { capacity: 4 });
-  request(student.id, 81, 5, Date.now() - 2 * DAY, { session_id: sB.id, status: 'booked', note: 'Systems of equations, the word problems especially' });
-  request(2003, 81, 5, Date.now() - 3 * DAY, { session_id: sB.id, status: 'booked' });
-  request(student.id, T.id, 2, Date.now() - DAY, { note: 'Paired passages: I run out of time' });
-  const sC = session(84, 6, at(-6, 11), 60, { status: 'done' });
-  request(student.id, 84, 6, Date.now() - 9 * DAY, { session_id: sC.id, status: 'done' });
-  request(2005, 84, 6, Date.now() - 8 * DAY, { session_id: sC.id, status: 'done', rating: 5, feedback: 'Finally understood the vertex form.', rated_at: iso(at(-6, 13)) });
-  const sCx = session(81, 8, at(-12, 15), 60, { status: 'cancelled', cancel_reason: 'I’m at a training that day. Ask again and I’ll plan a new time.' });
-  request(student.id, 81, 8, Date.now() - 14 * DAY, { status: 'cancelled', cancelled_by: 'teacher', cancel_reason: sCx.cancel_reason });
+  const sB = session(81, 1, at(2, 15), 60, { capacity: 4 });
+  request(student.id, 81, 1, Date.now() - 2 * DAY, { session_id: sB.id, status: 'booked', note: 'Systems of equations, the word problems especially' });
+  request(2003, 81, 1, Date.now() - 3 * DAY, { session_id: sB.id, status: 'booked' });
+  request(student.id, T.id, 11, Date.now() - DAY, { note: 'Paired passages: I run out of time' });
+  const sC = session(84, 2, at(-6, 11), 60, { status: 'done' });
+  request(student.id, 84, 2, Date.now() - 9 * DAY, { session_id: sC.id, status: 'done' });
+  request(2005, 84, 2, Date.now() - 8 * DAY, { session_id: sC.id, status: 'done', rating: 5, feedback: 'Finally understood the vertex form.', rated_at: iso(at(-6, 13)) });
+  const sCx = session(81, 4, at(-12, 15), 60, { status: 'cancelled', cancel_reason: 'I’m at a training that day. Ask again and I’ll plan a new time.' });
+  request(student.id, 81, 4, Date.now() - 14 * DAY, { status: 'cancelled', cancelled_by: 'teacher', cancel_reason: sCx.cancel_reason });
   // demo.teacher's students.
-  request(2004, T.id, 2, Date.now() - 3 * DAY, { note: 'Two-text questions' });
-  request(2005, T.id, 4, Date.now() - 2 * HOUR, { note: 'I keep choosing answers that go too far' });
-  const sA = session(T.id, 1, at(1, 16), 60, { note: 'Bring your last mock test.' });
-  request(2001, T.id, 1, Date.now() - 4 * DAY, { session_id: sA.id, status: 'booked' });
-  request(2002, T.id, 1, Date.now() - 3 * DAY, { session_id: sA.id, status: 'booked', note: 'However vs therefore' });
-  const sNow = session(T.id, 3, Math.floor((Date.now() - 2 * HOUR) / 60e3) * 60e3, 60);
-  request(2004, T.id, 3, Date.now() - 5 * DAY, { session_id: sNow.id, status: 'booked' });
-  request(2001, T.id, 3, Date.now() - 5 * DAY, { session_id: sNow.id, status: 'booked', note: 'Semicolons' });
-  const sF = session(T.id, 1, at(-5, 16), 60, { status: 'done' });
-  request(2002, T.id, 1, Date.now() - 8 * DAY, { session_id: sF.id, status: 'done', rating: 5, feedback: 'Very clear, and the examples were from real tests.', rated_at: iso(at(-5, 19)) });
-  request(2003, T.id, 1, Date.now() - 8 * DAY, { session_id: sF.id, status: 'missed' });
-  session(T.id, 3, at(-9, 16), 45, { status: 'cancelled', cancel_reason: 'Teachers’ meeting' });
-  const sG = session(T.id, 4, at(-20, 15, 30), 60, { status: 'done' });
-  request(2001, T.id, 4, Date.now() - 22 * DAY, { session_id: sG.id, status: 'done', rating: 4, feedback: '', rated_at: iso(at(-19, 10)) });
+  request(2004, T.id, 11, Date.now() - 3 * DAY, { note: 'Two-text questions' });
+  request(2005, T.id, 10, Date.now() - 2 * HOUR, { note: 'I keep choosing answers that go too far' });
+  const sA = session(T.id, 12, at(1, 16), 60, { note: 'Bring your last mock test.' });
+  request(2001, T.id, 12, Date.now() - 4 * DAY, { session_id: sA.id, status: 'booked' });
+  request(2002, T.id, 12, Date.now() - 3 * DAY, { session_id: sA.id, status: 'booked', note: 'However vs therefore' });
+  const sNow = session(T.id, 13, Math.floor((Date.now() - 2 * HOUR) / 60e3) * 60e3, 60);
+  request(2004, T.id, 13, Date.now() - 5 * DAY, { session_id: sNow.id, status: 'booked' });
+  request(2001, T.id, 13, Date.now() - 5 * DAY, { session_id: sNow.id, status: 'booked', note: 'Semicolons' });
+  const sF = session(T.id, 12, at(-5, 16), 60, { status: 'done' });
+  request(2002, T.id, 12, Date.now() - 8 * DAY, { session_id: sF.id, status: 'done', rating: 5, feedback: 'Very clear, and the examples were from real tests.', rated_at: iso(at(-5, 19)) });
+  request(2003, T.id, 12, Date.now() - 8 * DAY, { session_id: sF.id, status: 'missed' });
+  session(T.id, 13, at(-9, 16), 45, { status: 'cancelled', cancel_reason: 'Teachers’ meeting' });
+  const sG = session(T.id, 10, at(-20, 15, 30), 60, { status: 'done' });
+  request(2001, T.id, 10, Date.now() - 22 * DAY, { session_id: sG.id, status: 'done', rating: 4, feedback: '', rated_at: iso(at(-19, 10)) });
 
   const now = () => Date.now();
   const teacherOf = (id) => teachers.find((t) => t.id === id);

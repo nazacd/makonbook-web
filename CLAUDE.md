@@ -476,7 +476,8 @@ of the topic join it, oldest first. The API keeps every rule (the notice,
 the open limit, the hours, clashes) and answers `support_*` codes; the web
 only shows them. Times are school time (`fromSchool`, `schoolWhen` in
 `components/support/parts`). Notifications of kind `support` link here.
-The mock is `mock/support.cjs` (demo.teacher is an English support
+The mock is `mock/support.cjs` (the API's topics, which its migration
+brings from the old MakonBook; demo.teacher is an English support
 teacher of Novza; demo.student has a lesson booked, a request waiting and
 one to rate).
 
