@@ -1,12 +1,15 @@
 // Mako the tutor (spec 34) as the mock plays him: the same rules as the API
 // (guide while work is open, full after; off in a rush or a competition; the
 // buttons free, typed messages from the day's allowance; remixes from the
-// pool free, one new remix a student in any 15 days; counts for teachers),
+// pool free, one new remix a student in any 15 days, by difficulty; no
+// limits of any kind for demo.student, as on the API; counts for teachers),
 // with made-up words in place of Claude. A typed reply streams word by word
 // so the panel's streaming shows.
 
 const LIMIT = 50;
 const REMIX_DAYS = 15;
+const UNLIMITED = new Set(['demo.student']); // the API's demo student has no allowance
+const LEVELS = ['easier', 'same', 'harder'];
 
 module.exports = ({ assessments, packages, answerLog, json, err }) => {
   const threads = new Map(); // id -> { id, owner, question_id, remix_id, assessment_id, kind, step, messages: [], updated }
@@ -19,7 +22,7 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
   let n = 1;
   const id = () => `7a${(n++).toString(16).padStart(6, '0')}-0000-4000-8000-000000000000`;
   const iso = (t) => new Date(t).toISOString();
-  const left = (login) => LIMIT - (sent.get(login) || []).filter((t) => t > new Date().setHours(0, 0, 0, 0)).length;
+  const left = (login) => (UNLIMITED.has(login) ? LIMIT : LIMIT - (sent.get(login) || []).filter((t) => t > new Date().setHours(0, 0, 0, 0)).length);
   const enrolled = (me) => me.kind === 'student' && me.status !== 'registered';
 
   // A question by id, wherever the mock has it.
@@ -72,16 +75,22 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
   };
   const msg = (role, body) => ({ id: n++, role, body, created_at: iso(Date.now()) });
 
-  const remixFor = (q) => {
+  const remixFor = (q, level) => {
     const math = (q.domain || '').match(/Algebra|Math|Problem|Geometry/i) || q.type === 'grid_in';
-    return math
-      ? { passage: null, stem: 'A tank holds 120 liters of water. Each hour, 7.5 liters are drained. After how many hours will exactly 52.5 liters remain?', choices: { A: '7', B: '9', C: '12', D: '16' }, correct: 'B', explanation: 'Let \\(h\\) be the hours. Then \\(120 - 7.5h = 52.5\\), so \\(7.5h = 67.5\\) and \\(h = 9\\). Choice A forgets that the tank starts at 120; C and D come from dividing the wrong amounts.' }
-      : { passage: 'The museum\'s new wing, designed to let in as much daylight as possible, ______ visitors with walls of glass that rise from the floor to the roof.', stem: 'Which choice completes the text so that it conforms to the conventions of Standard English?', choices: { A: 'greet', B: 'greets', C: 'have greeted', D: 'are greeting' }, correct: 'B', explanation: 'The subject is the singular "wing", so the verb must be singular: "greets". The others are plural verbs.' };
+    if (math && level === 'easier')
+      return { passage: null, stem: 'A tank holds 100 liters of water. Each hour, 10 liters are drained. After how many hours will exactly 60 liters remain?', choices: { A: '4', B: '6', C: '10', D: '16' }, correct: 'A', explanation: 'Let \\(h\\) be the hours. Then \\(100 - 10h = 60\\), so \\(10h = 40\\) and \\(h = 4\\). B is the liters left divided by 10; C and D come from adding instead of subtracting.' };
+    if (math && level === 'harder')
+      return { passage: null, stem: 'A tank holds 120 liters of water. For the first 2 hours, 9 liters are drained each hour; after that, 7.5 liters each hour. After how many hours in all will exactly 42 liters remain?', choices: { A: '8', B: '10', C: '11', D: '12' }, correct: 'B', explanation: 'After 2 hours \\(120 - 18 = 102\\) liters remain. Then \\(102 - 7.5t = 42\\) gives \\(t = 8\\) more hours, so \\(2 + 8 = 10\\) in all. A forgets the first 2 hours; C and D use one rate for every hour.' };
+    if (math)
+      return { passage: null, stem: 'A tank holds 120 liters of water. Each hour, 7.5 liters are drained. After how many hours will exactly 52.5 liters remain?', choices: { A: '7', B: '9', C: '12', D: '16' }, correct: 'B', explanation: 'Let \\(h\\) be the hours. Then \\(120 - 7.5h = 52.5\\), so \\(7.5h = 67.5\\) and \\(h = 9\\). Choice A forgets that the tank starts at 120; C and D come from dividing the wrong amounts.' };
+    if (level === 'harder')
+      return { passage: 'The collection of letters, together with the diaries that the poet kept for most of her life, ______ to the city library after years of negotiation with her family.', stem: 'Which choice completes the text so that it conforms to the conventions of Standard English?', choices: { A: 'were given', B: 'was given', C: 'have been given', D: 'are being given' }, correct: 'B', explanation: 'The subject is the singular "collection"; the phrase "together with the diaries" doesn\'t make it plural, so the verb is "was given".' };
+    return { passage: 'The museum\'s new wing, designed to let in as much daylight as possible, ______ visitors with walls of glass that rise from the floor to the roof.', stem: 'Which choice completes the text so that it conforms to the conventions of Standard English?', choices: { A: 'greet', B: 'greets', C: 'have greeted', D: 'are greeting' }, correct: 'B', explanation: 'The subject is the singular "wing", so the verb must be singular: "greets". The others are plural verbs.' };
   };
   const remixOut = (r, login) => {
     const s = seen.get(`${login}|${r.id}`);
     return {
-      id: r.id, question_id: r.question_id, type: r.choices ? 'mcq' : 'grid_in', passage: r.passage, stem: r.stem, choices: r.choices || {}, domain: r.domain, skill: r.skill,
+      id: r.id, question_id: r.question_id, type: r.choices ? 'mcq' : 'grid_in', passage: r.passage, stem: r.stem, choices: r.choices || {}, domain: r.domain, skill: r.skill, difficulty: r.level,
       answered: s && s.answer != null ? { answer: s.answer, correct: s.correct, correct_answer: r.correct, accepted: [], explanation: r.explanation } : null,
     };
   };
@@ -121,13 +130,15 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
       // A remix: from the pool, else made (a moment's wait); answered or not, since a new question says nothing of this one's answer.
       const q = question(qid);
       if ((q.figures || []).length) return err(res, 422, 'not_remixable', "a question with a figure can't be remixed");
-      let r = [...remixes.values()].find((x) => x.question_id === qid && !seen.has(`${me.login}|${x.id}`));
+      const level = body?.difficulty == null ? 'same' : body.difficulty;
+      if (!LEVELS.includes(level)) return err(res, 422, 'invalid_tutor', 'difficulty: easier, same or harder');
+      let r = [...remixes.values()].find((x) => x.question_id === qid && x.level === level && !seen.has(`${me.login}|${x.id}`));
       const make = !r;
       if (!r) {
         const next = (made.get(me.login) || 0) + REMIX_DAYS * 86400e3;
-        if (next > Date.now()) return err(res, 429, 'remix_limit', 'your new remixes are used up for now', { 'Retry-After': String(Math.ceil((next - Date.now()) / 1000)) });
+        if (!UNLIMITED.has(me.login) && next > Date.now()) return err(res, 429, 'remix_limit', 'your new remixes are used up for now', { 'Retry-After': String(Math.ceil((next - Date.now()) / 1000)) });
         made.set(me.login, Date.now());
-        r = { id: id(), question_id: qid, domain: q.domain || 'Algebra', skill: q.skill || 'Linear equations', ...remixFor(q) };
+        r = { id: id(), question_id: qid, level, domain: q.domain || 'Algebra', skill: q.skill || 'Linear equations', ...remixFor(q, level) };
         remixes.set(r.id, r);
       }
       seen.set(`${me.login}|${r.id}`, { answer: null, correct: null });

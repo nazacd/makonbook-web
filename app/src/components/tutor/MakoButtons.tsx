@@ -6,7 +6,7 @@ import { useTutorStatus } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 
 import { MakoPanel, type TutorTarget } from './MakoPanel';
-import { RemixInline, useRemix } from './Remix';
+import { RemixInline, RemixPicker, useRemix } from './Remix';
 
 // Where Mako is offered outside the test screen (spec 34): the row under a
 // reviewed question (Ask Mako, Remix it), with the panel and the remix it
@@ -26,6 +26,7 @@ export function useMakoHere(): boolean {
 export function MakoRow({ target, remix = true }: { target: TutorTarget; remix?: boolean }) {
   const here = useMakoHere();
   const [asking, setAsking] = useState(false);
+  const [picking, setPicking] = useState(false);
   const ctl = useRemix(target.questionId, target.assessmentId);
   if (!here) return null;
   const making = ctl.state.status === 'making';
@@ -41,9 +42,21 @@ export function MakoRow({ target, remix = true }: { target: TutorTarget; remix?:
             Ask Mako
           </button>
           {remix && (
-            <button type="button" onClick={() => void ctl.start()} disabled={making} className="t-footnote flex h-9 items-center gap-1.5 rounded-full bg-accent-tint px-3.5 font-semibold text-accent hover:bg-accent/15">
-              <Shuffle size={14} aria-hidden="true" /> Remix it
-            </button>
+            <span className="relative">
+              <button type="button" onClick={() => setPicking((v) => !v)} disabled={making} aria-expanded={picking} className="t-footnote flex h-9 items-center gap-1.5 rounded-full bg-accent-tint px-3.5 font-semibold text-accent hover:bg-accent/15">
+                <Shuffle size={14} aria-hidden="true" /> Remix it
+              </button>
+              {picking && (
+                <RemixPicker
+                  className="bottom-[calc(100%+10px)] left-0"
+                  onClose={() => setPicking(false)}
+                  onGenerate={(level) => {
+                    setPicking(false);
+                    void ctl.start(level);
+                  }}
+                />
+              )}
+            </span>
           )}
         </div>
       )}
@@ -57,7 +70,7 @@ export function MakoRow({ target, remix = true }: { target: TutorTarget; remix?:
             remix && !r
               ? () => {
                   setAsking(false);
-                  void ctl.start();
+                  setPicking(true);
                 }
               : undefined
           }

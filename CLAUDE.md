@@ -510,8 +510,12 @@ calculator's `DockPane` from `components/practice/Chrome`, kept as
 Solve together) and typed questions, streamed (`sendTutor` reads the
 server-sent events: thread, delta, done, error); a `command` from the page
 starts Solve together. Remixes are `components/tutor/Remix` (`useRemix`,
-`RemixWash`, `RemixBody`, `RemixInline`): on the test screen a remix takes the
-question's place (tagged Remixed, its own Check, Back to the question), and
+`RemixPicker`, `RemixWash`, `RemixBody`, `RemixInline`): Remix first asks how
+hard against the question (`RemixPicker`, OnePrep's "Difficulty of variant":
+a three-stop slider, slightly easier, same, slightly harder, sent as
+`difficulty`, remembered as `mb.remix.level`, then Generate); on the test
+screen a remix takes the question's place (tagged Remixed, with ", easier" or
+", harder", its own Check, Back to the question), and
 while it is made the question area wears the purple wash (`.remix-wash`);
 under a reviewed question it opens in place below it; never a modal. The
 API decides how far he goes (`mode`: guide while work is open or a question
@@ -521,8 +525,10 @@ allowances (typed messages a day, `429 tutor_limit`; new remixes in any 15
 days, the pool's being free, `429 remix_limit` with Retry-After, which
 `remixErrorText` turns into a date); the web shows what it says. On the test
 screen (`AssessmentRun`, not in a competition or a Question Rush) his three
-buttons are in the footer: Solve together, Ask Mako and Remix (words from
-1024 px, icons below, a bar above the footer on phones). He is also offered
+buttons are in the footer's right beside Back and Next, with the question
+list still centred (from 1024 px, `useMinWidth`; words from 1536 px, icons
+below; a bar above the footer on narrower windows). The demo student has no
+allowance of any kind on the API (nor in the mock). He is also offered
 under each question of a set's result and of a mock test's review
 (`MakoRow`, with the student's answer as `picked`). The page's main
 elements and the panel are keyed apart (`question-…`, `remix-…`, `mako-…`):

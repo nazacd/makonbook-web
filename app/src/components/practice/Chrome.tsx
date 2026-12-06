@@ -75,16 +75,21 @@ export function MenuItem({ icon, label, onClick, accent = false, className = '' 
   );
 }
 
-/** A laptop-sized window: the calculator docks beside the question. */
-export function useWide(): boolean {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+/** Whether the window is at least `px` wide, kept up to date. */
+export function useMinWidth(px: number): boolean {
+  const [wide, setWide] = useState(() => window.matchMedia(`(min-width: ${px}px)`).matches);
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 900px)');
+    const mq = window.matchMedia(`(min-width: ${px}px)`);
     const onChange = () => setWide(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [px]);
   return wide;
+}
+
+/** A laptop-sized window: the calculator docks beside the question. */
+export function useWide(): boolean {
+  return useMinWidth(900);
 }
 
 // A pane docked at one side of the test screen (the calculator at the left,
