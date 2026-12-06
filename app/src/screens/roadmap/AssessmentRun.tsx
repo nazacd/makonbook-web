@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Calculator as CalculatorIcon, Check, ChevronDown, ChevronLeft, ChevronUp, EllipsisVertical, Flag, Highlighter, LayoutGrid, ListChecks, Lock, Pause, Play, RotateCcw, ScrollText, Star, Strikethrough, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Calculator as CalculatorIcon, Check, ChevronDown, ChevronLeft, ChevronUp, EllipsisVertical, Flag, Highlighter, LayoutGrid, ListChecks, Lock, Pause, Play, RotateCcw, ScrollText, Shuffle, Star, Strikethrough, Trophy, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,6 +22,9 @@ import { Directions } from '@/components/practice/Directions';
 import { GridInInput } from '@/components/practice/GridInInput';
 import { Reference } from '@/components/practice/Reference';
 import { ReportIssue } from '@/components/practice/ReportIssue';
+import { MakoRow, MakoTool, useMakoHere } from '@/components/tutor/MakoButtons';
+import { MakoPanel } from '@/components/tutor/MakoPanel';
+import { RemixCard } from '@/components/tutor/RemixCard';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
 import { useNow } from '@/lib/clock';
 import { usePerson } from '@/lib/practice/hooks';
@@ -151,6 +154,8 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   const [crossOut, setCrossOut] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [mako, setMako] = useState(false);
+  const [remixing, setRemixing] = useState(false);
   const q = a.questions[i]!;
   const total = a.questions.length;
   const answered = a.questions.filter((x) => answers[x.id] != null && answers[x.id] !== '').length;
@@ -168,6 +173,9 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
     if (a.checked?.[x.id] != null && !checks[x.id]) checks[x.id] = { correct: a.checked[x.id]!, answer: a.answers[x.id] ?? '', correct_answer: x.correct ?? null, accepted: x.accepted ?? [], explanation: x.explanation ?? '' };
   }
   const review = checks[q.id];
+  // Mako the tutor (spec 34): not in a competition or a Question Rush.
+  const makoHere = useMakoHere();
+  const makoAllowed = makoHere && a.kind !== 'competition' && (a.kind !== 'practice' || ownPace);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
 
@@ -428,6 +436,16 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                 Show the explanation
               </button>
             ))}
+          {makoAllowed && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setMako(true)} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
+                Ask Mako about it
+              </button>
+              <button type="button" onClick={() => setRemixing(true)} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
+                <Shuffle size={14} aria-hidden="true" /> Remix it
+              </button>
+            </div>
+          )}
         </section>
       )}
       {(submit.isError || checkError != null) && (
@@ -462,6 +480,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
             </>
           )}
           <Tool icon={Highlighter} label="Highlight" ariaLabel={canHighlight ? 'Highlights and notes' : 'Highlights need a newer browser'} on={annotating} disabled={!canHighlight} onClick={() => setAnnotating((v) => !v)} />
+          {makoAllowed && <MakoTool on={mako} onClick={() => setMako((v) => !v)} />}
           <div className="relative">
             <Tool icon={EllipsisVertical} label="More" ariaLabel="More" on={showMore} menu onClick={() => setShowMore((v) => !v)} />
             {showMore && (
@@ -509,6 +528,20 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
             )}
             <div className={`rise p-5 md:p-8 ${twoColumns ? 'md:min-h-0 md:overflow-y-auto' : 'mx-auto w-full max-w-[780px]'}`}>{questionBody}</div>
           </main>
+        )}
+        {mako && makoAllowed && !paused && (
+          <MakoPanel
+            key={q.id}
+            docked
+            target={{
+              questionId: q.id,
+              assessmentId: a.id,
+              letters: q.type === 'mcq' && q.choices ? LETTERS.filter((l) => q.choices![l] != null) : [],
+              counted: a.kind === 'homework' || a.kind === 'level_check',
+            }}
+            onClose={() => setMako(false)}
+            onRemix={() => setRemixing(true)}
+          />
         )}
       </div>
 
@@ -571,6 +604,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
       {hasMath && !wide && <Calculator visible={showCalculator && math} runId={a.id} onClose={() => setShowCalculator(false)} />}
       {showReference && <Reference onClose={() => setShowReference(false)} />}
       {reporting && <ReportIssue question={{ assessment: a.id, question_id: q.id, label: `Question ${i + 1} of this set` }} onClose={() => setReporting(false)} />}
+      {remixing && <RemixCard questionId={q.id} assessmentId={a.id} onClose={() => setRemixing(false)} />}
       {confirm && (
         <Sheet title="Finish now?" onClose={() => setConfirm(false)}>
           <p className="t-subhead text-ink-2">
@@ -737,6 +771,7 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
               <RichContent text={item.explanation} images={images} links={links} className="rich t-subhead text-ink" />
             </div>
           )}
+          <MakoRow target={{ questionId: q.id, assessmentId: assessment, letters: q.type === 'mcq' && q.choices ? LETTERS.filter((l) => q.choices![l] != null) : [] }} remix={!q.figures?.length} />
           <button type="button" onClick={() => setReporting(true)} className="t-footnote mt-3 flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
             <Flag size={14} aria-hidden="true" /> Report an issue with this question
           </button>

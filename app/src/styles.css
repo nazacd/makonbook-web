@@ -972,3 +972,11 @@ html[data-season="winter"]:not([data-season-fx="off"]) .mb-snowfall {
 @keyframes ar-drift { 0% { transform: translateY(0); } 100% { transform: translateY(-110vh); } }
 @media (prefers-reduced-motion: reduce) { .ar-breathe, .ar-ring, .ar-ping, .ar-pop, .ar-rise, .ar-confetti { animation: none; } .ar-ring, .ar-confetti { display: none; } }
 
+
+/* Mako the tutor (components/tutor): his "thinking" dots. */
+.mako-dots { display: inline-flex; gap: 3px; }
+.mako-dots i { width: 5px; height: 5px; border-radius: 999px; background: currentColor; opacity: .35; animation: mako-dot 1.1s ease-in-out infinite; }
+.mako-dots i:nth-child(2) { animation-delay: .15s; }
+.mako-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes mako-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .mako-dots i { animation: none; opacity: .6; } }

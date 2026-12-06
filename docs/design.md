@@ -85,8 +85,21 @@ title instead.
 than poses. He lives at the top of the dashboard beside "Welcome back", with
 his line of the day in a speech bubble and one next step. His lines are
 rule-based and short, from what the page already shows; he is a companion,
-not an assistant, and never claims to be an AI. He wears the season (a
+not an assistant there, and never claims to be an AI on the dashboard. He wears the season (a
 blossom, a cap, a chinar leaf, a scarf) and celebrates into its particles.
+
+**Mako the tutor** is the same panda as an AI tutor, and he says so ("AI
+tutor" beside his name, "Mako is an AI and can make mistakes" under the box).
+He is a panel at the right of the test screen on a laptop (it pushes the
+question aside rather than covering it) and a sheet from the bottom on a
+phone: his face and name, the typed questions left today, History and New.
+Hints come as amber cards, one at a time; his words are grey bubbles, the
+student's purple ones; buttons under the conversation (Give me a hint, Solve
+it together, Explain this question, Why B?, Remix it) cost nothing, and only
+what is typed uses the day's allowance. While the work is open a grey line
+says he won't give the answer away, and in homework that the teacher sees the
+count of hints, never the words. A remix is a dialog of its own on the test
+screen's paper, tagged Remix, checked like a question at one's own pace.
 
 ## The Arena
 

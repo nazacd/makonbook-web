@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { RichContent } from '@/components/practice/RichContent';
+import { MakoRow } from '@/components/tutor/MakoButtons';
 import { useDialog } from '@/lib/dialog';
 import type { StoredPackage } from '@/lib/practice/local';
 
@@ -92,6 +93,14 @@ export function ReviewModal({ title, items, index, stored, stats, hidden, onHidd
           <span className="text-ink-3">-</span>
         )}
       </p>
+      {/* Mako (spec 34): the server helps fully once this attempt reached it. */}
+      {!hidden && (
+        <MakoRow
+          key={row.slot}
+          target={{ questionId: q.id, picked: row.given ?? undefined, letters: q.choices ? LETTERS.filter((l) => q.choices![l] != null) : [] }}
+          remix={!q.figures?.length}
+        />
+      )}
       {hidden ? (
         <div className="rounded-[10px] border border-dashed border-line-strong px-4 py-6 text-center">
           <p className="text-[15px] font-semibold text-ink">The answer and explanation are hidden</p>

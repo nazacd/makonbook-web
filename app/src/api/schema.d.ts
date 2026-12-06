@@ -2164,6 +2164,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/tutor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Mako the tutor is here for the reader, and today's allowance (spec 34) */
+        get: operations["tutorStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open Mako on a question
+         * @description How far Mako may go here (`guide`: the answer held back while work is
+         *     open or a question isn't checked; `full`: the work is over), his
+         *     tools, today's allowance, the hints already opened in this set, and
+         *     earlier conversations. `403 tutor_off` in a Question Rush, an exam or
+         *     a competition still being played; `403 enrolled_only` for free
+         *     accounts and teachers.
+         */
+        get: operations["tutorOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/questions/{id}/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the hints up to n (1 to 3); they come all at once
+         * @description Free (not counted against the allowance). In homework and level checks the teacher sees how many were opened.
+         */
+        post: operations["tutorHints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write to Mako, or press one of his buttons
+         * @description Server-sent events: `thread` ({thread_id}) at once, `delta` ({text})
+         *     as the words come (asked questions on work that is over), then `done`
+         *     (TutorSent), or `error` ({code, message}) if it fails after the first
+         *     event. A failure before any event is a plain JSON error. Buttons
+         *     (`chip`) cost nothing: `explain`, `why:<letter>`, and in Solve
+         *     together `start` and `stuck`; typed messages use the day's allowance
+         *     (`429 tutor_limit`; `429 tutor_busy` when the school's cap for the
+         *     day is reached).
+         */
+        post: operations["tutorSend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An earlier conversation with Mako */
+        get: operations["tutorThread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/questions/{id}/remix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A remix of a question the reader is done with
+         * @description A new question on the same skill, without its key. From the kept
+         *     remixes the reader hasn't had (free), else made now, checked by a
+         *     blind solve, within the reader's allowance: one new remix in any 15
+         *     days, and three tries a day that didn't come out (`429 remix_limit`,
+         *     with Retry-After in seconds until a new one may be made). `403
+         *     tutor_off` while the question's work is open; `422 not_remixable`
+         *     for a question with a figure; `503 remix_failed` when a good one
+         *     didn't come out.
+         */
+        post: operations["tutorRemix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/remixes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A remix the reader was given */
+        get: operations["tutorGetRemix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/remixes/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a remix (once); its key and explanation come back */
+        post: operations["tutorCheckRemix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/assessments/{id}/reports": {
         parameters: {
             query?: never;
@@ -5713,6 +5880,115 @@ export interface components {
             client_id: number;
             first_name: string;
             last_name: string;
+            /** @description Mako's help on the counted work, summed (spec 34.5); null when none */
+            help: null | components["schemas"]["TutorHelp"];
+        };
+        /** @description How much Mako helped. Counts only, never the words. */
+        TutorHelp: {
+            /** @description Hints opened */
+            hints: number;
+            /** @description Questions typed to Mako */
+            asks: number;
+            solved_together: boolean;
+        };
+        TutorOpened: {
+            /** @enum {string} */
+            mode: "guide" | "full";
+            tools: {
+                hint: boolean;
+                ask: boolean;
+                solve: boolean;
+                remix: boolean;
+            };
+            left: number;
+            limit: number;
+            /** @description Hints already opened in this set */
+            hints: string[];
+            hints_total: number;
+            threads: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "ask" | "solve";
+                messages: number;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
+        };
+        TutorMessage: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            role: "student" | "mako";
+            /** @description The content format: paragraphs, \( \) formulas, **bold** */
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TutorThread: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "ask" | "solve";
+            /** @description Solve together: the step being worked on, from 0 */
+            step: number;
+            steps: number;
+            finished: boolean;
+            messages: components["schemas"]["TutorMessage"][];
+        };
+        TutorSendInput: {
+            /** Format: uuid */
+            question_id?: string;
+            assessment_id?: string;
+            /** @description A remix instead of a question */
+            remix_id?: string;
+            /** @description To go on with a conversation; empty starts one */
+            thread_id?: string;
+            /**
+             * @description A new conversation's
+             * @enum {string}
+             */
+            kind?: "ask" | "solve";
+            message?: string;
+            /** @description explain, why:<letter>, start, stuck */
+            chip?: string;
+            /** @description What the student answered, when the work is on their device (a mock test's review) */
+            picked?: string;
+        };
+        TutorSent: {
+            /** Format: uuid */
+            thread_id: string;
+            student: components["schemas"]["TutorMessage"];
+            mako: components["schemas"]["TutorMessage"];
+            left: number;
+            step: number;
+            steps: number;
+            finished: boolean;
+        };
+        TutorRemix: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The question it remixes
+             */
+            question_id: string;
+            /** @enum {string} */
+            type: "mcq" | "grid_in";
+            passage: string | null;
+            stem: string;
+            choices: {
+                [key: string]: string;
+            };
+            domain: string;
+            skill: string;
+            answered: null | {
+                answer: string;
+                correct: boolean;
+                correct_answer: string;
+                accepted: string[];
+                explanation: string;
+            };
         };
         AssignmentQuestionStats: {
             /** Format: uuid */
@@ -5735,6 +6011,10 @@ export interface components {
             };
             /** @description Over the work with a time for it */
             avg_seconds: number | null;
+            /** @description Mako's hints opened on it, across the group */
+            hints: number;
+            /** @description Questions typed to Mako about it */
+            asks: number;
         };
         AssignmentResults: {
             assignment: components["schemas"]["Assignment"];
@@ -5752,6 +6032,10 @@ export interface components {
             answers: components["schemas"]["PracticeAnswer"][];
         };
         AssignmentStudentWork: {
+            /** @description Mako's help per question id of the assessment (spec 34.5) */
+            help: {
+                [key: string]: components["schemas"]["TutorHelp"];
+            } | null;
             /** @description Homework and level checks */
             assessment: null | components["schemas"]["Assessment"];
             /** @description Exams */
@@ -6845,7 +7129,7 @@ export interface components {
                  * @description Stable machine-readable code.
                  * @enum {string}
                  */
-                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "super_admin_protected" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed";
+                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "super_admin_protected" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "remix_failed" | "remix_limit" | "invalid_tutor";
                 /** @description Human-readable explanation; may change. */
                 message: string;
                 /** @description For a rejected form (`invalid_question`): what is wrong, per field (e.g. `stem`, `choices.B`). */
@@ -11910,6 +12194,241 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    tutorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Set up on the server, and the reader is an enrolled student */
+                        available: boolean;
+                        /** @description Typed messages left today */
+                        left: number;
+                        limit: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    tutorOpen: {
+        parameters: {
+            query?: {
+                /** @description The set the question is in */
+                assessment_id?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Mako can do here */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorOpened"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    tutorHints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assessment_id?: string;
+                    n: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The hints opened */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hints: string[];
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    tutorSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TutorSendInput"];
+            };
+        };
+        responses: {
+            /** @description The event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    tutorThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorThread"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    tutorRemix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    assessment_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The remix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorRemix"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    tutorGetRemix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The remix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorRemix"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    tutorCheckRemix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The remix, answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorRemix"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     sendSetReport: {

@@ -14,7 +14,7 @@ its own), not the phone's. The API contract is `app/api/openapi.yaml` (a copy
 of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
-§25 the Library, §32 the Arena, §33 moderation).
+§25 the Library, §32 the Arena, §33 moderation, §34 Mako the tutor).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -499,6 +499,27 @@ the check flags comes back hidden with its reason (`hidden_reason`). Nothing
 of it is configured here: it is on when the API has a key. The office's side
 is the admin panel's Arena page, in the API repo. The mock plays the check
 with a few made-up rules (`mock/moderation.cjs`, 0.9 s).
+
+Mako the tutor (spec 34; `api/tutor.ts`, `components/tutor/`): Mako is also
+an AI tutor for enrolled students (`useMakoHere`: a student who isn't
+`registered`, and `GET /v1/me/tutor` says available). `MakoPanel` (a panel
+docked at the right of `AssessmentRun` on laptops, a sheet on phones; or
+floating from a review) gives hints (`openHints`), the free buttons (`chip`:
+explain, why:X, start and stuck for Solve together) and typed questions,
+streamed (`sendTutor` reads the server-sent events: thread, delta, done,
+error); `RemixCard` asks for a remix and checks it. The API decides how far he
+goes (`mode`: guide while work is open or a question isn't checked, full
+after; `403 tutor_off` in a rush or a competition) and keeps the allowances
+(typed messages a day, `429 tutor_limit`; new remixes in any 15 days, the
+pool's being free, `429 remix_limit` with Retry-After, which the card turns
+into a date); the web shows what it says. He is offered by
+`MakoTool` in the set's toolbar (not in a competition or a Question Rush),
+under a checked question at one's own pace, under each question of a set's
+result and of a mock test's review (`MakoRow`, with the student's answer as
+`picked`). Teachers see counts only: `help` on an assignment's students,
+`hints`/`asks` on its questions, and per question in a student's work. The
+mock is `mock/tutor.cjs` (made-up hints and steps, a streamed reply, a small
+remix pool).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless
