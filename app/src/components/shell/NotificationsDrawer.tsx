@@ -1,4 +1,4 @@
-import { BellOff, BookOpenCheck, CheckCheck, Crown, ScrollText, X } from 'lucide-react';
+import { BellOff, BookOpenCheck, CheckCheck, Crown, LifeBuoy, ScrollText, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -15,7 +15,7 @@ import { relativeDay, schoolClock, schoolDate } from '@/lib/schedule';
 // goes where it points; ✓✓ marks them all read.
 type Filter = 'all' | 'unread';
 
-const KIND_ICON = { assignment: BookOpenCheck, rating: Crown, exam: ScrollText };
+const KIND_ICON = { assignment: BookOpenCheck, rating: Crown, exam: ScrollText, support: LifeBuoy };
 
 function KindIcon({ kind }: { kind: Notification['kind'] }) {
   const I = KIND_ICON[kind] ?? BookOpenCheck;

@@ -15,7 +15,7 @@ of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
 §25 the Library, §32 the Arena, §33 moderation, §34 Mako the tutor, §35
-mid-term and final exams).
+mid-term and final exams, §36 support lessons).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -450,6 +450,35 @@ The published result is also the term grade on the Rating page.
 Notifications of kind `exam` (times, results, re-checks) link here. The
 mock is `mock/exams.cjs` (an English main sitting published, its retake
 waiting for demo.teacher, Math in three days for demo.student).
+
+Support lessons (spec §36; `api/support.ts`, sidebar Support lessons,
+`/support`; `screens/Support` splits by kind): extra help from a support
+teacher of the student's branch. HolliHop has no mark for support teachers,
+so the office chooses them among the synced teachers in the admin panel
+(Support teachers, each for one branch; a branch admin only for their own
+branches), with the topics (global) and the lessons. Students (enrolled
+only): their requests (open ones with the time, room or link once planned,
+Cancel my place or Take back the request until the notice the API gives;
+before, with who cancelled and why, and Rate it in stars with a word),
+then the branch's support teachers as cards (subjects, hours in words from
+`hoursText`, room, languages, the planned sessions with seats) and Ask for
+help: a topic and a note; the request joins a planned session of that
+topic with a seat, else waits until the teacher plans one. Support teachers
+(`screens/teacher/SupportPlanner`, only with `me.support`; the sidebar
+counts the waiting requests): Lessons (requests waiting by topic, Plan a
+time or Turn down; planned sessions with their students, Take out before
+the start, who didn't come after it, Close the session, Change, Cancel),
+Past (marks of who didn't come within a week) and Your card (weekly hours,
+the card's words, the ratings without names). Plan a session offers the
+days with hours in the next two weeks and the free starts every 30 minutes
+(`startsIn` minus the past and their other sessions); the waiting requests
+of the topic join it, oldest first. The API keeps every rule (the notice,
+the open limit, the hours, clashes) and answers `support_*` codes; the web
+only shows them. Times are school time (`fromSchool`, `schoolWhen` in
+`components/support/parts`). Notifications of kind `support` link here.
+The mock is `mock/support.cjs` (demo.teacher is an English support
+teacher of Novza; demo.student has a lesson booked, a request waiting and
+one to rate).
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as

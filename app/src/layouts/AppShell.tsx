@@ -1,9 +1,10 @@
-import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, LifeBuoy, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
 import { useMe } from '@/api/queries';
+import { usePlanner } from '@/api/support';
 import { useExamAppeals, useExamSessions } from '@/api/termExams';
 import { useAuth } from '@/auth/session';
 import { Avatar } from '@/components/Avatar';
@@ -54,6 +55,7 @@ const STUDENT: Item[] = [
   { to: '/room', label: 'Mako’s room', icon: Armchair },
   { to: '/rating', label: 'Rating', icon: Crown, enrolledOnly: true },
   { to: '/term-exams', label: 'Term exams', icon: ScrollText, enrolledOnly: true },
+  { to: '/support', label: 'Support lessons', icon: LifeBuoy, enrolledOnly: true },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/competitions', label: 'Competitions', icon: Trophy },
   { to: '/problem-questions', label: 'Problem questions', icon: Bookmark },
@@ -69,6 +71,7 @@ const TEACHER: Item[] = [
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/rating', label: 'Rating', icon: Crown },
   { to: '/term-exams', label: 'Term exams', icon: ScrollText },
+  { to: '/support', label: 'Support lessons', icon: LifeBuoy },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/words', label: 'Vocabulary', icon: SpellCheck },
   { to: '/competitions', label: 'Competitions', icon: Trophy },
@@ -129,11 +132,12 @@ export function AppShell() {
   const examSessions = useExamSessions(teacher);
   const examAppeals = useExamAppeals(teacher);
   const examsToDo = (examSessions.data ?? []).filter((s) => s.open && s.mine.pending > 0).length + (examAppeals.data ?? []).filter((a) => a.status === 'open').length;
+  // Support teachers (the office's choice, `me.support`): the students waiting for a time. Other teachers have no support lessons.
+  const planner = usePlanner(teacher && !!me?.support);
+  const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
+  const teacherItems = TEACHER.filter((i) => i.to !== '/support' || me?.support).map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i.to === '/support' ? { ...i, count: supportWaiting } : i));
   const order = useNavOrder(usePerson());
-  const items = arrange(
-    teacher ? TEACHER.map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i)) : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i)),
-    order.saved,
-  );
+  const items = arrange(teacher ? teacherItems : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i)), order.saved);
   const reorder = (from: number, to: number) => order.save(moved(items, from, to).map((i) => i.to));
   const tabs = teacher ? TEACHER_TABS : STUDENT_TABS;
   const [collapsed, setCollapsed] = useCollapsed();
