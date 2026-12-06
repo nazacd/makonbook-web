@@ -1,10 +1,12 @@
 // Mako the tutor (spec 34) as the mock plays him: the same rules as the API
 // (guide while work is open, full after; off in a rush or a competition; the
-// buttons free, typed messages from the day's allowance; counts for
-// teachers), with made-up words in place of Claude. A typed reply streams word
-// by word so the panel's streaming shows.
+// buttons free, typed messages from the day's allowance; remixes from the
+// pool free, one new remix a student in any 15 days; counts for teachers),
+// with made-up words in place of Claude. A typed reply streams word by word
+// so the panel's streaming shows.
 
-const LIMIT = 30;
+const LIMIT = 50;
+const REMIX_DAYS = 15;
 
 module.exports = ({ assessments, packages, answerLog, json, err }) => {
   const threads = new Map(); // id -> { id, owner, question_id, remix_id, assessment_id, kind, step, messages: [], updated }
@@ -13,6 +15,7 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
   const help = new Map(); // `${assessment}|${question}` -> { hints, asks, solved_together }
   const remixes = new Map(); // id -> remix
   const seen = new Map(); // `${login}|${remix}` -> { answer, correct }
+  const made = new Map(); // login -> time a new remix was last made for them
   let n = 1;
   const id = () => `7a${(n++).toString(16).padStart(6, '0')}-0000-4000-8000-000000000000`;
   const iso = (t) => new Date(t).toISOString();
@@ -122,6 +125,9 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
       let r = [...remixes.values()].find((x) => x.question_id === qid && !seen.has(`${me.login}|${x.id}`));
       const make = !r;
       if (!r) {
+        const next = (made.get(me.login) || 0) + REMIX_DAYS * 86400e3;
+        if (next > Date.now()) return err(res, 429, 'remix_limit', 'your new remixes are used up for now', { 'Retry-After': String(Math.ceil((next - Date.now()) / 1000)) });
+        made.set(me.login, Date.now());
         r = { id: id(), question_id: qid, domain: q.domain || 'Algebra', skill: q.skill || 'Linear equations', ...remixFor(q) };
         remixes.set(r.id, r);
       }

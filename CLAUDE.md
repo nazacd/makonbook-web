@@ -509,8 +509,10 @@ explain, why:X, start and stuck for Solve together) and typed questions,
 streamed (`sendTutor` reads the server-sent events: thread, delta, done,
 error); `RemixCard` asks for a remix and checks it. The API decides how far he
 goes (`mode`: guide while work is open or a question isn't checked, full
-after; `403 tutor_off` in a rush or a competition) and keeps the day's
-allowance (`429 tutor_limit`); the web shows what it says. He is offered by
+after; `403 tutor_off` in a rush or a competition) and keeps the allowances
+(typed messages a day, `429 tutor_limit`; new remixes in any 15 days, the
+pool's being free, `429 remix_limit` with Retry-After, which the card turns
+into a date); the web shows what it says. He is offered by
 `MakoTool` in the set's toolbar (not in a competition or a Question Rush),
 under a checked question at one's own pace, under each question of a set's
 result and of a mock test's review (`MakoRow`, with the student's answer as

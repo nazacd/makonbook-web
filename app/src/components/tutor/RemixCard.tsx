@@ -9,13 +9,16 @@ import { Panda } from '@/components/mascot/Panda';
 import { AnswerChoice } from '@/components/practice/AnswerChoice';
 import { GridInInput } from '@/components/practice/GridInInput';
 import { RichContent } from '@/components/practice/RichContent';
+import { formatDate, schoolDate } from '@/lib/schedule';
 
 import { MakoPanel } from './MakoPanel';
 
 // A remix (spec 34.1): a new question on the same skill as one the student is
 // done with, to try at once. Mako makes it (or takes one already made and
 // checked from the pool); once answered it shows the key and the
-// explanation, and Mako can be asked about it. Another one is a press away.
+// explanation, and Mako can be asked about it. Another one is a press away:
+// remixes other students had are free, and Mako makes a student a new one
+// within an allowance (one in 15 days; 429 remix_limit says when the next is).
 
 const NO_IMAGES = {};
 const NO_LINKS = {} as Parameters<typeof RichContent>[0]['links'];
@@ -68,8 +71,10 @@ export function RemixCard({ questionId, assessmentId, onClose }: { questionId: s
       ? 'This question has a figure, so Mako can’t remix it yet.'
       : error instanceof ApiError && error.code === 'remix_failed'
         ? 'Mako’s remix didn’t come out right this time. Try again.'
-        : error instanceof ApiError && error.code === 'tutor_limit'
-          ? 'That’s all the new remixes for today. Try again tomorrow.'
+        : error instanceof ApiError && error.code === 'remix_limit'
+          ? error.retryAfter
+            ? `You’ve had your new remix for now. Mako can make you another on ${formatDate(schoolDate(asked.errorUpdatedAt + error.retryAfter * 1000))}.`
+            : 'You’ve had your new remix for now. Mako can make you another in a few days.'
           : error
             ? describeError(error)
             : null;
