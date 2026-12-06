@@ -88,18 +88,27 @@ rule-based and short, from what the page already shows; he is a companion,
 not an assistant there, and never claims to be an AI on the dashboard. He wears the season (a
 blossom, a cap, a chinar leaf, a scarf) and celebrates into its particles.
 
-**Mako the tutor** is the same panda as an AI tutor, and he says so ("AI
-tutor" beside his name, "Mako is an AI and can make mistakes" under the box).
-He is a panel at the right of the test screen on a laptop (it pushes the
-question aside rather than covering it) and a sheet from the bottom on a
-phone: his face and name, the typed questions left today, History and New.
-Hints come as amber cards, one at a time; his words are grey bubbles, the
-student's purple ones; buttons under the conversation (Give me a hint, Solve
-it together, Explain this question, Why B?, Remix it) cost nothing, and only
-what is typed uses the day's allowance. While the work is open a grey line
-says he won't give the answer away, and in homework that the teacher sees the
-count of hints, never the words. A remix is a dialog of its own on the test
-screen's paper, tagged Remix, checked like a question at one's own pace.
+**Mako the tutor** is the same panda as an AI tutor ("Mako is an AI and can
+make mistakes" under the box; no tag beside his name, everyone knows). On the
+test screen his three buttons sit in the footer beside the question list
+(after OnePrep's): Solve together and Remix in the purple tint, Ask Mako
+solid with his face; words from 1024 px, icons below, and a bar of their own
+above the footer on a phone. He is a pane at the right of the test screen on
+a laptop, its width dragged like the calculator's (it pushes the question
+aside rather than covering it), and a sheet from the bottom on a phone: his
+face and name, the typed questions left today, History and New. Hints come as
+amber cards, one at a time; his words are grey bubbles, the student's purple
+ones; buttons under the conversation (Give me a hint, Solve it together,
+Explain this question, Why B?, Remix it) cost nothing, and only what is typed
+uses the day's allowance. While the work is open a grey line says he won't
+give the answer away, and in homework that the teacher sees the count of
+hints, never the words. A remix takes the question's place: while Mako makes
+it the whole question area breathes in SATMAKON purple inside a purple frame,
+a sheen passing over it and a pill in the middle ("Mako is remixing the
+question…"; still under reduced motion); then the new question rises where
+the old one was, its strip tagged Remixed, with Check, Another remix and Back
+to the question in the footer. Under a reviewed question the remix opens in
+place below it, in a card with the same wash.
 
 ## The Arena
 

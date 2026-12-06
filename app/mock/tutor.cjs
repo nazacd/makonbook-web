@@ -103,7 +103,7 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
         const list = [...threads.values()].filter((t) => t.owner === me.login && t.question_id === qid && !t.remix_id).sort((x, y) => y.updated - x.updated);
         const q = question(qid);
         return json(res, 200, {
-          mode: c.mode, tools: { hint: true, ask: true, solve: true, remix: c.mode === 'full' && !(q.figures || []).length }, left: left(me.login), limit: LIMIT,
+          mode: c.mode, tools: { hint: true, ask: true, solve: true, remix: !(q.figures || []).length }, left: left(me.login), limit: LIMIT,
           hints: g.hints.slice(0, opened), hints_total: 3, threads: list.map((t) => ({ id: t.id, kind: t.kind, messages: t.messages.length, updated_at: iso(t.updated) })),
         });
       }
@@ -118,8 +118,7 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
         }
         return setTimeout(() => json(res, 200, { hints: g.hints.slice(0, want), total: 3 }), 350);
       }
-      // A remix: from the pool, else made (a moment's wait).
-      if (c.mode !== 'full') return err(res, 403, 'tutor_off', 'not while the work is open');
+      // A remix: from the pool, else made (a moment's wait); answered or not, since a new question says nothing of this one's answer.
       const q = question(qid);
       if ((q.figures || []).length) return err(res, 422, 'not_remixable', "a question with a figure can't be remixed");
       let r = [...remixes.values()].find((x) => x.question_id === qid && !seen.has(`${me.login}|${x.id}`));

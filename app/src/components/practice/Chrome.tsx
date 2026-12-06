@@ -87,37 +87,53 @@ export function useWide(): boolean {
   return wide;
 }
 
-const CALC_WIDTH_KEY = 'mb.calc.width';
-const CALC_MIN = 300;
-/** Keep room for the question beside the calculator. */
-const calcMax = () => Math.max(CALC_MIN, window.innerWidth - 420);
-const clampCalc = (w: number) => Math.round(Math.min(Math.max(w, CALC_MIN), calcMax()));
-
-// The docked calculator's pane. Its right edge is a handle: drag it (or focus
-// it and use the arrow keys) to make the calculator wider or narrower; the
-// width is remembered in this browser.
-export function CalcPane({ children, hidden }: { children: ReactNode; hidden: boolean }) {
+// A pane docked at one side of the test screen (the calculator at the left,
+// Mako at the right). Its inner edge is a handle: drag it (or focus it and
+// use the arrow keys) to make the pane wider or narrower; the width is
+// remembered in this browser under `storageKey`. The question keeps at least
+// 420 px beside it.
+export function DockPane({
+  children,
+  hidden = false,
+  side,
+  storageKey,
+  label,
+  min,
+  initial,
+}: {
+  children: ReactNode;
+  hidden?: boolean;
+  side: 'left' | 'right';
+  storageKey: string;
+  label: string;
+  min: number;
+  /** The first width, from the window's width. */
+  initial: (windowWidth: number) => number;
+}) {
+  const clamp = (w: number) => Math.round(Math.min(Math.max(w, min), Math.max(min, window.innerWidth - 420)));
   const [width, setWidth] = useState(() => {
     let saved = 0;
     try {
-      saved = Number(localStorage.getItem(CALC_WIDTH_KEY)) || 0;
+      saved = Number(localStorage.getItem(storageKey)) || 0;
     } catch {
       // No storage: the default width.
     }
-    return clampCalc(saved || window.innerWidth * 0.42);
+    return clamp(saved || initial(window.innerWidth));
   });
   useEffect(() => {
-    const onResize = () => setWidth((w) => clampCalc(w));
+    const onResize = () => setWidth((w) => Math.round(Math.min(Math.max(w, min), Math.max(min, window.innerWidth - 420))));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [min]);
   const save = (w: number) => {
     try {
-      localStorage.setItem(CALC_WIDTH_KEY, String(w));
+      localStorage.setItem(storageKey, String(w));
     } catch {
       // Not remembered: fine.
     }
   };
+  // Dragging away from the pane makes it wider.
+  const sign = side === 'left' ? 1 : -1;
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const handle = e.currentTarget;
@@ -127,7 +143,7 @@ export function CalcPane({ children, hidden }: { children: ReactNode; hidden: bo
     handle.setPointerCapture(e.pointerId);
     dragging(true);
     const move = (ev: PointerEvent) => {
-      last = clampCalc(startW + ev.clientX - startX);
+      last = clamp(startW + sign * (ev.clientX - startX));
       setWidth(last);
     };
     const up = () => {
@@ -142,10 +158,10 @@ export function CalcPane({ children, hidden }: { children: ReactNode; hidden: bo
     handle.addEventListener('pointercancel', up);
   };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0;
+    const step = e.key === 'ArrowLeft' ? -24 * sign : e.key === 'ArrowRight' ? 24 * sign : 0;
     if (!step) return;
     e.preventDefault();
-    const next = clampCalc(width + step);
+    const next = clamp(width + step);
     setWidth(next);
     save(next);
   };
@@ -155,17 +171,26 @@ export function CalcPane({ children, hidden }: { children: ReactNode; hidden: bo
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize the calculator"
+        aria-label={label}
         aria-valuenow={width}
-        aria-valuemin={CALC_MIN}
+        aria-valuemin={min}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}
-        className="group absolute -right-2 bottom-0 top-0 z-10 flex w-4 cursor-col-resize touch-none select-none items-center justify-center outline-none">
+        className={`group absolute bottom-0 top-0 z-10 flex w-4 cursor-col-resize touch-none select-none items-center justify-center outline-none ${side === 'left' ? '-right-2' : '-left-2'}`}>
         <span className="h-full w-px bg-line-strong transition-colors group-hover:w-0.5 group-hover:bg-accent group-focus-visible:w-0.5 group-focus-visible:bg-accent" />
         <span className="absolute h-12 w-1.5 rounded-full bg-ink-3 transition-colors group-hover:bg-accent group-focus-visible:bg-accent" />
       </div>
     </aside>
+  );
+}
+
+/** The docked calculator's pane, at the left. */
+export function CalcPane({ children, hidden }: { children: ReactNode; hidden: boolean }) {
+  return (
+    <DockPane hidden={hidden} side="left" storageKey="mb.calc.width" label="Resize the calculator" min={300} initial={(w) => w * 0.42}>
+      {children}
+    </DockPane>
   );
 }
 
