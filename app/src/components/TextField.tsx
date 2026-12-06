@@ -28,14 +28,15 @@ export function TextField({ label, error, hint, secure = false, prefix, ref, ...
         {label}
       </label>
       <div className={`flex h-12 items-center overflow-hidden rounded-control border-[1.5px] bg-surface-2 ${border}`}>
-        {prefix && <span className="t-body pl-4 text-ink-3">{prefix}</span>}
+        {/* "+998" stands a space from the number; "@" stays on the name. */}
+        {prefix && <span className={`t-body pl-4 text-ink-3 ${/\d$/.test(prefix) ? 'pr-1' : ''}`}>{prefix}</span>}
         <input
           ref={ref}
           id={id}
           type={secure && !revealed ? 'password' : 'text'}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${id}-note` : undefined}
-          className={`t-body h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3 ${prefix ? 'pl-0.5 pr-4' : 'px-4'}`}
+          className={`t-body h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3 [&:-webkit-autofill]:shadow-[inset_0_0_0_100px_var(--color-surface-2)] ${prefix ? 'pl-0.5 pr-4' : 'px-4'}`}
           {...props}
         />
         {secure && (
