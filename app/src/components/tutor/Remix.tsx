@@ -1,20 +1,22 @@
 import { Check, Shuffle, X } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { checkRemix, requestRemix, useTutorRefresh, type TutorRemix } from '@/api/tutor';
+import { checkRemix, requestRemix, useTutorRefresh, type RemixLevel, type TutorRemix } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 import { AnswerChoice } from '@/components/practice/AnswerChoice';
 import { GridInInput } from '@/components/practice/GridInInput';
 import { RichContent } from '@/components/practice/RichContent';
+import { useDialog } from '@/lib/dialog';
 import { formatDate, schoolDate } from '@/lib/schedule';
 
 // A remix (spec 34.1, after OnePrep's): a new question on the same skill,
 // shown in place of the question it came from. While Mako makes it the
 // question area takes on SATMAKON purple (`RemixWash`); then the new
 // question rises where the old one was, is answered and checked, and shows
-// its key and explanation. Remixes other students had are free; Mako makes a
+// its key and explanation. Before it is made the student sets how hard it is
+// against the question (`RemixPicker`, OnePrep's "Difficulty of variant"). Remixes other students had are free; Mako makes a
 // student a new one within an allowance (429 remix_limit says when the next
 // is). Before the question is answered too: a new question says nothing of
 // this one's answer.
@@ -36,16 +38,19 @@ export function useRemix(questionId: string, assessmentId?: string) {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
   const turn = useRef(0); // the newest request wins; closing drops one that answers late
+  const lastLevel = useRef<RemixLevel>('same'); // a retry asks for the same again
   const refresh = useTutorRefresh();
 
-  const start = async () => {
+  const start = async (chosen?: RemixLevel) => {
+    const level = chosen ?? lastLevel.current;
+    lastLevel.current = level;
     const mine = ++turn.current;
     setState({ status: 'making' });
     setAnswer('');
     setCheckError(null);
     const started = Date.now();
     try {
-      const remix = await requestRemix(questionId, assessmentId);
+      const remix = await requestRemix(questionId, assessmentId, level);
       const wait = MIN_MS - (Date.now() - started);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       if (mine === turn.current) setState({ status: 'ready', remix });
@@ -110,12 +115,101 @@ export function RemixWash() {
   );
 }
 
-/** The tag a remix wears beside its number. */
-export function RemixTag() {
+const LEVELS: { level: RemixLevel; label: string }[] = [
+  { level: 'easier', label: 'Slightly easier' },
+  { level: 'same', label: 'Same' },
+  { level: 'harder', label: 'Slightly harder' },
+];
+const LEVEL_KEY = 'mb.remix.level';
+
+function savedLevel(): RemixLevel {
+  try {
+    const v = localStorage.getItem(LEVEL_KEY);
+    if (v === 'easier' || v === 'same' || v === 'harder') return v;
+  } catch {
+    // No storage: the same.
+  }
+  return 'same';
+}
+
+/** The tag a remix wears beside its number, with how hard it is when not the same. */
+export function RemixTag({ level }: { level?: RemixLevel }) {
   return (
-    <span className="t-caption flex h-6 items-center gap-1 rounded-full bg-accent-tint px-2 font-bold text-accent">
-      <Shuffle size={12} strokeWidth={2.4} aria-hidden="true" /> Remixed
+    <span className="t-caption flex h-6 shrink-0 items-center gap-1 rounded-full bg-accent-tint px-2 font-bold text-accent">
+      <Shuffle size={12} strokeWidth={2.4} aria-hidden="true" /> Remixed{level === 'easier' ? ', easier' : level === 'harder' ? ', harder' : ''}
     </span>
+  );
+}
+
+/**
+ * Before a remix (after OnePrep's): how hard against the question, on a
+ * three-stop slider from slightly easier through the same to slightly
+ * harder, then Generate. A popover placed by `className` beside the button
+ * that opened it; the choice is remembered in this browser.
+ */
+export function RemixPicker({ onGenerate, onClose, className = '' }: { onGenerate: (level: RemixLevel) => void; onClose: () => void; className?: string }) {
+  const [level, setLevel] = useState<RemixLevel>(savedLevel);
+  const [about, setAbout] = useState(false);
+  const box = useDialog<HTMLDivElement>(onClose);
+  const at = LEVELS.findIndex((l) => l.level === level);
+  const generate = () => {
+    try {
+      localStorage.setItem(LEVEL_KEY, level);
+    } catch {
+      // Not remembered: fine.
+    }
+    onGenerate(level);
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(LEVELS.length - 1, at + step));
+    setLevel(LEVELS[next]!.level);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  };
+  return (
+    <>
+      <div className="fixed inset-0 z-30" aria-hidden="true" onClick={onClose} />
+      <div ref={box} tabIndex={-1} role="dialog" aria-label="Remix this question" className={`pop absolute z-40 w-[288px] rounded-panel border border-line bg-paper p-4 text-left shadow-[0_16px_48px_-12px_rgba(0,0,0,0.35)] outline-none ${className}`}>
+        <p className="t-headline text-ink">Difficulty of the remix</p>
+        <div role="radiogroup" aria-label="Difficulty of the remix" onKeyDown={onKeyDown} className="relative mx-3.5 mt-4 h-7">
+          <div className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full" style={{ background: 'linear-gradient(90deg, var(--color-fill-good), var(--color-fill-watch), var(--color-orange))' }} />
+          {LEVELS.map((l, k) => (
+            <button
+              key={l.level}
+              type="button"
+              role="radio"
+              aria-checked={k === at}
+              aria-label={l.label}
+              tabIndex={k === at ? 0 : -1}
+              onClick={() => setLevel(l.level)}
+              style={{ left: `${k * 50}%` }}
+              className="absolute top-0 -ml-3.5 flex size-7 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              <span className={`rounded-full transition-all ${k === at ? 'size-6 border-[3px] border-ink bg-paper shadow-[0_2px_6px_rgba(0,0,0,.25)]' : 'size-2 bg-paper/90'}`} />
+            </button>
+          ))}
+        </div>
+        <div className="t-caption mt-1.5 grid grid-cols-3 text-ink-2">
+          {LEVELS.map((l, k) => (
+            <button key={l.level} type="button" tabIndex={-1} onClick={() => setLevel(l.level)} className={`${k === 0 ? 'text-left' : k === 1 ? 'text-center' : 'text-right'} ${k === at ? 'font-bold text-ink' : ''}`}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={generate} className="lift t-callout mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-primary font-semibold text-on-primary hover:bg-primary-hover">
+          <Shuffle size={16} aria-hidden="true" /> Generate
+        </button>
+        <button type="button" onClick={() => setAbout((v) => !v)} aria-expanded={about} className="t-footnote mt-2.5 w-full text-center font-semibold text-accent hover:underline">
+          What is remixing?
+        </button>
+        {about && (
+          <p className="t-footnote mt-2 text-ink-2">
+            Mako writes a new question on the same skill, as hard as you choose, for you to try at once. It takes this question’s place until you go back to it. Remixes other students have had are always there; a brand new one comes from your allowance.
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -207,6 +301,7 @@ export function RemixNote({ text, onClose, onRetry }: { text: string; onClose: (
  * Check, Another remix, Ask Mako and Close.
  */
 export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk: () => void; actions?: ReactNode }) {
+  const [picking, setPicking] = useState(false);
   const s = ctl.state;
   if (s.status === 'idle') return null;
   if (s.status === 'error') {
@@ -224,7 +319,7 @@ export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk:
       {remix && (
         <div key={remix.id} className="rise p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2">
-            <RemixTag />
+            <RemixTag level={remix.difficulty} />
             <span className="t-caption min-w-0 flex-1 truncate text-ink-3">
               {remix.domain}, {remix.skill}
             </span>
@@ -241,15 +336,25 @@ export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk:
               Ask Mako
             </button>
             {actions}
-            <span className="ml-auto flex gap-2">
+            <span className="relative ml-auto flex gap-2">
               {remix.answered ? (
-                <button type="button" onClick={() => void ctl.start()} className="lift t-footnote flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">
+                <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="lift t-footnote flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">
                   <Shuffle size={14} aria-hidden="true" /> Another remix
                 </button>
               ) : (
                 <button type="button" onClick={() => void ctl.check()} disabled={!ctl.answer.trim() || ctl.checking} className="lift t-footnote flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 font-semibold text-surface disabled:opacity-50">
                   {ctl.checking ? 'Checking…' : 'Check'} <Check size={15} aria-hidden="true" />
                 </button>
+              )}
+              {picking && (
+                <RemixPicker
+                  className="bottom-[calc(100%+10px)] right-0"
+                  onClose={() => setPicking(false)}
+                  onGenerate={(level) => {
+                    setPicking(false);
+                    void ctl.start(level);
+                  }}
+                />
               )}
             </span>
           </div>

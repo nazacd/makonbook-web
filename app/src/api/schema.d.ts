@@ -2171,7 +2171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether Mako the tutor is here for the reader, and today's allowance (spec 34) */
+        /** Whether Mako the tutor is here for the reader, and today's allowance (spec 34; the demo student has none, and is never short) */
         get: operations["tutorStatus"];
         put?: never;
         post?: never;
@@ -5984,6 +5984,11 @@ export interface components {
             };
             domain: string;
             skill: string;
+            /**
+             * @description Against the question it remixes
+             * @enum {string}
+             */
+            difficulty: "easier" | "same" | "harder";
             answered: null | {
                 answer: string;
                 correct: boolean;
@@ -12357,6 +12362,12 @@ export interface operations {
             content: {
                 "application/json": {
                     assessment_id?: string;
+                    /**
+                     * @description How hard against the question (the remix slider); the pool keeps each apart. Anything else answers 422 invalid_tutor.
+                     * @default same
+                     * @enum {string}
+                     */
+                    difficulty?: "easier" | "same" | "harder";
                 };
             };
         };

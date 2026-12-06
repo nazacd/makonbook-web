@@ -90,10 +90,13 @@ blossom, a cap, a chinar leaf, a scarf) and celebrates into its particles.
 
 **Mako the tutor** is the same panda as an AI tutor ("Mako is an AI and can
 make mistakes" under the box; no tag beside his name, everyone knows). On the
-test screen his three buttons sit in the footer beside the question list
-(after OnePrep's): Solve together and Remix in the purple tint, Ask Mako
-solid with his face; words from 1024 px, icons below, and a bar of their own
-above the footer on a phone. He is a pane at the right of the test screen on
+test screen his three buttons sit at the right of the footer beside Back and
+Next, the question list staying in the middle (after OnePrep's): Solve
+together and Remix in the purple tint, Ask Mako solid with his face; words
+from 1536 px, icons below, and a bar of their own above the footer under
+1024 px. Remix opens a small card above itself first: "Difficulty of the
+remix", a slider of three stops on a green to amber to orange track (slightly
+easier, same, slightly harder), Generate, and "What is remixing?". He is a pane at the right of the test screen on
 a laptop, its width dragged like the calculator's (it pushes the question
 aside rather than covering it), and a sheet from the bottom on a phone: his
 face and name, the typed questions left today, History and New. Hints come as

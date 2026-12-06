@@ -17,7 +17,7 @@ import { Notice } from '@/components/Notice';
 import { Annotated, supported as canHighlight, type TextHighlight } from '@/components/practice/Annotations';
 import { AnswerChoice } from '@/components/practice/AnswerChoice';
 import { Calculator } from '@/components/practice/Calculator';
-import { CalcPane, DockPane, MenuItem, MoreMenu, Tool, useWide } from '@/components/practice/Chrome';
+import { CalcPane, DockPane, MenuItem, MoreMenu, Tool, useMinWidth, useWide } from '@/components/practice/Chrome';
 import { Directions } from '@/components/practice/Directions';
 import { GridInInput } from '@/components/practice/GridInInput';
 import { Reference } from '@/components/practice/Reference';
@@ -26,7 +26,7 @@ import { useTutorOpen } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 import { MakoRow, useMakoHere } from '@/components/tutor/MakoButtons';
 import { MakoPanel, type MakoCommand } from '@/components/tutor/MakoPanel';
-import { RemixBody, RemixNote, RemixPassage, RemixTag, RemixWash, remixErrorText, useRemix } from '@/components/tutor/Remix';
+import { RemixBody, RemixNote, RemixPassage, RemixPicker, RemixTag, RemixWash, remixErrorText, useRemix } from '@/components/tutor/Remix';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
 import { useNow } from '@/lib/clock';
 import { usePerson } from '@/lib/practice/hooks';
@@ -158,6 +158,8 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   const [paused, setPaused] = useState(false);
   const [mako, setMako] = useState(false);
   const [makoCommand, setMakoCommand] = useState<MakoCommand | null>(null);
+  const [picking, setPicking] = useState(false); // the remix's difficulty, before it is made
+  const footerMako = useMinWidth(1024); // Mako's buttons in the footer; below, in a bar above it
   const q = a.questions[i]!;
   const total = a.questions.length;
   const answered = a.questions.filter((x) => answers[x.id] != null && answers[x.id] !== '').length;
@@ -335,6 +337,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
     setCheckError(null);
     remix.close();
     setMakoCommand(null);
+    setPicking(false);
   };
 
   // The arrow keys turn the questions, unless something is being typed or a panel is open.
@@ -478,14 +481,23 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
             }
       }
       onClose={() => setMako(false)}
-      onRemix={rq ? undefined : () => void remix.start()}
+      onRemix={
+        rq
+          ? undefined
+          : () => {
+              if (!wide) setMako(false); // the sheet would cover the picker
+              setPicking(true);
+            }
+      }
     />
   );
-  // Solve together, Ask Mako and Remix (after OnePrep's): in the footer on a
-  // laptop (words from 1024 px, icons below), in a bar above it on a phone.
+  // Solve together, Ask Mako and Remix (after OnePrep's): in the footer's
+  // right beside Back and Next from 1024 px (words from 1536 px, icons
+  // below), in a bar above the footer on narrower windows. Remix first asks
+  // how hard (`RemixPicker`).
   const makoButtons = (inFooter: boolean) => {
-    const word = inFooter ? 'hidden lg:inline' : '';
-    const pad = inFooter ? 'px-2.5 lg:px-3.5' : 'px-3.5';
+    const word = inFooter ? 'hidden 2xl:inline' : '';
+    const pad = inFooter ? 'px-2.5 2xl:px-3.5' : 'px-3.5';
     return (
       <>
         {!rq && tools?.solve !== false && (
@@ -494,17 +506,29 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
             <span className={word}>Solve together</span>
           </button>
         )}
-        <button type="button" onClick={() => setMako((v) => !v)} aria-pressed={mako} title="Ask Mako" className={`t-footnote flex h-10 items-center gap-1.5 rounded-full bg-primary pl-1 font-semibold text-on-primary hover:bg-primary-hover ${inFooter ? 'pr-1 lg:pr-3.5' : 'pr-3.5'}`}>
+        <button type="button" onClick={() => setMako((v) => !v)} aria-pressed={mako} title="Ask Mako" className={`t-footnote flex h-10 items-center gap-1.5 rounded-full bg-primary pl-1 font-semibold text-on-primary hover:bg-primary-hover ${inFooter ? 'pr-1 2xl:pr-3.5' : 'pr-3.5'}`}>
           <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-accent-tint">
             <Panda className="absolute left-1/2 top-px w-[33px] -translate-x-1/2" gaze={false} label="" initial="happy" />
           </span>
           <span className={word}>Ask Mako</span>
         </button>
         {tools?.remix !== false && (
-          <button type="button" onClick={() => void remix.start()} disabled={making} title={rq ? 'Another remix' : 'Remix this question'} className={`t-footnote flex h-10 items-center gap-1.5 rounded-full bg-accent-tint font-semibold text-accent hover:bg-accent/15 disabled:opacity-60 ${pad}`}>
-            {making ? <Spinner className="size-4" /> : <Shuffle size={16} aria-hidden="true" />}
-            <span className={word}>{making ? 'Remixing…' : rq ? 'Another remix' : 'Remix'}</span>
-          </button>
+          <span className="relative">
+            <button type="button" onClick={() => setPicking((v) => !v)} disabled={making} aria-expanded={picking} title={rq ? 'Another remix' : 'Remix this question'} className={`t-footnote flex h-10 items-center gap-1.5 rounded-full bg-accent-tint font-semibold text-accent hover:bg-accent/15 disabled:opacity-60 ${pad}`}>
+              {making ? <Spinner className="size-4" /> : <Shuffle size={16} aria-hidden="true" />}
+              <span className={word}>{making ? 'Remixing…' : rq ? 'Another remix' : 'Remix'}</span>
+            </button>
+            {picking && inFooter === footerMako && (
+              <RemixPicker
+                className="bottom-[calc(100%+12px)] right-0"
+                onClose={() => setPicking(false)}
+                onGenerate={(level) => {
+                  setPicking(false);
+                  void remix.start(level);
+                }}
+              />
+            )}
+          </span>
         )}
       </>
     );
@@ -587,7 +611,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                     <span className="t-subhead flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-ink px-2 font-bold text-surface" aria-label={`A remix of question ${i + 1}`}>
                       {i + 1}
                     </span>
-                    <RemixTag />
+                    <RemixTag level={rq.difficulty} />
                     <span className="t-caption hidden min-w-0 truncate text-ink-3 sm:block">
                       {rq.domain}, {rq.skill}
                     </span>
@@ -625,11 +649,8 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
         {mako && makoAllowed && !paused && (wide ? <DockPane side="right" storageKey="mb.mako.width" label="Resize Mako’s panel" min={320} initial={(w) => Math.min(440, w * 0.3)}>{makoPanel}</DockPane> : makoPanel)}
       </div>
 
-      {makoBar && <div className="flex shrink-0 items-center justify-center gap-2 border-t border-line bg-bar px-3 py-2 md:hidden">{makoButtons(false)}</div>}
-      <footer
-        className={`relative grid h-16 shrink-0 items-center gap-2 border-t border-line bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5 ${
-          makoBar ? 'grid-cols-[1fr_auto_1fr] md:grid-cols-[minmax(0,1fr)_auto_auto] md:gap-3' : 'grid-cols-[1fr_auto_1fr]'
-        }`}>
+      {makoBar && !footerMako && <div className="flex shrink-0 items-center justify-center gap-2 border-t border-line bg-bar px-3 py-2">{makoButtons(false)}</div>}
+      <footer className="relative grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-line bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5">
         <div className="absolute inset-x-0 -top-px h-[3px] bg-track" role="progressbar" aria-label="Answered" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
           <div className="h-full rounded-r-full bg-primary transition-[width] duration-300" style={{ width: `${(100 * answered) / total}%` }} />
         </div>
@@ -643,20 +664,18 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
           </div>
           <div className="flex sm:hidden">{!rq && backButton}</div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => setShowNav((v) => !v)} disabled={paused} aria-haspopup="dialog" aria-expanded={showNav} className="t-subhead tabular flex h-10 items-center gap-1.5 rounded-[10px] bg-ink px-3 font-semibold text-paper disabled:opacity-50 sm:px-4">
-            <span className="hidden sm:inline">Question </span>
-            {i + 1} of {total}
-            <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform ${showNav ? 'rotate-180' : ''}`} />
-          </button>
-          {makoBar && <span className="ml-1.5 hidden items-center gap-1.5 md:flex">{makoButtons(true)}</span>}
-        </div>
-        <div className="flex items-center justify-end gap-2">
+        <button type="button" onClick={() => setShowNav((v) => !v)} disabled={paused} aria-haspopup="dialog" aria-expanded={showNav} className="t-subhead tabular flex h-10 items-center gap-1.5 rounded-[10px] bg-ink px-3 font-semibold text-paper disabled:opacity-50 sm:px-4">
+          <span className="hidden sm:inline">Question </span>
+          {i + 1} of {total}
+          <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform ${showNav ? 'rotate-180' : ''}`} />
+        </button>
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          {makoBar && footerMako && <span className="mr-1 flex items-center gap-1.5">{makoButtons(true)}</span>}
           {rq ? (
             <>
               <button type="button" onClick={remix.close} className="t-callout h-10 whitespace-nowrap rounded-full border border-line-strong px-4 font-semibold text-ink hover:bg-paper-2">
-                <span className="hidden lg:inline">Back to the question</span>
-                <span className="lg:hidden">Back</span>
+                <span className="hidden xl:inline">Back to the question</span>
+                <span className="xl:hidden">Back</span>
               </button>
               {rq.answered ? (
                 !isLast ? (
@@ -676,7 +695,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
             <>
               <span className="hidden sm:flex">{backButton}</span>
               {review?.explanation && (
-                <button type="button" onClick={() => setShowExplanation((v) => !v)} aria-pressed={showExplanation} className={`t-callout hidden h-10 items-center gap-1.5 rounded-full border px-4 font-semibold ${makoBar ? 'xl:flex' : 'md:flex'} ${showExplanation ? 'border-primary bg-accent-tint text-accent' : 'border-line-strong text-ink hover:bg-paper-2'}`}>
+                <button type="button" onClick={() => setShowExplanation((v) => !v)} aria-pressed={showExplanation} className={`t-callout hidden h-10 items-center gap-1.5 rounded-full border px-4 font-semibold ${makoBar ? 'min-[1700px]:flex' : 'md:flex'} ${showExplanation ? 'border-primary bg-accent-tint text-accent' : 'border-line-strong text-ink hover:bg-paper-2'}`}>
                   <ListChecks size={16} aria-hidden="true" /> Explanation
                 </button>
               )}

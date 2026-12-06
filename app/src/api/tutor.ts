@@ -51,8 +51,11 @@ export function openHints(questionId: string, assessmentId: string | undefined, 
   return call(api.POST('/v1/me/tutor/questions/{id}/hints', { params: { path: { id: questionId } }, body: { assessment_id: assessmentId, n } }));
 }
 
-export function requestRemix(questionId: string, assessmentId?: string) {
-  return call(api.POST('/v1/me/tutor/questions/{id}/remix', { params: { path: { id: questionId } }, body: { assessment_id: assessmentId } }));
+/** How hard a remix is against its question (the slider). */
+export type RemixLevel = NonNullable<TutorRemix['difficulty']>;
+
+export function requestRemix(questionId: string, assessmentId: string | undefined, difficulty: RemixLevel) {
+  return call(api.POST('/v1/me/tutor/questions/{id}/remix', { params: { path: { id: questionId } }, body: { assessment_id: assessmentId, difficulty } }));
 }
 
 export function checkRemix(id: string, answer: string) {
