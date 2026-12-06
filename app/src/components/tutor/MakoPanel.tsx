@@ -1,5 +1,5 @@
 import { ArrowUp, History, Lightbulb, Plus, Shuffle, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -7,8 +7,10 @@ import { fetchThread, openHints, sendTutor, useTutorOpen, useTutorRefresh, type 
 import { Panda } from '@/components/mascot/Panda';
 import { RichContent } from '@/components/practice/RichContent';
 
-// Mako the tutor's panel (spec 34): on a laptop a panel at the right of the
-// screen, on a phone a sheet from the bottom. Hints from gentle to strong,
+// Mako the tutor's panel (spec 34): on the test screen of a laptop a pane at
+// the right whose width the student drags (`layout="pane"`, inside a
+// DockPane), elsewhere a card floating at the right, and on a phone a sheet
+// from the bottom. Hints from gentle to strong,
 // the buttons that answer from what Mako keeps (free), Solve together one
 // step at a time, and typed questions within the day's allowance. While the
 // work is open Mako holds the answer back, and says so.
@@ -32,7 +34,25 @@ export type TutorTarget = {
 
 type Line = TutorMessage & { pending?: boolean };
 
-export function MakoPanel({ target, onClose, onRemix, docked = false }: { target: TutorTarget; onClose: () => void; onRemix?: () => void; docked?: boolean }) {
+/** Something the page asks of an open panel (its footer's Solve together); a new `n` asks again. */
+export type MakoCommand = { kind: 'solve'; n: number };
+
+export function MakoPanel({
+  target,
+  onClose,
+  onRemix,
+  layout = 'float',
+  command,
+  onCommandDone,
+}: {
+  target: TutorTarget;
+  onClose: () => void;
+  onRemix?: () => void;
+  layout?: 'pane' | 'float';
+  command?: MakoCommand | null;
+  /** Called once the command is acted on, so a new panel doesn't act on it again. */
+  onCommandDone?: () => void;
+}) {
   const remix = !!target.remixId;
   const open = useTutorOpen(remix ? null : target.questionId, target.assessmentId);
   const refresh = useTutorRefresh();
@@ -139,6 +159,19 @@ export function MakoPanel({ target, onClose, onRemix, docked = false }: { target
     }
   };
 
+  // The footer's Solve together: start one, unless one is going on.
+  const handled = useRef(0);
+  const onCommand = useEffectEvent((c: MakoCommand) => {
+    handled.current = c.n;
+    onCommandDone?.();
+    if (c.kind === 'solve' && !(kind === 'solve' && solve && !solve.finished)) void send({ chip: 'start' }, 'Let’s solve it together', 'solve');
+  });
+  useEffect(() => {
+    if (!command || command.n === handled.current) return;
+    const t = setTimeout(() => onCommand(command), 0);
+    return () => clearTimeout(t);
+  }, [command]);
+
   const newConversation = () => {
     setThreadId(null);
     setLines([]);
@@ -171,25 +204,22 @@ export function MakoPanel({ target, onClose, onRemix, docked = false }: { target
 
   return (
     <>
-      {!docked && <div className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={onClose} aria-hidden="true" />}
+      {layout === 'float' && <div className="fixed inset-0 z-40 bg-black/30 md:hidden" onClick={onClose} aria-hidden="true" />}
       <aside
         role="dialog"
         aria-label="Mako, your tutor"
-        className={`mako-panel z-50 flex flex-col border-line bg-surface text-ink ${
-          docked
-            ? 'fixed inset-x-0 bottom-0 h-[86dvh] rounded-t-[20px] border-t shadow-[0_-12px_40px_-12px_rgba(20,10,50,.35)] md:static md:h-auto md:w-[380px] md:shrink-0 md:rounded-none md:border-l md:border-t-0 md:shadow-none'
-            : 'fixed inset-x-0 bottom-0 h-[86dvh] rounded-t-[20px] border-t shadow-[0_-12px_40px_-12px_rgba(20,10,50,.35)] md:inset-y-3 md:left-auto md:right-3 md:h-auto md:w-[400px] md:rounded-[20px] md:border'
+        className={`mako-panel flex flex-col border-line bg-surface text-ink ${
+          layout === 'pane'
+            ? 'h-full w-full border-l'
+            : 'fixed inset-x-0 bottom-0 z-50 h-[86dvh] rounded-t-[20px] border-t shadow-[0_-12px_40px_-12px_rgba(20,10,50,.35)] md:inset-y-3 md:left-auto md:right-3 md:h-auto md:w-[400px] md:rounded-[20px] md:border'
         }`}>
         <header className="flex shrink-0 items-center gap-2.5 border-b border-line px-3.5 py-2.5">
           <span className="relative -my-1 size-11 shrink-0 overflow-hidden rounded-full bg-accent-tint">
             <Panda className="absolute left-1/2 top-[3px] w-[46px] -translate-x-1/2" gaze={false} initial={busy ? 'thinking' : 'happy'} label="" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <b className="t-headline">Mako</b>
-              <span className="rounded-full bg-accent-tint px-1.5 text-[10.5px] font-bold uppercase leading-[18px] tracking-[0.05em] text-accent">AI tutor</span>
-            </span>
-            <span className="t-caption block truncate text-ink-3">{leftNow == null ? 'Your tutor for this question' : `${leftNow} typed questions left today`}</span>
+            <b className="t-headline block">Mako</b>
+            <span className="t-caption block truncate text-ink-3">{leftNow == null ? 'Your tutor for this question' : `${leftNow} questions left today`}</span>
           </span>
           {!remix && (
             <button type="button" onClick={() => setHistory((v) => !v)} aria-pressed={history} aria-label="Earlier conversations" title="Earlier conversations" className="flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink">

@@ -6,11 +6,13 @@ import { useTutorStatus } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 
 import { MakoPanel, type TutorTarget } from './MakoPanel';
-import { RemixCard } from './RemixCard';
+import { RemixInline, useRemix } from './Remix';
 
-// Where Mako is offered (spec 34): his face on a button, and the row under a
-// reviewed question (Ask Mako, Remix). Only for enrolled students, and only
-// when the server has him set up (GET /v1/me/tutor).
+// Where Mako is offered outside the test screen (spec 34): the row under a
+// reviewed question (Ask Mako, Remix it), with the panel and the remix it
+// opens in place under the question. Only for enrolled students, and only
+// when the server has him set up (GET /v1/me/tutor). The test screen has his
+// buttons in its footer.
 
 /** Whether Mako is here for the reader. */
 export function useMakoHere(): boolean {
@@ -20,59 +22,47 @@ export function useMakoHere(): boolean {
   return student && !!status.data?.available;
 }
 
-/** The test screen's tool for Mako, beside Calculator and Highlight. */
-export function MakoTool({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      aria-label="Ask Mako, your tutor"
-      className={`flex h-14 min-w-11 flex-col items-center justify-center gap-0.5 rounded-chip px-2 sm:min-w-16 ${on ? 'bg-paper text-accent shadow-sm' : 'text-ink active:bg-paper'}`}>
-      <span className="relative size-[22px] overflow-hidden rounded-full bg-accent-tint">
-        <Panda className="absolute left-1/2 top-px w-[23px] -translate-x-1/2" gaze={false} label="" initial="happy" />
-      </span>
-      <span className="t-caption hidden whitespace-nowrap font-medium sm:block">Mako</span>
-    </button>
-  );
-}
-
 /** Ask Mako and Remix under a reviewed question, with the panel and the remix they open. */
 export function MakoRow({ target, remix = true }: { target: TutorTarget; remix?: boolean }) {
   const here = useMakoHere();
   const [asking, setAsking] = useState(false);
-  const [remixing, setRemixing] = useState(false);
+  const ctl = useRemix(target.questionId, target.assessmentId);
   if (!here) return null;
+  const making = ctl.state.status === 'making';
+  const r = ctl.remix;
   return (
     <>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setAsking(true)} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface pl-1.5 pr-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
-          <span className="relative size-6 overflow-hidden rounded-full bg-accent-tint">
-            <Panda className="absolute left-1/2 top-px w-[25px] -translate-x-1/2" gaze={false} label="" initial="happy" />
-          </span>
-          Ask Mako
-        </button>
-        {remix && (
-          <button type="button" onClick={() => setRemixing(true)} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
-            <Shuffle size={14} aria-hidden="true" /> Remix it
+      {ctl.state.status === 'idle' && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setAsking(true)} className="t-footnote flex h-9 items-center gap-1.5 rounded-full bg-primary pl-1.5 pr-3.5 font-semibold text-on-primary hover:bg-primary-hover">
+            <span className="relative size-6 overflow-hidden rounded-full bg-accent-tint">
+              <Panda className="absolute left-1/2 top-px w-[25px] -translate-x-1/2" gaze={false} label="" initial="happy" />
+            </span>
+            Ask Mako
           </button>
-        )}
-      </div>
+          {remix && (
+            <button type="button" onClick={() => void ctl.start()} disabled={making} className="t-footnote flex h-9 items-center gap-1.5 rounded-full bg-accent-tint px-3.5 font-semibold text-accent hover:bg-accent/15">
+              <Shuffle size={14} aria-hidden="true" /> Remix it
+            </button>
+          )}
+        </div>
+      )}
+      <RemixInline ctl={ctl} onAsk={() => setAsking(true)} />
       {asking && (
         <MakoPanel
-          target={target}
+          key={r ? `${r.id}-${r.answered ? 'done' : 'open'}` : target.questionId}
+          target={r ? { questionId: r.question_id, remixId: r.id, remixAnswered: !!r.answered } : target}
           onClose={() => setAsking(false)}
           onRemix={
-            remix
+            remix && !r
               ? () => {
                   setAsking(false);
-                  setRemixing(true);
+                  void ctl.start();
                 }
               : undefined
           }
         />
       )}
-      {remixing && <RemixCard questionId={target.questionId} assessmentId={target.assessmentId} onClose={() => setRemixing(false)} />}
     </>
   );
 }

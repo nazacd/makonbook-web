@@ -980,3 +980,32 @@ html[data-season="winter"]:not([data-season-fx="off"]) .mb-snowfall {
 .mako-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes mako-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: .9; transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .mako-dots i { animation: none; opacity: .6; } }
+
+/* Mako remixing a question (after OnePrep's): the whole question area takes
+   on SATMAKON purple, breathing, inside a purple frame, with a sheen passing
+   over it and a pill in the middle; then the new question rises in place. */
+.remix-wash {
+  position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-accent) 70%, transparent);
+  animation: remix-in 260ms var(--ease-soft) both;
+}
+.remix-wash::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(120% 90% at 50% 45%, color-mix(in oklab, var(--color-accent) 30%, transparent), color-mix(in oklab, var(--color-primary) 18%, transparent));
+  animation: remix-breathe 1.6s ease-in-out infinite;
+}
+.remix-wash::after {
+  content: ''; position: absolute; inset: -20% -60%;
+  background: linear-gradient(105deg, transparent 40%, color-mix(in oklab, white 34%, transparent) 50%, transparent 60%);
+  animation: remix-sheen 1.9s ease-in-out infinite;
+}
+.remix-pill { position: relative; z-index: 1; animation: pop 220ms var(--ease-soft) both; }
+@keyframes remix-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes remix-breathe { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes remix-sheen { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+@media (prefers-reduced-motion: reduce) {
+  .remix-wash { animation: none; }
+  .remix-wash::before { animation: none; opacity: .8; }
+  .remix-wash::after { display: none; }
+}
