@@ -1,9 +1,10 @@
-import { AtSign, Camera, KeyRound, LogOut, Monitor, Moon, Pencil, Sparkles, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { AtSign, Camera, GraduationCap, KeyRound, LogOut, Mail, Monitor, Moon, Pencil, Phone, Sparkles, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { formatUzPhone, needsPhone } from '@/api/accounts';
 import { useGoals } from '@/api/learning';
+import { countryName } from '@/api/universities';
 import { useMe, useParentCode } from '@/api/queries';
 import type { Profile as ProfileType } from '@/api/types';
 import { useAuth } from '@/auth/session';
@@ -12,12 +13,14 @@ import { PhotoEditor } from '@/components/accounts/PhotoEditor';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark } from '@/components/brand/Logo';
 import { GoalsModal } from '@/components/dashboard/GoalsModal';
+import { UniversityBadge } from '@/components/onboarding/Crest';
+import { SCENES } from '@/components/season/scenes';
 import { Icon } from '@/components/Icon';
 import { useProvePhone } from '@/components/shell/ProvePhone';
 import { Skeleton } from '@/components/States';
 import { Pill } from '@/components/ui';
 import { ScreenTitle } from '@/layouts/AppShell';
-import { useAppearance, type AppearanceMode } from '@/lib/appearance';
+import { useAppearance, useIsDark, type AppearanceMode } from '@/lib/appearance';
 import { useNow } from '@/lib/clock';
 import { normalCase, parseClassName } from '@/lib/groups';
 import { formatDate, schoolDate } from '@/lib/schedule';
@@ -31,8 +34,9 @@ const MODES: { value: AppearanceMode; label: string; icon: LucideIcon }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
 ];
 
-// Who you are (name, username, parent code), your SAT goal, your groups, and
-// settings: password, appearance, sign out.
+// Who you are (after SatTashkent's profile: the photo, the name, the season's
+// scene, how you sign in), your goals with the dream university, then your
+// groups, the parent code and the settings: appearance, effects, sounds, sign out.
 export function Profile() {
   useTitle('Profile');
   const profile = useMe().data as ProfileType; // RequireAuth only renders with a profile
@@ -52,108 +56,145 @@ export function Profile() {
   const g = goals.data;
   const days = g?.exam_date ? Math.round((Date.parse(`${g.exam_date}T00:00:00Z`) - Date.parse(`${schoolDate(now)}T00:00:00Z`)) / 86_400_000) : null;
 
+  const dream = g?.university ?? null;
+  const settings = (
+    <section className="rounded-card border border-line bg-surface p-5">
+      <p className="t-micro mb-3 text-ink-2">Settings</p>
+      <div role="radiogroup" aria-label="Appearance" className="flex rounded-full border border-line bg-surface-2 p-[3px]">
+        {MODES.map((m) => {
+          const on = appearance.mode === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => appearance.setMode(m.value)}
+              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold ${on ? 'bg-accent-tint text-accent' : 'text-ink-2 hover:text-ink'}`}>
+              <Icon as={m.icon} size={15} className="text-current" />
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+      <SeasonalEffects />
+      <Sounds />
+      <button type="button" onClick={() => void signOut()} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-line text-[14px] font-bold text-bad hover:bg-bad-tint">
+        <LogOut size={16} aria-hidden="true" /> Sign out
+      </button>
+    </section>
+  );
+
   return (
-    <div className="mx-auto w-full max-w-[1120px]">
+    <div className="mx-auto w-full max-w-[1180px]">
       <ScreenTitle title="Profile" />
       <div className="grid gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <section className="relative overflow-hidden rounded-card border border-line bg-surface p-5" style={{ background: 'radial-gradient(60% 80% at 0% 0%, var(--color-accent-tint), transparent 60%), var(--color-surface)' }}>
-          <div className="flex flex-wrap items-center gap-5">
-            <button type="button" onClick={() => setPhoto(true)} aria-label={profile.photo_url ? 'Change your photo' : 'Add a photo'} className="group relative shrink-0 rounded-[16px]">
-              <Avatar kind={profile.kind} firstName={profile.first_name} lastName={profile.last_name} id={profile.id} size={112} square photo={profile.photo_url} />
+        {/* Who you are (after SatTashkent's profile): the photo, the name and what to change, the season's scene at the right, then how you sign in. */}
+        <section className="mb-snowrim relative overflow-hidden rounded-card border border-line bg-surface p-5 sm:p-6">
+          <ProfileScene />
+          <div className="relative flex flex-wrap items-start gap-5">
+            <button type="button" onClick={() => setPhoto(true)} aria-label={profile.photo_url ? 'Change your photo' : 'Add a photo'} className="group relative shrink-0 rounded-[18px]">
+              <Avatar kind={profile.kind} firstName={profile.first_name} lastName={profile.last_name} id={profile.id} size={148} square photo={profile.photo_url} />
               <span className="absolute -bottom-1.5 -right-1.5 flex size-9 items-center justify-center rounded-full border-2 border-surface bg-primary text-on-primary shadow-sm transition-transform group-hover:scale-105">
                 <Camera size={16} aria-hidden="true" />
               </span>
             </button>
-            <div className="min-w-0">
-              <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-ink">{name}</h1>
-              <p className="t-subhead flex flex-wrap items-center gap-2 text-ink-2">
+            <div className="min-w-0 pt-1">
+              <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-ink">{name}</h1>
+              <p className="t-subhead mt-0.5 flex flex-wrap items-center gap-2 text-ink-2">
                 {student ? 'Student' : 'Teacher'}
                 {profile.status === 'registered' ? <Pill tone="neutral">Free account</Pill> : <Pill tone="primary">SATMAKON {student ? 'student' : 'teacher'}</Pill>}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={() => setEditing(true)} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-bold text-on-primary hover:bg-primary-hover">
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-bold text-on-primary hover:bg-primary-hover">
                   <Pencil size={14} aria-hidden="true" /> Edit profile
                 </button>
-                <Link to="/profile/password" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-bold text-ink hover:bg-surface-2">
+                <Link to="/profile/password" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface/80 px-4 text-[13px] font-bold text-ink backdrop-blur hover:bg-surface-2">
                   <KeyRound size={14} aria-hidden="true" /> {firstPassword ? 'Set password' : 'Change password'}
-                </Link>
-                <Link to="/profile/username" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-bold text-ink hover:bg-surface-2">
-                  <AtSign size={14} aria-hidden="true" /> {profile.username ? 'Change username' : 'Set a username'}
                 </Link>
               </div>
             </div>
           </div>
-          <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="t-micro text-ink-3">Phone</dt>
-              <dd className="t-callout mt-1 text-ink">
-                {profile.phone ? (
-                  formatPhone(profile.phone)
-                ) : phoneless ? (
-                  <button type="button" onClick={prove} className="font-bold text-accent hover:underline">
-                    Not proven yet — prove it
-                  </button>
-                ) : (
-                  'Not provided'
-                )}
-              </dd>
-            </div>
-            {profile.email && (
-              <div>
-                <dt className="t-micro text-ink-3">Email</dt>
-                <dd className="t-callout mt-1 break-all text-ink">{profile.email}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="t-micro text-ink-3">Username</dt>
-              <dd className="t-callout mt-1 text-ink">{profile.username ? `@${profile.username}` : 'Not set'}</dd>
-            </div>
-            {student && (
-              <div>
-                <dt className="t-micro text-ink-3">Parent code</dt>
-                <dd className="mt-1">
-                  <ParentCode code={parentCode.data?.code ?? null} failed={parentCode.isError} />
-                </dd>
-              </div>
-            )}
+          <dl className="relative mt-6 grid gap-4 sm:grid-cols-3">
+            <Fact icon={AtSign} label="Username">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate">{profile.username ? profile.username : 'Not set'}</span>
+                <Link to="/profile/username" aria-label={profile.username ? 'Change your username' : 'Set a username'} title={profile.username ? 'Change' : 'Set one'} className="shrink-0 rounded-[6px] p-1 text-ink-3 hover:bg-surface-2 hover:text-ink">
+                  <Pencil size={13} aria-hidden="true" />
+                </Link>
+              </span>
+            </Fact>
+            <Fact icon={Mail} label="Email">
+              <span className="break-all">{profile.email ?? 'Not added'}</span>
+            </Fact>
+            <Fact icon={Phone} label="Phone">
+              {profile.phone ? (
+                formatPhone(profile.phone)
+              ) : phoneless ? (
+                <button type="button" onClick={prove} className="font-bold text-accent hover:underline">
+                  Not proven yet, prove it
+                </button>
+              ) : (
+                'Not provided'
+              )}
+            </Fact>
           </dl>
         </section>
 
         {student ? (
-          <section className="rounded-card border border-line bg-surface p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="t-micro text-ink-2">Goals</p>
-              <button type="button" onClick={() => setEditGoals(true)} className="t-footnote font-bold text-accent hover:underline">
-                Edit
-              </button>
-            </div>
-            <div className="rounded-control bg-surface-2 p-3.5">
+          <section className="mb-frostcorner relative overflow-hidden rounded-card border border-line bg-surface p-5">
+            <p className="t-micro relative mb-3 text-ink-2">Goals</p>
+            {/* The dream university: its logo, name and where it is. */}
+            {dream ? (
+              <Link to="/dream" className="relative -mx-1.5 mb-3 flex items-center gap-3 rounded-control px-1.5 py-1 hover:bg-surface-2" aria-label={`Your dream university: ${dream.name}. Change it`}>
+                <UniversityBadge id={dream.id} name={dream.name} logo={dream.logo_url} size={52} />
+                <span className="min-w-0">
+                  <span className="t-headline block truncate text-ink">{dream.short_name ?? dream.name}</span>
+                  <span className="t-footnote block truncate text-ink-2">{[dream.city, countryName(dream.country)].filter(Boolean).join(', ')}</span>
+                </span>
+              </Link>
+            ) : (
+              <Link to="/dream" className="relative mb-3 flex items-center gap-3 rounded-control border border-dashed border-line-strong px-3 py-2.5 hover:bg-surface-2">
+                <span className="flex size-10 items-center justify-center rounded-full bg-accent-tint text-accent">
+                  <GraduationCap size={19} aria-hidden="true" />
+                </span>
+                <span className="t-subhead font-semibold text-ink">Choose your dream university</span>
+              </Link>
+            )}
+            <div className="relative rounded-control bg-surface-2 p-3.5">
               <p className="t-micro text-ink-3">Target score</p>
-              <p className="t-number mt-1 text-[28px] leading-8 text-ink">{g?.target_total ?? '—'}</p>
+              <p className="t-number mt-1 text-[32px] leading-9 text-ink">{g?.target_total ?? 'Not set'}</p>
               {g?.target_math != null && g.target_rw != null && <p className="t-footnote text-ink-2">Math {g.target_math}, English {g.target_rw}</p>}
             </div>
-            <div className="mt-2.5 rounded-control bg-surface-2 p-3.5">
+            <div className="relative mt-2.5 rounded-control bg-surface-2 p-3.5">
               <p className="t-micro text-ink-3">Exam day</p>
               <p className="t-headline mt-1 flex flex-wrap items-center gap-2 text-ink">
                 {g?.exam_date ? formatDate(g.exam_date) : 'Not set'}
-                {days != null && days >= 0 && <Pill tone="primary">{days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'} left`}</Pill>}
+                {days != null && days >= 0 && <Pill tone="primary">{days === 0 ? 'Today' : `${days} ${days === 1 ? 'day' : 'days'} left`}</Pill>}
               </p>
             </div>
-            <Link to="/" className="t-footnote mt-3 inline-block text-ink-2 underline underline-offset-2 hover:text-ink">
-              Manage goals on dashboard
-            </Link>
+            <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2">
+              <Link to="/" className="t-footnote text-ink-2 underline underline-offset-2 hover:text-ink">
+                Manage goals on dashboard
+              </Link>
+              <button type="button" onClick={() => setEditGoals(true)} className="t-footnote inline-flex h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-bold text-ink hover:bg-surface-2">
+                <Pencil size={13} aria-hidden="true" /> Edit goals
+              </button>
+            </div>
           </section>
         ) : (
-          <div />
+          settings
         )}
+      </div>
 
-        <section className="relative overflow-hidden rounded-card bg-[#1a3b73] p-5 text-white">
+      <div className="mt-3.5 grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+        <section className="mb-frostcorner mb-frost-light relative min-h-[180px] overflow-hidden rounded-card bg-[#1a3b73] p-5 text-white">
           <ShieldMark size={140} className="absolute -bottom-6 -right-4 text-white/10" />
-          <p className="t-micro flex items-center gap-2 text-white/80">
+          <p className="t-micro relative flex items-center gap-2 text-white/80">
             Groups <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px]">{profile.groups.length}</span>
           </p>
           {profile.groups.length === 0 ? (
-            <p className="mt-3 text-[15px] text-white/85">{student ? 'You’re not in a SATMAKON group yet.' : 'No groups on your schedule yet.'}</p>
+            <p className="relative mt-3 text-[15px] text-white/85">{student ? 'You’re not in a SATMAKON group yet.' : 'No groups on your schedule yet.'}</p>
           ) : (
             <ul className="relative mt-3 flex flex-col gap-1.5">
               {profile.groups.map((gr) => (
@@ -165,32 +206,16 @@ export function Profile() {
             </ul>
           )}
         </section>
-
-        <section className="rounded-card border border-line bg-surface p-5">
-          <p className="t-micro mb-3 text-ink-2">Appearance</p>
-          <div role="radiogroup" aria-label="Appearance" className="flex rounded-full border border-line bg-surface-2 p-[3px]">
-            {MODES.map((m) => {
-              const on = appearance.mode === m.value;
-              return (
-                <button
-                  key={m.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => appearance.setMode(m.value)}
-                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold ${on ? 'bg-accent-tint text-accent' : 'text-ink-2 hover:text-ink'}`}>
-                  <Icon as={m.icon} size={15} className="text-current" />
-                  {m.label}
-                </button>
-              );
-            })}
-          </div>
-          <SeasonalEffects />
-          <Sounds />
-          <button type="button" onClick={() => void signOut()} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-line text-[14px] font-bold text-bad hover:bg-bad-tint">
-            <LogOut size={16} aria-hidden="true" /> Sign out
-          </button>
-        </section>
+        {student && (
+          <section className="mb-snowrim relative overflow-hidden rounded-card bg-primary p-5 text-on-primary">
+            <ShieldMark size={120} className="absolute -bottom-5 -right-3 text-white/10" />
+            <p className="t-micro relative text-white/80">Parent code</p>
+            <div className="relative mt-2 [&_*]:!text-white">
+              <ParentCode code={parentCode.data?.code ?? null} failed={parentCode.isError} />
+            </div>
+          </section>
+        )}
+        {student && settings}
       </div>
       {editGoals && <GoalsModal goals={g} onClose={() => setEditGoals(false)} />}
       {editing && (
@@ -204,6 +229,35 @@ export function Profile() {
         />
       )}
       {photo && <PhotoEditor profile={profile} onClose={() => setPhoto(false)} />}
+    </div>
+  );
+}
+
+/** A fact under the header (username, email, phone): its icon in a chip, its name above. */
+function Fact({ icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="t-micro text-ink-3">{label}</dt>
+      <dd className="t-callout mt-1.5 flex min-w-0 items-center gap-2.5 text-ink">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-surface-2 text-ink-2">
+          <Icon as={icon} size={15} className="text-current" />
+        </span>
+        <span className="min-w-0">{children}</span>
+      </dd>
+    </div>
+  );
+}
+
+/** The season's scene at the header's right (SATMAKON's own drawings), a day or a night sky behind it. */
+function ProfileScene() {
+  const { season } = useSeason();
+  const [fx] = useSeasonFx();
+  const dark = useIsDark();
+  if (!fx) return null;
+  const Scene = SCENES[season];
+  return (
+    <div className="pf-scene hidden sm:block" data-dark={dark || undefined} aria-hidden="true">
+      <Scene />
     </div>
   );
 }
