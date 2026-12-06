@@ -244,6 +244,16 @@
     outline-offset: 3px;
     border-radius: 6px;
   }
+  /* A field the browser filled in (a saved phone number, an email) keeps our
+     look: Chrome and Safari paint their own background over it (a blue-grey
+     box in the dark theme, yellow in Safari) and their own text colour, with
+     !important. Their change is held off by a transition that never ends. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    transition: background-color 0s 2147483s, color 0s 2147483s;
+  }
 }
 
 /* The type scale (docs/design.md): Nunito throughout, tight tracking on big
