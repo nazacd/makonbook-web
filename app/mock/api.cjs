@@ -220,8 +220,8 @@ const assessments = new Map(); // id -> { ...assessment, owner, key }
 const prog = (login, lid) => { if (!progress.has(login)) progress.set(login, new Map()); const m = progress.get(login); if (!m.has(lid)) m.set(lid, { best: null, passed: false, hw: new Set() }); return m.get(lid); };
 function roadmapIds(p) {
   if (p.kind !== 'student') return [];
-  if (p.status === 'registered') { const o = onboardings.get(p.login); if (!o) return []; const lv = (sec) => { const c = o.current; const v = !c ? null : c.total != null ? c.total / 2 : c[sec]; return v == null || v < 450 ? 'foundation' : v < 600 ? 'pre-sat' : 'advanced'; };
-    return [...(o.focus !== 'english' ? [`math-${lv('math')}`] : []), ...(o.focus !== 'math' ? [`english-${lv('rw')}`] : [])]; }
+  if (p.status === 'registered') { const o = onboardings.get(p.login); if (!o) return []; const lv = (sec, subj) => { const placed = o.placement?.[subj]; if (['foundation', 'pre-sat', 'advanced'].includes(placed)) return placed; const c = o.current; const v = !c ? null : c.total != null ? c.total / 2 : c[sec]; return v == null || v < 500 ? 'foundation' : v < 700 ? 'pre-sat' : 'advanced'; }; // the Level Check's placement first, else the section score (a total halved, unrounded): spec D35, 22.3
+    return [...(o.focus !== 'english' ? [`math-${lv('math', 'math')}`] : []), ...(o.focus !== 'math' ? [`english-${lv('rw', 'english')}`] : [])]; }
   const ids = [];
   for (const g of p.groups) { const d = g.discipline.toUpperCase(); const subj = /MATH/.test(d) ? 'math' : /ENGLISH/.test(d) ? 'english' : null; const lvl = /FOUND/.test(d) ? 'foundation' : /PRE ?-?SAT/.test(d) ? 'pre-sat' : /ADV/.test(d) ? 'advanced' : null; if (subj && lvl && !ids.includes(`${subj}-${lvl}`)) ids.push(`${subj}-${lvl}`); }
   return ids;

@@ -23,7 +23,9 @@ import { useTitle } from '@/lib/title';
 // dream university on it (the main goal), then answer a few questions about
 // their SAT over it; the finale draws their road from Tashkent to the dream.
 // The roadmap is built from the answers — each chosen subject at a level from
-// its current score (below 450 Foundation, 450–590 Pre-SAT, 600+ Advanced).
+// its current score (below 500 Foundation, 500–690 Pre-SAT, 700+ Advanced;
+// a total counts half for each section, unrounded, so 990 is 495 each and
+// Foundation), as the API builds it (spec D35, 22.3).
 
 
 const STEPS = ['welcome', 'dream', 'graduation', 'dates', 'current', 'target', 'focus', 'schedule', 'finale'] as const;
@@ -61,7 +63,7 @@ const formatDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(
 const round10 = (n: number) => Math.round(n / 10) * 10;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 /** The level a section score starts at (the API decides; this is the preview). */
-export const levelFor = (section: number | null): Level => (section == null || section < 450 ? 'foundation' : section < 600 ? 'pre-sat' : 'advanced');
+export const levelFor = (section: number | null): Level => (section == null || section < 500 ? 'foundation' : section < 700 ? 'pre-sat' : 'advanced');
 
 type Current = { kind: 'none' } | { kind: 'total'; total: number } | { kind: 'sections'; math: number; rw: number };
 
@@ -94,6 +96,12 @@ export function Onboarding() {
   const name: Step = STEPS[step]!;
   const sections = current.kind === 'sections' ? { math: current.math, rw: current.rw } : current.kind === 'total' ? { math: round10(current.total / 2), rw: current.total - round10(current.total / 2) } : null;
   const currentTotal = sections ? sections.math + sections.rw : null;
+  // Each subject's level, as the API gives it: from a total, half of it unrounded
+  // (the rounded split above is only for showing or sending two section numbers).
+  const levels = {
+    math: levelFor(current.kind === 'sections' ? current.math : current.kind === 'total' ? current.total / 2 : null),
+    english: levelFor(current.kind === 'sections' ? current.rw : current.kind === 'total' ? current.total / 2 : null),
+  };
   // The target starts at the dream university's (the middle of its admitted
   // range, or its minimum); else 150 above today (or 1100). Split evenly.
   const defaultTarget = () => {
@@ -256,9 +264,9 @@ export function Onboarding() {
             {name === 'dates' && (
               <Question title="When will you sit the SAT?" hint="Pick every date you might sit it." icon={CalendarDays}>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {SAT_DATES.filter(({ date }) => Date.parse(`${date}T23:59:59Z`) >= now).map(({ date, expected }) => {
+                  {SAT_DATES.filter(({ date }) => Date.parse(`${date}T23:59:59Z`) >= now).map(({ date }) => {
                     const on = !!dates?.includes(date);
-                    return <DateLeaf key={date} date={date} expected={!!expected} now={now} on={on} onClick={() => setDates((d) => (on ? (d ?? []).filter((x) => x !== date) : [...(d ?? []), date].sort()))} />;
+                    return <DateLeaf key={date} date={date} now={now} on={on} onClick={() => setDates((d) => (on ? (d ?? []).filter((x) => x !== date) : [...(d ?? []), date].sort()))} />;
                   })}
                   <button type="button" aria-pressed={dates?.length === 0} onClick={() => setDates([])} className="choice flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] px-4 text-[15px] font-semibold sm:col-span-2">
                     <Telescope size={17} aria-hidden="true" /> I haven’t decided yet
@@ -371,8 +379,8 @@ export function Onboarding() {
             {name === 'focus' && (
               <Question title="What will you work on?" hint="Each subject becomes its own road.">
                 <div className="grid grid-cols-2 gap-2.5">
-                  <FocusCard on={focus === 'math'} onClick={() => setFocus('math')} icon={Calculator} title="Math" sub={`Starts at ${LEVEL_LABEL[levelFor(sections?.math ?? null)]}`} />
-                  <FocusCard on={focus === 'english'} onClick={() => setFocus('english')} icon={BookOpenText} title="Reading & Writing" sub={`Starts at ${LEVEL_LABEL[levelFor(sections?.rw ?? null)]}`} />
+                  <FocusCard on={focus === 'math'} onClick={() => setFocus('math')} icon={Calculator} title="Math" sub={`Starts at ${LEVEL_LABEL[levels.math]}`} />
+                  <FocusCard on={focus === 'english'} onClick={() => setFocus('english')} icon={BookOpenText} title="Reading & Writing" sub={`Starts at ${LEVEL_LABEL[levels.english]}`} />
                   <FocusCard wide on={focus === 'both'} onClick={() => setFocus('both')} icon={Layers} title="Both" sub="Two roads, side by side" />
                 </div>
               </Question>
@@ -447,8 +455,8 @@ export function Onboarding() {
                   <Summary label="Current score" value={currentTotal != null ? String(currentTotal) : 'Not yet'} />
                   <Summary wide label="Test date" value={dates && dates.length ? dates.map((d) => formatDate(d)).join(', ') : 'Not decided'} />
                   <Summary wide label="Weekly plan" value={`${days.length} × ${minutes} min`} />
-                  {focus !== 'english' && <Summary wide label="Math roadmap" value={LEVEL_LABEL[levelFor(sections?.math ?? null)]} />}
-                  {focus !== 'math' && <Summary wide label="English roadmap" value={LEVEL_LABEL[levelFor(sections?.rw ?? null)]} />}
+                  {focus !== 'english' && <Summary wide label="Math roadmap" value={LEVEL_LABEL[levels.math]} />}
+                  {focus !== 'math' && <Summary wide label="English roadmap" value={LEVEL_LABEL[levels.english]} />}
                 </dl>
                 {save.isError && <p className="mt-4 rounded-[12px] bg-[rgba(255,90,90,0.15)] px-3 py-2.5 text-[14px] text-[#ffb4b4]">{describeError(save.error)}</p>}
               </div>
@@ -547,13 +555,13 @@ function Tile({ on, onClick, children, className = '' }: { on: boolean; onClick:
 }
 
 /** An SAT date as a calendar leaf, with how far away it is. */
-function DateLeaf({ date, expected, now, on, onClick }: { date: string; expected: boolean; now: number; on: boolean; onClick: () => void }) {
+function DateLeaf({ date, now, on, onClick }: { date: string; now: number; on: boolean; onClick: () => void }) {
   const d = new Date(`${date}T00:00:00Z`);
   const days = Math.max(0, Math.ceil((d.getTime() - now) / 86_400_000));
   const away = days === 0 ? 'today' : days < 21 ? `${days} ${days === 1 ? 'day' : 'days'} away` : `${Math.round(days / 7)} weeks away`;
   const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
   return (
-    <button type="button" aria-pressed={on} aria-label={`${part({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${away}${expected ? ', expected' : ''}`} onClick={onClick} className="choice relative flex items-center gap-3 rounded-[16px] p-3 text-left">
+    <button type="button" aria-pressed={on} aria-label={`${part({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${away}`} onClick={onClick} className="choice relative flex items-center gap-3 rounded-[16px] p-3 text-left">
       <span className="flex w-[52px] shrink-0 flex-col overflow-hidden rounded-[11px] border border-[var(--onb-line)] text-center">
         <span className={`py-0.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] ${on ? 'bg-[var(--onb-gold)] text-[var(--onb-gold-ink)]' : 'bg-white/10 text-[var(--onb-gold)]'}`}>{part({ month: 'short' })}</span>
         <span className="py-0.5 text-[22px] font-bold leading-7 tabular">{d.getUTCDate()}</span>
@@ -562,10 +570,7 @@ function DateLeaf({ date, expected, now, on, onClick }: { date: string; expected
         <span className="block text-[14px] font-semibold">
           {part({ weekday: 'long' })} <span className="text-[var(--onb-ink-3)]">{d.getUTCFullYear()}</span>
         </span>
-        <span className="block text-[12.5px] text-[var(--onb-ink-2)]">
-          {away}
-          {expected && ', expected'}
-        </span>
+        <span className="block text-[12.5px] text-[var(--onb-ink-2)]">{away}</span>
       </span>
       {on && (
         <span className="absolute right-2 top-2 flex size-[18px] items-center justify-center rounded-full bg-[var(--onb-gold)] text-[var(--onb-gold-ink)]">
