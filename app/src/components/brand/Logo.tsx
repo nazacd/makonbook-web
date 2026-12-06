@@ -25,7 +25,8 @@ export function ShieldMark({ size = 32, className = '', title }: { size?: number
 export const BRAND = 'SATMAKON';
 export const TAGLINE = 'Your road to 1600';
 
-/** The shield as the season dresses it (frost, blossom, sun, chinar leaves):
+/** The shield as the season dresses it (frozen in ice with snow and icicles,
+ *  blossom, sun, chinar leaves):
  *  pictures made from the logo itself (public/brand), deep purple by day and
  *  the brighter purple at night. Each is the shield with a fifth of its height
  *  around it for the decoration, so the shield sits exactly where the plain one
@@ -46,7 +47,7 @@ export function SeasonShield({ size = 34 }: { size?: number }) {
           alt=""
           aria-hidden="true"
           className="pointer-events-none absolute max-w-none drop-shadow-[0_1px_1.5px_rgba(20,10,40,.35)]"
-          style={{ width: size * 0.84, left: -size * 0.3, top: -size * 0.3, transform: 'rotate(-20deg)' }}
+          style={{ width: size * 0.84, left: -size * 0.12, top: -size * 0.3, transform: 'rotate(-20deg)' }}
         />
       )}
     </span>

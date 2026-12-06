@@ -44,7 +44,12 @@ read once per tab: a sign-in or sign-out in another tab restarts this one,
 and multi-request jobs check `sameSession()` before each request),
 `layouts/` (`RequireAuth`/`RequireGuest`/`RequirePhone` decide who sees what, like the mobile
 app's route guards; `AppShell` is the frame: sidebar on laptops, top bar and
-bottom tabs on phones), `screens/` (students' home is `Dashboard`; their
+bottom tabs on phones; the sidebar's rows are in the owner's default order,
+day's work first (`STUDENT`, `TEACHER`), and each person drags them into
+their own by the grip that shows on a hovered row, or moves them with the
+arrow keys on it (`lib/navOrder`: `mb.sidebar.order.<person>` in this
+browser, a new section placed after its default neighbour; the user menu
+offers Reset when the order is one's own)), `screens/` (students' home is `Dashboard`; their
 classes are at /classes), `api/learning.ts` (question stats, Ask later,
 issue reports, goals), `lib/practice/mistakes.ts` (what attempts say per
 question; the dashboard and the Training Hall use it),
@@ -125,8 +130,13 @@ locked is opened) proves the number by SMS code (`PhoneCode`,
 **merges** this one into it (the API answers a login for that account):
 `adopt` the login and reload the page. Registered students with a phone see
 Classes locked (`enrolledOnly` items, `LockedModal`) and only the mock tests
-marked open to all (`enrolled_only` on the others: `LockedTestCard`). Profile:
-own names (`EditProfile`, `useSaveProfile`), a photo (`PhotoEditor` crops and
+marked open to all (`enrolled_only` on the others: `LockedTestCard`). Profile
+(`screens/Profile`, laid out after SatTashkent's): a header card (the photo
+large and square, the name, Edit profile and the password, the season's own
+scene at its right over a day or a night sky, `.pf-scene`, then username,
+email and phone with their icons), the goals (the dream university's badge,
+name and city, the target, the exam day), then the groups, the parent code
+and the settings. Own names (`EditProfile`, `useSaveProfile`), a photo (`PhotoEditor` crops and
 zooms to a 512×512 JPEG; `useSetPhoto`/`useRemovePhoto`; `photo_url` is a
 path on the API's origin, as the Telegram photo copied at sign-up is), and a
 first password for passwordless accounts (`has_password` false: the current
@@ -292,13 +302,20 @@ motion or when Profile → "Seasonal effects" is off: `useSeasonFx`). A
 holiday swaps the mix and Mako's greeting; `burst()` throws particles for
 his celebrations. The logo is the season's own picture of the shield
 (`SeasonShield` in `components/brand/Logo`, `public/brand/shield-<season>-<light|dark>.webp`:
-made from the logo with Higgsfield, frost, blossom, sun or chinar leaves
-around the unchanged shield, deep purple by day and the brighter purple at
+made from the logo with Higgsfield: winter's frozen solid, the gaps turned
+to frosted ice with snow heaped on top and icicles below; blossom, sun or
+chinar leaves around the unchanged shield otherwise; deep purple by day and the brighter purple at
 night, shown by `.theme-light-only`/`.theme-dark-only`). Winter also dresses
 the frame (styles.css, "Winter's dressing", keyed on `html[data-season]`,
 `data-season-fx` and `data-festive`, which `SeasonLayer` sets): `.mb-row` rows
-wear a snow cap with icicles and snowflakes when open (`.mb-row-on`) or under
-the pointer, `.mb-snowfall` snows inside the sidebar, `.mb-avatar` has a frost
+wear a snow cap with icicles and snowflakes when open (`.mb-row-on`); the
+row under the pointer is frozen instead, a thin rim of snow on top and
+vector snowflakes at both edges (`--mbw-rim`, `--mbw-flakes-l/-r`; every
+flake is six-armed, V-branched, barred, ringed or a star, drawn by a script,
+never frost ferns); cards can wear the rim (`.mb-snowrim`) or a cluster of
+flakes in a corner (`.mb-frostcorner`, `--mbw-flakes-corner`,
+`.mb-frost-light` on a coloured card); `.mb-snowfall`
+snows inside the sidebar, `.mb-avatar` has a frost
 ring; in the festive weeks (`isFestive`: 1 December to 14 January) the open row
 has holly and `SeasonShield` lays a Santa hat (`public/brand/hat.webp`,
 Higgsfield) over the shield's corner. Nothing of this talks to

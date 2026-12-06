@@ -1,5 +1,5 @@
-import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
@@ -19,6 +19,8 @@ import { AchievementToasts } from '@/components/achievements/Toasts';
 import { SeasonLayer } from '@/components/season/SeasonLayer';
 import { useAppearance, useIsDark } from '@/lib/appearance';
 import { useTrackPracticeVisits } from '@/lib/practice/summary';
+import { arrange, moved, useNavOrder } from '@/lib/navOrder';
+import { usePerson } from '@/lib/practice/hooks';
 import { APP_VERSION } from '@/lib/version';
 
 // The signed-in frame (docs/design.md): on a laptop a floating sidebar panel
@@ -37,24 +39,26 @@ const ASSESSMENTS: Item[] = [
 ];
 const ASSESSMENT_KIND: Record<string, 'homework' | 'level_check' | 'exam'> = { '/homework': 'homework', '/level-checks': 'level_check', '/exams': 'exam' };
 
+// The default order (the owner's): the day's work first, then the rest. Each
+// person can drag the rows into an order of their own (lib/navOrder).
 const STUDENT: Item[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/classes', label: 'Classes', icon: CalendarDays, enrolledOnly: true },
   { to: '/roadmaps', label: 'Roadmaps', icon: Signpost },
+  ...ASSESSMENTS,
+  { to: '/training-hall', label: 'Training Hall', icon: Dumbbell },
+  { to: '/arena', label: 'Arena', icon: Swords },
+  { to: '/questions', label: 'Question bank', icon: Zap },
+  { to: '/universities', label: 'Universities', icon: GraduationCap },
   { to: '/progress', label: 'Progress', icon: Medal },
   { to: '/room', label: 'Mako’s room', icon: Armchair },
   { to: '/rating', label: 'Rating', icon: Crown, enrolledOnly: true },
   { to: '/term-exams', label: 'Term exams', icon: ScrollText, enrolledOnly: true },
-  ...ASSESSMENTS,
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
-  { to: '/training-hall', label: 'Training Hall', icon: Dumbbell },
-  { to: '/questions', label: 'Question bank', icon: Zap },
   { to: '/competitions', label: 'Competitions', icon: Trophy },
-  { to: '/arena', label: 'Arena', icon: Swords },
   { to: '/problem-questions', label: 'Problem questions', icon: Bookmark },
   { to: '/words', label: 'Vocabulary', icon: SpellCheck },
   { to: '/library', label: 'Library', icon: LibraryBig },
-  { to: '/universities', label: 'Universities', icon: GraduationCap },
 ];
 // The phone's bottom bar: three of them, an Assessments sheet, and More.
 const STUDENT_TABS = ['/', '/classes', '/roadmaps', ASSESSMENTS_TAB];
@@ -125,7 +129,12 @@ export function AppShell() {
   const examSessions = useExamSessions(teacher);
   const examAppeals = useExamAppeals(teacher);
   const examsToDo = (examSessions.data ?? []).filter((s) => s.open && s.mine.pending > 0).length + (examAppeals.data ?? []).filter((a) => a.status === 'open').length;
-  const items = teacher ? TEACHER.map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i)) : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i));
+  const order = useNavOrder(usePerson());
+  const items = arrange(
+    teacher ? TEACHER.map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i)) : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i)),
+    order.saved,
+  );
+  const reorder = (from: number, to: number) => order.save(moved(items, from, to).map((i) => i.to));
   const tabs = teacher ? TEACHER_TABS : STUDENT_TABS;
   const [collapsed, setCollapsed] = useCollapsed();
   const { pathname } = useLocation();
@@ -154,7 +163,18 @@ export function AppShell() {
       {/* The season behind the page: the whole scene on the student's dashboard, washes and a few particles elsewhere. */}
       <SeasonLayer full={!teacher && pathname === '/'} />
       <AchievementToasts />
-      <Sidebar items={items} collapsed={collapsed} onCollapse={setCollapsed} onSearch={() => setOverlay('search')} onNotifications={() => setOverlay('notifications')} unread={unread} isLocked={isLocked} onLocked={onLocked} />
+      <Sidebar
+        items={items}
+        collapsed={collapsed}
+        onCollapse={setCollapsed}
+        onSearch={() => setOverlay('search')}
+        onNotifications={() => setOverlay('notifications')}
+        unread={unread}
+        isLocked={isLocked}
+        onLocked={onLocked}
+        onReorder={reorder}
+        onResetOrder={order.saved ? () => order.save(null) : undefined}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onSearch={() => setOverlay('search')} onNotifications={() => setOverlay('notifications')} unread={unread} />
         <main className="w-full flex-1 px-4 pb-28 pt-4 md:px-7 md:pb-12 md:pt-6">
@@ -195,8 +215,78 @@ export function AppShell() {
 
 const isActive = (pathname: string, item: Item) => (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
 
-function Sidebar({ items, collapsed, onCollapse, onSearch, onNotifications, unread, isLocked, onLocked }: { items: Item[]; collapsed: boolean; onCollapse: (v: boolean) => void; onSearch: () => void; onNotifications: () => void; unread: number; isLocked: (item: Item) => boolean; onLocked: (item: Item) => void }) {
+/** A sidebar row and the gap under it: how far a dragged row moves per place. */
+const ROW_STEP = 41;
+
+function Sidebar({
+  items,
+  collapsed,
+  onCollapse,
+  onSearch,
+  onNotifications,
+  unread,
+  isLocked,
+  onLocked,
+  onReorder,
+  onResetOrder,
+}: {
+  items: Item[];
+  collapsed: boolean;
+  onCollapse: (v: boolean) => void;
+  onSearch: () => void;
+  onNotifications: () => void;
+  unread: number;
+  isLocked: (item: Item) => boolean;
+  onLocked: (item: Item) => void;
+  onReorder: (from: number, to: number) => void;
+  onResetOrder?: () => void;
+}) {
+  const { pathname } = useLocation();
   const row = `mb-row flex h-[39px] w-full items-center gap-2.5 rounded-chip px-2.5 text-[15px] text-nav transition-colors duration-150 hover:bg-surface-2 hover:text-ink ${collapsed ? 'mb-row-compact justify-center' : ''}`;
+  // A row being dragged by its grip: where it started, the place it is over, how far the pointer went.
+  const [drag, setDrag] = useState<{ from: number; over: number; dy: number } | null>(null);
+  const startDrag = (e: ReactPointerEvent<HTMLButtonElement>, from: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const grip = e.currentTarget;
+    grip.setPointerCapture(e.pointerId);
+    const startY = e.clientY;
+    let over = from;
+    setDrag({ from, over, dy: 0 });
+    const move = (ev: PointerEvent) => {
+      const dy = ev.clientY - startY;
+      over = Math.max(0, Math.min(items.length - 1, from + Math.round(dy / ROW_STEP)));
+      setDrag({ from, over, dy });
+    };
+    const up = () => {
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', up);
+      setDrag(null);
+      if (over !== from) onReorder(from, over);
+    };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', up);
+  };
+  // Where each row stands while another is dragged: the dragged one under the pointer, the ones it passed a place over.
+  const shift = (k: number) => {
+    if (!drag) return undefined;
+    const { from, over, dy } = drag;
+    if (k === from) return { transform: `translateY(${dy}px)`, zIndex: 10, transition: 'none' };
+    if (from < over && k > from && k <= over) return { transform: `translateY(-${ROW_STEP}px)` };
+    if (from > over && k >= over && k < from) return { transform: `translateY(${ROW_STEP}px)` };
+    return { transform: 'translateY(0)' };
+  };
+  const gripKeys = (e: ReactKeyboardEvent<HTMLButtonElement>, k: number) => {
+    const to = e.key === 'ArrowUp' ? k - 1 : e.key === 'ArrowDown' ? k + 1 : -1;
+    if (to < 0 || to >= items.length) return;
+    e.preventDefault();
+    const path = items[k]!.to;
+    onReorder(k, to);
+    // The row's node moved; keep the keyboard on its grip.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-grip="${path}"]`)?.focus());
+  };
   return (
     <aside
       className={`mb-snowpanel sticky top-0 m-2 hidden h-[calc(100dvh-16px)] shrink-0 flex-col rounded-panel border border-line-soft bg-surface px-2.5 py-3.5 transition-[width] duration-300 md:flex ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
@@ -239,40 +329,62 @@ function Sidebar({ items, collapsed, onCollapse, onSearch, onNotifications, unre
         </button>
       </div>
       <nav className="mb-rows flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar">
-        {items.map((item) =>
-          isLocked(item) ? (
-            <button key={item.to} type="button" onClick={() => onLocked(item)} title={collapsed ? `${item.label} (locked)` : undefined} className={`${row} opacity-45`}>
-              <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />
-              {!collapsed && (
-                <>
-                  <span className="flex-1 truncate text-left">{item.label}</span>
-                  <Lock size={14} className="text-primary" aria-label="Locked" />
-                </>
+        {items.map((item, k) => {
+          const on = isActive(pathname, item);
+          const dragged = drag?.from === k;
+          return (
+            <div key={item.to} className={`group/row relative transition-transform duration-150 ${dragged ? 'cursor-grabbing drop-shadow-[0_8px_18px_rgba(16,19,26,.28)]' : ''}`} style={shift(k)}>
+              {isLocked(item) ? (
+                <button type="button" onClick={() => onLocked(item)} title={collapsed ? `${item.label} (locked)` : undefined} className={`${row} opacity-45 ${dragged ? 'bg-surface-2' : ''}`}>
+                  <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />
+                  {!collapsed && (
+                    <>
+                      <span className="flex-1 truncate text-left">{item.label}</span>
+                      <Lock size={14} className="text-primary transition-[margin] group-hover/row:mr-6" aria-label="Locked" />
+                    </>
+                  )}
+                </button>
+              ) : (
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  title={collapsed ? item.label : undefined}
+                  className={`mb-row flex h-[39px] items-center gap-2.5 rounded-chip px-2.5 text-[15px] transition-colors duration-150 ${collapsed ? 'mb-row-compact justify-center' : ''} ${
+                    on ? 'mb-row-on bg-primary font-semibold text-on-primary' : `text-nav hover:bg-surface-2 hover:text-ink ${dragged ? 'bg-surface-2 text-ink' : ''}`
+                  }`}>
+                  <span className="relative">
+                    <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />
+                    {collapsed && !!item.count && <span className="absolute -right-1 -top-1 size-2 rounded-full bg-primary ring-2 ring-surface" aria-hidden="true" />}
+                  </span>
+                  {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                  {!collapsed && !!item.count && (
+                    <span className="transition-[margin] group-hover/row:mr-6">
+                      <Counter n={item.count} />
+                    </span>
+                  )}
+                </NavLink>
               )}
-            </button>
-          ) : (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            title={collapsed ? item.label : undefined}
-            className={({ isActive: on }) =>
-              `mb-row flex h-[39px] items-center gap-2.5 rounded-chip px-2.5 text-[15px] transition-colors duration-150 ${collapsed ? 'mb-row-compact justify-center' : ''} ${
-                on ? 'mb-row-on bg-primary font-semibold text-on-primary' : 'text-nav hover:bg-surface-2 hover:text-ink'
-              }`
-            }>
-            <span className="relative">
-              <item.icon size={18} strokeWidth={1.9} aria-hidden="true" />
-              {collapsed && !!item.count && <span className="absolute -right-1 -top-1 size-2 rounded-full bg-primary ring-2 ring-surface" aria-hidden="true" />}
-            </span>
-            {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-            {!collapsed && !!item.count && <Counter n={item.count} />}
-          </NavLink>
-          ),
-        )}
+              {/* The grip (after SatTashkent's): drag the row anywhere, or move it with the arrow keys. */}
+              {!collapsed && (
+                <button
+                  type="button"
+                  data-grip={item.to}
+                  aria-label={`Move ${item.label}: drag, or the arrow keys`}
+                  title="Drag to move"
+                  onPointerDown={(e) => startDrag(e, k)}
+                  onKeyDown={(e) => gripKeys(e, k)}
+                  className={`absolute right-1 top-1/2 flex h-7 w-6 -translate-y-1/2 touch-none items-center justify-center rounded-[7px] outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover/row:opacity-100 ${
+                    dragged ? 'cursor-grabbing opacity-100' : 'cursor-grab opacity-0'
+                  } ${on ? 'text-on-primary/85 hover:bg-white/15' : 'text-ink-2 hover:bg-surface hover:text-ink'}`}>
+                  <GripVertical size={16} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </nav>
       <div className="border-t border-line pt-3">
-        <UserMenu collapsed={collapsed} />
+        <UserMenu collapsed={collapsed} onResetOrder={onResetOrder} />
         {!collapsed && <p className="mt-1.5 text-center text-[12px] text-ink-3">Version: {APP_VERSION}</p>}
       </div>
     </aside>
@@ -288,7 +400,7 @@ function Counter({ n }: { n: number }) {
   );
 }
 
-function UserMenu({ collapsed }: { collapsed: boolean }) {
+function UserMenu({ collapsed, onResetOrder }: { collapsed: boolean; onResetOrder?: () => void }) {
   const me = useMe().data;
   const { signOut } = useAuth();
   const { dark, toggle } = useThemeToggle();
@@ -320,6 +432,18 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             {dark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />} {dark ? 'Light mode' : 'Dark mode'}
           </button>
           <div className="my-1 border-t border-line" />
+          {onResetOrder && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onResetOrder();
+                setOpen(false);
+              }}
+              className="flex h-10 w-full items-center gap-2.5 rounded-chip px-2.5 text-left text-[14px] hover:bg-surface-2">
+              <RotateCcw size={16} aria-hidden="true" /> Reset the sidebar’s order
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={() => void signOut()} className="flex h-10 w-full items-center gap-2.5 rounded-chip px-2.5 text-left text-[14px] text-bad hover:bg-surface-2">
             <LogOut size={17} aria-hidden="true" /> Sign out
           </button>
