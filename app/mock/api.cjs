@@ -268,6 +268,7 @@ competitionsApi = require('./competitions.cjs')(shared);
 const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream, bots
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // mid-term and final exams on paper
+const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
@@ -391,6 +392,7 @@ http.createServer(async (req, res) => {
   }
   if (ratingApi(url, req, res, json, err, me, body, new URL(req.url, 'http://x').searchParams)) return;
   if (examsApi(url, req, res, me, body)) return;
+  if (supportApi(url, req, res, me, body)) return;
   if (url.startsWith('/v1/me/room')) {
     if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
     if (me.status === 'enrolled') gamification.seed(login);

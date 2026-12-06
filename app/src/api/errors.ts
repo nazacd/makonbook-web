@@ -94,6 +94,21 @@ export function describeError(error: unknown): string {
     case 'invalid_exam':
       // The API's words name the student and what is missing.
       return error.message;
+    case 'invalid_support':
+      // The API's words say which field and why (outside the hours, too long…).
+      return error.message.charAt(0).toUpperCase() + error.message.slice(1) + (/[.!?]$/.test(error.message) ? '' : '.');
+    case 'support_requested':
+      return 'You’ve asked this teacher for this topic already.';
+    case 'support_too_many':
+      return 'You have the most requests open at once. Take one back, or wait until a lesson is over.';
+    case 'support_too_late':
+      return 'It’s too close to the start to cancel here. Tell your teacher if you can’t come.';
+    case 'support_closed':
+      return 'That lesson is over or cancelled, so it can’t be changed now.';
+    case 'support_clash':
+      return 'You have another session at that time.';
+    case 'not_support_teacher':
+      return 'Support lessons are for the teachers the office made support teachers.';
     default:
       if (error.status >= 500) return 'SATMAKON is having a problem right now. Please try again in a moment.';
       return error.requestId
