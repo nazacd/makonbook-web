@@ -26,7 +26,7 @@ import { useTutorOpen } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 import { MakoRow, useMakoHere } from '@/components/tutor/MakoButtons';
 import { MakoPanel, type MakoCommand } from '@/components/tutor/MakoPanel';
-import { RemixBody, RemixNote, RemixPassage, RemixPicker, RemixTag, RemixWash, remixErrorText, useRemix } from '@/components/tutor/Remix';
+import { RemixBody, RemixNote, RemixPassage, RemixPicker, RemixTag, RemixWash, remixErrorText, remixRetryable, useRemix } from '@/components/tutor/Remix';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
 import { useNow } from '@/lib/clock';
 import { usePerson } from '@/lib/practice/hooks';
@@ -636,7 +636,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                     <RemixNote
                       text={remixErrorText(remix.state.error, remix.state.at)}
                       onClose={remix.close}
-                      onRetry={remix.state.error instanceof ApiError && remix.state.error.code === 'remix_failed' ? () => void remix.start() : undefined}
+                      onRetry={remixRetryable(remix.state.error) ? () => void remix.start() : undefined}
                     />
                   )}
                   {questionBody}

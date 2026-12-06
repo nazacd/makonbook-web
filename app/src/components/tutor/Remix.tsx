@@ -86,11 +86,18 @@ export function useRemix(questionId: string, assessmentId?: string) {
   return { state, remix, answer, setAnswer, start, check, checking, checkError, close };
 }
 
+/** Whether trying the same remix again may work (a bad remix, a model that didn't answer, the network). */
+export function remixRetryable(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.code === 'remix_failed' || error.code === 'tutor_unavailable' || error.status >= 500;
+}
+
 /** What a failed remix says. */
 export function remixErrorText(error: unknown, at: number): string {
   if (error instanceof ApiError) {
     if (error.code === 'not_remixable') return 'This question has a figure, so Mako can’t remix it yet.';
     if (error.code === 'remix_failed') return 'Mako’s remix didn’t come out right this time. Try again.';
+    if (error.code === 'tutor_unavailable') return 'Mako can’t make a remix right now. Try again in a little while.';
+    if (error.code === 'tutor_busy') return 'Mako has had a very busy day. Try a remix again tomorrow.';
     if (error.code === 'tutor_off') return 'Remixes aren’t on while this is being taken.';
     if (error.code === 'remix_limit') {
       return error.retryAfter
@@ -305,7 +312,7 @@ export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk:
   const s = ctl.state;
   if (s.status === 'idle') return null;
   if (s.status === 'error') {
-    const failed = s.error instanceof ApiError && s.error.code === 'remix_failed';
+    const failed = remixRetryable(s.error);
     return (
       <div className="mt-3">
         <RemixNote text={remixErrorText(s.error, s.at)} onClose={ctl.close} onRetry={failed ? () => void ctl.start() : undefined} />
