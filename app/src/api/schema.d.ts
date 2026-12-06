@@ -1888,6 +1888,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The student's mid-term and final exam sittings
+         * @description Spec 35.5. Newest first. A result shows once its sitting is
+         *     published. 403 `enrolled_only` for registered students.
+         */
+        get: operations["myExams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the student's sittings, with each question's mark once published */
+        get: operations["myExam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/exams/{id}/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a published result to be checked again
+         * @description Spec 35.6. Once per paper, within three days of publication, for a
+         *     checked paper. The paper's group teachers and the room's teacher are
+         *     told. 409 `appeal_closed` otherwise; 422 `invalid_exam` for an empty
+         *     or too long reason.
+         */
+        post: operations["appealExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/rating": {
         parameters: {
             query?: never;
@@ -1946,6 +2007,153 @@ export interface paths {
         get: operations["missedRatings"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The exam sittings with papers the teacher checks
+         * @description Spec 35.3. A sitting shows when the teacher keeps its room or a
+         *     paper is of a group they teach (or taught). Newest first.
+         */
+        get: operations["teacherExamSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A sitting's answer sheet
+         * @description The teacher's papers (every paper for the room's teacher), the key
+         *     and each paper's marks once the sitting is over, and the journal.
+         */
+        get: operations["teacherExamSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-sessions/{id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save typed papers
+         * @description Each paper's answers (by question number) and status. Opens when the
+         *     sitting is over (409 `exam_not_over`) and closes at publication (409
+         *     `exam_published`: correct a paper instead). A changed answer of a
+         *     paper typed before, and every status change, go to the journal;
+         *     `annulled` needs a reason (422 `invalid_exam`); a blank paper marked
+         *     checked counts as typed. 403 for a paper that isn't the teacher's.
+         */
+        put: operations["saveExamSheet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-sessions/{id}/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the teacher's typed, pending papers checked */
+        post: operations["checkExamPapers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-seats/{id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a published paper
+         * @description Spec 35.4. With a reason (journalled); the term grade follows (a paper
+         *     no longer checked takes it back, unless another published paper of
+         *     the student in the exam's subject gives it); the student is told; an
+         *     open re-check of the paper is answered with the reason, accepted.
+         *     409 `exam_not_published` before publication; 422 `invalid_exam` with
+         *     no reason or nothing changed.
+         */
+        post: operations["correctExamPaper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Re-checks of the teacher's papers, open first */
+        get: operations["teacherExamAppeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/exam-appeals/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a re-check, keeping the result
+         * @description The student reads the answer. A re-check that changes the result is
+         *     answered by correcting the paper. 409 `appeal_answered` when answered.
+         */
+        post: operations["keepExamResult"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3416,6 +3624,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mid-term and final exams with a group in the admin's branches */
+        get: operations["adminExams"];
+        put?: never;
+        /**
+         * Set an exam
+         * @description Spec 35.2. Each group sits one subject, and one exam of a kind a year
+         *     (422 `invalid_exam` otherwise, or for a group outside the admin's
+         *     branches). An empty title becomes "Mid-term exam 2026/2027".
+         */
+        post: operations["adminCreateExam"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exams/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an exam is made of
+         * @description The admin's groups with students (with a guess of each one's subject), the teachers who may keep a room, the variants.
+         */
+        get: operations["adminExamOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exams/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An exam with its groups and sittings */
+        get: operations["adminExam"];
+        /**
+         * Change an exam
+         * @description Only an admin with every one of its groups (403). A group with papers
+         *     stays, in its subject (409 `exam_group_seated`); the kind and year of
+         *     an exam with published results stay (409 `exam_published`).
+         */
+        put: operations["adminUpdateExam"];
+        post?: never;
+        /**
+         * Delete an exam without sittings
+         * @description 409 `exam_has_sessions` while it has any.
+         */
+        delete: operations["adminDeleteExam"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exams/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a sitting
+         * @description The subject's main sitting (every student of the exam's groups in the
+         *     subject gets a seat), or a retake once the main one is there
+         *     (students are added by hand). The variant must be kept for exams
+         *     (409 `variant_not_exam`), unused by any sitting (409 `variant_used`)
+         *     and have the subject's questions all approved (422 `invalid_exam`).
+         *     `minutes` defaults to 70.
+         */
+        post: operations["adminAddExamSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A sitting with its papers */
+        get: operations["adminExamSession"];
+        /**
+         * Change a sitting's time, room or teacher
+         * @description Until it is published (409 `exam_published`). The subject, kind and variant stay.
+         */
+        put: operations["adminUpdateExamSession"];
+        post?: never;
+        /**
+         * Delete a sitting nobody has typed into
+         * @description 409 `exam_touched` once a paper is typed or marked.
+         */
+        delete: operations["adminDeleteExamSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-sessions/{id}/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give students seats
+         * @description A main sitting: everyone of the exam's groups in its subject who has
+         *     no seat yet (students who joined later); `student_ids` is ignored. A
+         *     retake: these students of the exam. 409 `exam_published` once published.
+         */
+        post: operations["adminAddExamSeats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-sessions/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publish a sitting now, or at a time
+         * @description Spec 35.4. Now (`at` null): the sitting must be over, with students,
+         *     and no paper pending (409 `exam_not_ready`, the message says why).
+         *     Each checked paper becomes its student's term grade for the group
+         *     (right answers out of the questions, on the sitting's day) and the
+         *     student is told; an annulled paper takes the grade back. At a time to
+         *     come: the worker publishes it then, or as soon after as it is ready.
+         */
+        put: operations["adminPublishExamSession"];
+        post?: never;
+        /** Take back a scheduled publication */
+        delete: operations["adminCancelExamPublication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tests kept for exams */
+        get: operations["adminExamVariants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-variants/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep a test for exams, or give it back to practice
+         * @description Editors. A variant is never published and its questions leave the
+         *     bank, draws and the Arena for good. Only a new test can become one:
+         *     never published, and no question shared with a practice test (409
+         *     `variant_not_new`); a variant a sitting used stays one (409 `variant_used`).
+         */
+        put: operations["adminSetExamVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/reports/activity": {
         parameters: {
             query?: never;
@@ -4817,10 +5233,303 @@ export interface components {
             yellow: number;
             /** @description Questions other tests use too */
             shared: number;
-            /** @description Every question approved: students can take it */
+            /** @description Every question approved and not an exam variant: students can take it */
             open: boolean;
+            /** @description Kept for exams (spec 35): never published, its questions out of the bank */
+            exam: boolean;
             /** @description The latest published version; 0 while never published */
             published: number;
+        };
+        /**
+         * @description pending: not checked yet (typed or not); checked: counted; absent and late: no result, a retake is for them; annulled: no result, with the reason
+         * @enum {string}
+         */
+        ExamSeatStatus: "pending" | "checked" | "absent" | "late" | "annulled";
+        ExamRef: {
+            id: string;
+            /** @enum {string} */
+            kind: "midterm" | "final";
+            academic_year: string;
+            title: string;
+        };
+        ExamResult: {
+            correct: number;
+            total: number;
+            percent: number;
+            /** @description The section score on the practice tests' scale: a guide only */
+            sat: number;
+        };
+        ExamCounts: {
+            seats: number;
+            pending: number;
+            /** @description Pending papers already typed */
+            entered: number;
+            checked: number;
+            absent: number;
+            late: number;
+            annulled: number;
+        };
+        ExamPerson: {
+            id: number;
+            name: string;
+        };
+        ExamGroup: {
+            id: number;
+            name: string;
+            discipline: string;
+            /** @enum {string} */
+            subject: "english" | "math";
+        };
+        ExamSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            exam_id: string;
+            /** @enum {string} */
+            subject: "english" | "math";
+            retake: boolean;
+            /** @description The variant */
+            test_code: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            minutes: number;
+            room: string;
+            /** @description Keeps the room and checks every paper */
+            teacher: components["schemas"]["ExamPerson"] | null;
+            /**
+             * Format: date-time
+             * @description A scheduled publication
+             */
+            publish_at: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            /** @description The admin; null when the worker published it */
+            published_by: string | null;
+            counts: components["schemas"]["ExamCounts"];
+            /** @description Can be published now */
+            ready: boolean;
+            /** @description Why it can't be published yet; empty once ready or published */
+            waiting: string;
+        };
+        Exam: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "midterm" | "final";
+            /** @description 2026/2027 */
+            academic_year: string;
+            title: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            groups: components["schemas"]["ExamGroup"][];
+            sessions: components["schemas"]["ExamSession"][];
+            /** @description Every group is in the admin's branches */
+            editable: boolean;
+        };
+        ExamInput: {
+            /** @enum {string} */
+            kind: "midterm" | "final";
+            academic_year: string;
+            title?: string;
+            groups: {
+                group_id: number;
+                /** @enum {string} */
+                subject: "english" | "math";
+            }[];
+        };
+        ExamSessionInput: {
+            /**
+             * @description Ignored on a change
+             * @enum {string}
+             */
+            subject?: "english" | "math";
+            /** @description Ignored on a change */
+            retake?: boolean;
+            /** @description The variant; ignored on a change */
+            test_code?: string;
+            /** Format: date-time */
+            starts_at: string;
+            minutes?: number;
+            room?: string;
+            teacher_id?: number | null;
+        };
+        ExamSeat: {
+            /** Format: int64 */
+            id: number;
+            student: {
+                client_id: number;
+                first_name: string;
+                last_name: string;
+            };
+            group: {
+                id: number;
+                name: string;
+            };
+            /** @description By question number: {"1": "B"} */
+            answers: {
+                [key: string]: string;
+            };
+            status: components["schemas"]["ExamSeatStatus"];
+            reason: string;
+            /** @description The answers were typed */
+            entered: boolean;
+            /** @description A typed pending or checked paper */
+            result: components["schemas"]["ExamResult"] | null;
+            entered_by: string | null;
+            /** Format: date-time */
+            entered_at: string | null;
+            checked_by: string | null;
+            /** Format: date-time */
+            checked_at: string | null;
+        };
+        ExamCandidate: {
+            client_id: number;
+            first_name: string;
+            last_name: string;
+            group_name: string;
+            /** @description In the latest other sitting of the subject */
+            status: components["schemas"]["ExamSeatStatus"] | null;
+        };
+        ExamSessionDetail: components["schemas"]["ExamSession"] & {
+            exam: components["schemas"]["ExamRef"];
+            questions: number;
+            seats: components["schemas"]["ExamSeat"][];
+            /** @description A retake: who may be added, absent and late first */
+            candidates: components["schemas"]["ExamCandidate"][];
+        };
+        ExamVariantSubject: {
+            questions: number;
+            approved: number;
+        };
+        ExamVariant: {
+            code: string;
+            title: string;
+            english: components["schemas"]["ExamVariantSubject"];
+            math: components["schemas"]["ExamVariantSubject"];
+            /** @description The exam whose sitting used it */
+            used_by: string | null;
+        };
+        ExamOptions: {
+            groups: {
+                id: number;
+                name: string;
+                discipline: string;
+                office: string | null;
+                students: number;
+                /**
+                 * @description From the discipline; null when it doesn't say
+                 * @enum {string|null}
+                 */
+                subject: "english" | "math" | null;
+            }[];
+            teachers: components["schemas"]["ExamPerson"][];
+            variants: components["schemas"]["ExamVariant"][];
+        };
+        TeacherExamSession: components["schemas"]["ExamSession"] & {
+            exam: components["schemas"]["ExamRef"];
+            /** @description Keeps the room: every paper is theirs */
+            keeper: boolean;
+            mine: components["schemas"]["ExamCounts"];
+            /** @description The sheet takes answers: over and not published */
+            open: boolean;
+        };
+        ExamKeyItem: {
+            number: number;
+            /** @enum {string} */
+            type: "mcq" | "grid_in";
+            /** @description The letter, for mcq */
+            correct: string | null;
+            /** @description Every accepted form, for grid-in */
+            accepted: string[];
+        };
+        ExamSheet: components["schemas"]["TeacherExamSession"] & {
+            questions: number;
+            /** @description Empty until the sitting is over */
+            key: components["schemas"]["ExamKeyItem"][];
+            seats: (components["schemas"]["ExamSeat"] & {
+                marks: ("right" | "wrong" | "skipped")[];
+            })[];
+            changes: {
+                /** Format: int64 */
+                seat_id: number;
+                /** @description A question's number, or status */
+                field: string;
+                old: string;
+                new: string;
+                reason: string;
+                by: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        TeacherExamAppeal: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            seat_id: number;
+            /** Format: uuid */
+            session_id: string;
+            student: {
+                client_id: number;
+                first_name: string;
+                last_name: string;
+            };
+            group_name: string;
+            exam: components["schemas"]["ExamRef"];
+            /** @enum {string} */
+            subject: "english" | "math";
+            retake: boolean;
+            result: components["schemas"]["ExamResult"] | null;
+            reason: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "rejected";
+            response: string;
+            resolved_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+        };
+        StudentExam: {
+            /** Format: int64 */
+            seat_id: number;
+            exam: components["schemas"]["ExamRef"];
+            /** @enum {string} */
+            subject: "english" | "math";
+            retake: boolean;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            minutes: number;
+            room: string;
+            group_name: string;
+            /**
+             * @description waiting: being checked; absent and late: a retake is for them
+             * @enum {string}
+             */
+            state: "upcoming" | "in_progress" | "waiting" | "absent" | "late" | "annulled" | "published";
+            /** @description Why it was annulled */
+            reason: string;
+            result: components["schemas"]["ExamResult"] | null;
+            /** @description By question number; only on one sitting, once published. Never the questions or their answers */
+            marks: ("right" | "wrong" | "skipped")[];
+            appeal: null | {
+                reason: string;
+                /** @enum {string} */
+                status: "open" | "accepted" | "rejected";
+                response: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                resolved_at: string | null;
+            };
+            can_appeal: boolean;
+            /** Format: date-time */
+            appeal_until: string | null;
         };
         ParentChild: {
             client_id: number;
@@ -6692,10 +7401,10 @@ export interface components {
         Notification: {
             id: number;
             /**
-             * @description rating: a teacher rated a lesson (spec 29)
+             * @description rating: a teacher rated a lesson (spec 29); exam: a mid-term or final exam, its results or a re-check (spec 35)
              * @enum {string}
              */
-            kind: "assignment" | "rating";
+            kind: "assignment" | "rating" | "exam";
             title: string;
             body: string;
             /** @description A path in the web app, e.g. /homework */
@@ -11781,6 +12490,89 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    myExams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sittings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        exams: components["schemas"]["StudentExam"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    myExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The seat's id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentExam"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    appealExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The sitting with the request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentExam"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     myRating: {
         parameters: {
             query?: {
@@ -11877,6 +12669,220 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    teacherExamSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sittings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sessions: components["schemas"]["TeacherExamSession"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    teacherExamSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sheet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSheet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    saveExamSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    seats: {
+                        /** Format: int64 */
+                        id: number;
+                        /** @description {"1": "B", "23": "3/4"} */
+                        answers: {
+                            [key: string]: string;
+                        };
+                        status: components["schemas"]["ExamSeatStatus"];
+                        reason?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The sheet as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSheet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    checkExamPapers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sheet as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSheet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    correctExamPaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    status: "checked" | "absent" | "late" | "annulled";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The sitting's sheet as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSheet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    teacherExamAppeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-checks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appeals: components["schemas"]["TeacherExamAppeal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    keepExamResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    response: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The re-checks as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appeals: components["schemas"]["TeacherExamAppeal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -14545,6 +15551,447 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    adminExams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        exams: components["schemas"]["Exam"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    adminCreateExam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamInput"];
+            };
+        };
+        responses: {
+            /** @description The exam */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminExamOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamOptions"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    adminExam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exam */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminUpdateExam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamInput"];
+            };
+        };
+        responses: {
+            /** @description The exam */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exam"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminDeleteExam: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    adminAddExamSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamSessionInput"];
+            };
+        };
+        responses: {
+            /** @description The sitting */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminExamSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminUpdateExamSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamSessionInput"];
+            };
+        };
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminDeleteExamSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    adminAddExamSeats: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    student_ids?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminPublishExamSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminCancelExamPublication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sitting */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    adminExamVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The variants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        variants: components["schemas"]["ExamVariant"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminSetExamVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    exam: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The variants as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        variants: components["schemas"]["ExamVariant"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     adminActivityReport: {

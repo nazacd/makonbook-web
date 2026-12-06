@@ -1,4 +1,4 @@
-import { BellOff, BookOpenCheck, CheckCheck, X } from 'lucide-react';
+import { BellOff, BookOpenCheck, CheckCheck, Crown, ScrollText, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -10,9 +10,17 @@ import { useDialog } from '@/lib/dialog';
 import { relativeDay, schoolClock, schoolDate } from '@/lib/schedule';
 
 // The notifications drawer (right side): new homework, level checks and
-// exams from the teachers so far (spec 23.5). Opening one marks it read and
+// exams from the teachers (spec 23.5), lesson ratings (29) and the term
+// exams' times, results and re-checks (35). Opening one marks it read and
 // goes where it points; ✓✓ marks them all read.
 type Filter = 'all' | 'unread';
+
+const KIND_ICON = { assignment: BookOpenCheck, rating: Crown, exam: ScrollText };
+
+function KindIcon({ kind }: { kind: Notification['kind'] }) {
+  const I = KIND_ICON[kind] ?? BookOpenCheck;
+  return <I size={17} aria-hidden="true" />;
+}
 
 function when(iso: string, now: number): string {
   const t = Date.parse(iso);
@@ -77,7 +85,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               <BellOff size={24} className="text-ink-2" aria-hidden="true" />
             </span>
             <p className="t-headline text-ink">{filter === 'unread' ? 'Nothing unread' : 'No notifications yet'}</p>
-            <p className="t-subhead text-ink-2">New homework, level checks and exams from your teachers show up here.</p>
+            <p className="t-subhead text-ink-2">New homework, level checks and exams from your teachers, and your exam results, show up here.</p>
           </div>
         ) : (
           <ul className="flex-1 overflow-y-auto p-2">
@@ -85,7 +93,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               <li key={n.id}>
                 <button type="button" onClick={() => open(n)} className={`flex w-full gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-surface-2 ${n.read_at ? '' : 'bg-accent-tint/50'}`}>
                   <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary">
-                    <BookOpenCheck size={17} aria-hidden="true" />
+                    <KindIcon kind={n.kind} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
