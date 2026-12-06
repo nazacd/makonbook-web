@@ -81,6 +81,19 @@ export function describeError(error: unknown): string {
       return 'The group has no lesson on that day.';
     case 'enrolled_only':
       return 'This is for SATMAKON students. Enrol at SATMAKON and it opens for you.';
+    case 'exam_not_over':
+      return 'The answer sheet opens when the exam is over.';
+    case 'exam_published':
+      return 'The results are out now: correct a paper instead, with a reason.';
+    case 'exam_not_published':
+      return 'The results aren’t out yet: change the paper on the answer sheet.';
+    case 'appeal_closed':
+      return 'A re-check is asked for once, within a few days of the results, and this one can’t be asked for now.';
+    case 'appeal_answered':
+      return 'This re-check has been answered already.';
+    case 'invalid_exam':
+      // The API's words name the student and what is missing.
+      return error.message;
     default:
       if (error.status >= 500) return 'SATMAKON is having a problem right now. Please try again in a moment.';
       return error.requestId

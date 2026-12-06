@@ -14,7 +14,8 @@ its own), not the phone's. The API contract is `app/api/openapi.yaml` (a copy
 of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
-§25 the Library, §32 the Arena, §33 moderation, §34 Mako the tutor).
+§25 the Library, §32 the Arena, §33 moderation, §34 Mako the tutor, §35
+mid-term and final exams).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -405,6 +406,33 @@ The student's page also shows the official term grades (spec §30,
 are any, and says so when the office keeps them off the board
 (`mine.hidden`). Parents read the same through `GET /v1/parent/rating`,
 which the phone app has yet to show.
+
+Mid-term and final exams (spec §35; `api/termExams.ts`; sidebar Term exams,
+`/term-exams`, not the assignments' `/exams`): sat **on paper**. The office
+sets an exam, its groups (each in its subject) and its sittings on test
+variants kept for exams, and publishes, all in the admin panel; the web has
+the teachers' and students' sides. Teachers (`screens/teacher/TermExams`:
+to type and check, coming up, checked, published; the sidebar counts the
+sittings to check and the open re-checks): the answer sheet
+(`screens/teacher/ExamSheet`, `/term-exams/sessions/:id`) opens when a
+sitting is over and holds the papers that are theirs (their groups', or
+all of them for whoever keeps the room). A paper at a time: numbered cells,
+a letter moves on by itself, grid-ins are typed, right and wrong are a
+preview from the key (`markOf` through `lib/practice/grade.ts`; the API
+grades on save), then the status (checked, absent, late, annulled with a
+reason). Typed papers wait in sessionStorage (`mb.examSheet.<id>`) until
+Save; Mark typed papers checked does the rest at once. Once published, a
+paper is corrected with a reason (the journal shows every change), which
+answers an open re-check; `/term-exams/rechecks` (`ExamRechecks`) lists
+them, to correct or keep with why. Students (`screens/TermExams`, enrolled
+only): the sittings to come (date leaf, time, room, group), then each
+paper (`TermExamResult`, `/term-exams/:seat`): right of total, percent,
+the SAT guide figure the API gives, each question right, wrong or
+skipped, and one re-check within the days the API allows (`appeal_until`).
+The published result is also the term grade on the Rating page.
+Notifications of kind `exam` (times, results, re-checks) link here. The
+mock is `mock/exams.cjs` (an English main sitting published, its retake
+waiting for demo.teacher, Math in three days for demo.student).
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as

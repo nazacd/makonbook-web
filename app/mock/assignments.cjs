@@ -234,6 +234,8 @@ module.exports = function assignments(ctx) {
     assessments.set(x.id, x); return x;
   }
 
+  ctx.notify = notify; // for the other mocks' notifications (mock/exams.cjs)
+
   return function handle(req, res, url, body, me) {
     const q = new URL(req.url, 'http://x').searchParams; let m;
     if (url === '/v1/me/notifications') return json(res, 200, { items: notes.get(me.login) || [], unread: (notes.get(me.login) || []).filter((n) => !n.read_at).length });
