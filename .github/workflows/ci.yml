@@ -44,7 +44,10 @@ jobs:
           docker run -d --name web --read-only --tmpfs /tmp -p 8080:8080 makonbook-web:ci
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           curl -fsSI -H 'Host: makonbook.uz' http://localhost:8080/ | tee /dev/stderr | grep -qi '^content-security-policy:'
-          curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/ | grep -q 'data-practice'
+          curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/ | grep -q '<html lang="en"'
+          curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/uz/ | grep -q '<html lang="uz"'
+          curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/ru/ | grep -q '<html lang="ru"'
+          curl -fsS -H 'Host: makonbook.uz' -o /dev/null -w '%{http_code}\n' http://localhost:8080/og.jpg | grep -q 200
           curl -fsS -H 'Host: makonbook.uz' -o /dev/null -w '%{http_code}\n' http://localhost:8080/vendor/three-r128.min.js | grep -q 200
           curl -fsSI -H 'Host: sat.makonbook.uz' http://localhost:8080/ | grep -qi '^content-security-policy:'
           curl -fsS -H 'Host: sat.makonbook.uz' http://localhost:8080/some/route | grep -q '<div id="root">'

@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 landing/public/vendor/
+landing/src/formulas.json
 *.log
 .DS_Store
 *.tsbuildinfo
