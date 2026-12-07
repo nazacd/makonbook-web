@@ -32,8 +32,8 @@ Ground rules, short:
   `lib/groups.ts` still has one ("IV · names"), to change in the phone app first.
 - Don't open pull requests unless asked; push to the branch named.
 
-Layout: `landing/` (Vite, plain HTML/CSS/JS; the designed page, don't
-redesign it), `app/` (Vite, React, TypeScript strict, React Router, TanStack
+Layout: `landing/` (Vite, plain HTML/CSS/JS; see "The landing page"
+below), `app/` (Vite, React, TypeScript strict, React Router, TanStack
 Query, openapi-fetch + generated types, Tailwind 4 with the tokens in
 `app/src/styles.css`, building blocks in `components/ui.tsx`), `docker/` (the container's nginx),
 `deploy/` (the VPS: compose file, edge nginx blocks, `DEPLOY.md`).
@@ -612,6 +612,28 @@ Teachers see counts only: `help` on an assignment's students, `hints`/`asks`
 on its questions, and per question in a student's work. The mock is
 `mock/tutor.cjs` (made-up hints and steps, a streamed reply, a small remix
 pool).
+
+The landing page (`landing/`, makonbook.uz, dev.makonbook.uz until it
+moves): SATMAKON's page for everyone preparing for the SAT and a dream
+university, not only the school's students; every button goes to
+sat.makonbook.uz (free sign-up; enrolled students get more). Its own look,
+not the app's: paper and ink, Source Serif 4 and Geist, `src/styles.css`
+tokens with a dark theme, no gradients, glows or dot badges. Three pages,
+`/`, `/uz/`, `/ru/`, written at build by `src/page/render.js` from the
+dictionaries `src/page/i18n/{en,uz,ru}.js` (same keys; plurals as
+`{one, few, many, other}`; `runtime` is what the scripts read from
+`#words`) and `src/page/data.js` (prices, results, teachers, dates,
+contacts: update with the school). Uzbek numbers and country names: Chrome
+has no Uzbek data, so the page carries `numAlt` and Node-built region names.
+The hero's index and the lookup (`src/lookup.js`) read the API's public
+`GET /v1/universities` on the same origin (the edge sends it and the logos
+to the API, `deploy/nginx-web.conf`; Vite's proxy in development, `MB_API`).
+The finale is the 3D climb (`src/climb.js`, three.js from `/vendor`,
+formulas drawn by MathJax at build into `src/formulas.json`). The results'
+and teachers' photos (`public/school/`) are the ones published on
+sat-makon.uz; the app screenshots (`public/shots/`) are taken from the mock.
+`HERO` in `data.js` turns on a looping hero video (`public/hero/`) once there
+is one. Its CSP is `csp.js`, the same in `docker/nginx.conf` (check:csp).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless

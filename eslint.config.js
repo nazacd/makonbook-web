@@ -7,16 +7,18 @@ export default tseslint.config(
   { ignores: ['**/dist/', '**/node_modules/', 'app/src/api/schema.d.ts', 'landing/public/', '.claude/'] },
   {
     // Build scripts (Node).
-    files: ['scripts/**/*.mjs', 'landing/scripts/**/*.mjs', 'landing/vite.config.js'],
+    files: ['scripts/**/*.mjs', 'landing/scripts/**/*.mjs', 'landing/vite.config.js', 'landing/csp.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },
   {
-    // The landing page's own script: the designed page as delivered, with the
-    // scene code kept as it was written. Only real mistakes are errors here.
+    // The landing page's scripts, and its markup (src/page, run by Vite in
+    // Node at build time but written for no runtime in particular). The
+    // climb (src/climb.js) is the old scene kept as it was written, so only
+    // real mistakes are errors here.
     files: ['landing/src/**/*.js'],
     extends: [js.configs.recommended],
-    languageOptions: { globals: { ...globals.browser, THREE: 'readonly', MathJax: 'readonly' } },
+    languageOptions: { globals: { ...globals.browser, THREE: 'readonly' } },
     rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': 'off', 'no-redeclare': 'off' },
   },
   {

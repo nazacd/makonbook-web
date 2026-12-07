@@ -89,6 +89,12 @@ bind-mounted into `makonbook-nginx`.
 > If `default.conf` is versioned in the Django repo, commit the same blocks
 > there too, or the next Django deploy will drop them.
 
+The landing's university lookup reads `GET /v1/universities` and the logos
+on its own origin: its HTTPS blocks (PART 2b, PART 3) send exactly those
+paths to `makonbook-api`, GET only, like sat.makonbook.uz's `/v1/`. If they
+are missing, the page still works; the lookup and the hero's index say
+they can't load.
+
 **4a. HTTP block.** Append PART 1 of `deploy/nginx-web.conf` (the `listen 80`
 server block for `sat.makonbook.uz` and `dev.makonbook.uz`) to `default.conf`, then:
 
@@ -190,9 +196,9 @@ today (decision: it replaces it completely):
    only if no remaining block in `default.conf` proxies to it
    (`grep -n proxy_pass default.conf`); the same container may serve
    sat-makon.uz or school28.
-6. In this repo, add `og:url` / `og:image` tags for `https://makonbook.uz/`
-   to `landing/index.html` (left out while the page lives on the dev host,
-   where they would point link previews at the old site).
+6. Nothing to change in this repo: the pages already carry `canonical`,
+   `og:url` and `og:image` for `https://makonbook.uz/` (on the dev host,
+   until the move, a link preview finds no picture there).
 7. Later, drop `dev.makonbook.uz`: remove the name from PART 1's
    `server_name` and delete the PART 2b block (nano, in place), reload
    (`nginx -t && nginx -s reload` as above), **then** delete the

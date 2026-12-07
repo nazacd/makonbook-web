@@ -31,8 +31,8 @@ The admin panel in `makonbook-api/web/admin` uses the stack below too
 - **Two sites, one repo, one container:**
   - `makonbook.uz`: the landing page (`landing/`).
   - `sat.makonbook.uz`: the app (`app/`).
-- **The landing page is already designed:** a single HTML file the user will
-  attach (`makonbook_4.html`). Keep its look; don't redesign it.
+- **The landing page** was rebuilt for the relaunch (SATMAKON, open to
+  everyone); CLAUDE.md "The landing page" describes it.
 - **Not in the web:** parent mode, QR scanning (phones only), the Level Check
   placement test.
 - **Stack for `app/`:**
@@ -186,17 +186,10 @@ shows the pattern to copy:
 
 ## 8. Landing page notes
 
-- **Links:** the "Practice" and "Start practicing" buttons go to
-  `https://sat.makonbook.uz`. On phones, offer the app instead (the Google
-  Play link comes from the user; the practice site is made for laptops).
-- **Weight:** it loads three.js r128 and MathJax 3.2.2 from cdnjs, plus
-  Google Fonts. Most visitors are on phones and mobile data, so host the
-  scripts in `landing/` and load them after the page has shown. Check that
-  the first screen appears fast on a slow phone.
-- **Look:** the landing page keeps its own style (dark, Bricolage Grotesque
-  and Geist). The **app** follows the mobile app's design: tokens in
-  `makonbook-mobile/src/global.css`, rules in `MOBILE-DESIGN.md`, light and
-  dark themes, Bitter for titles.
+Superseded by the relaunch: CLAUDE.md "The landing page" has how the page is
+built now (three languages, its own look, three.js and the formulas hosted
+here and loaded only for the finale, the university lookup through the
+edge).
 
 ## 9. Ground rules
 
