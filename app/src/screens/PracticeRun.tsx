@@ -447,7 +447,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
     ];
     return (
       <div className="flex h-dvh flex-col bg-paper">
-        <header className="grid h-[72px] shrink-0 grid-cols-[1fr_auto] items-center border-b-2 border-dashed border-ink bg-bar px-3 sm:px-5">
+        <header className="grid h-[72px] shrink-0 grid-cols-[1fr_auto] items-center border-b-2 border-dashed border-test-dash bg-bar px-3 sm:px-5">
           <div className="min-w-0">
             <p className="t-headline truncate text-ink">{testName(pkg.title)}</p>
             <p className="t-subhead text-ink-2">{fullTest ? 'Full test' : SUBJECT_LABEL[stage.subject]}</p>
@@ -474,7 +474,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
             </div>
           </div>
         </main>
-        <footer className="grid h-16 shrink-0 grid-cols-[1fr_auto] items-center gap-3 border-t-2 border-dashed border-ink bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5">
+        <footer className="grid h-16 shrink-0 grid-cols-[1fr_auto] items-center gap-3 border-t-2 border-dashed border-test-dash bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5">
           <p className="t-subhead truncate font-bold uppercase text-ink">{studentName}</p>
           <button type="button" onClick={startModule} className="t-callout h-10 rounded-full bg-accent px-6 font-semibold text-on-accent active:opacity-90">
             Start module {stage.module.module}
@@ -549,8 +549,8 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
   const questionBody = (
     <>
       {/* The question strip, as in Bluebook: the number, Mark for Review beside it, the cross-out tool at the right. */}
-      <div className="mb-4 flex items-center gap-3 border-b-2 border-dashed border-ink bg-paper-2 pr-2">
-        <span className="flex h-9 min-w-9 items-center justify-center bg-ink px-2 t-subhead font-bold text-surface" aria-label={`Question ${run.index + 1} of ${questions.length}`}>
+      <div className="mb-4 flex items-center gap-3 border-b-2 border-dashed border-test-dash bg-paper-2 pr-2">
+        <span className="flex h-9 min-w-9 items-center justify-center bg-test-rule px-2 t-subhead font-bold text-white" aria-label={`Question ${run.index + 1} of ${questions.length}`}>
           {run.index + 1}
         </span>
         <button type="button" onClick={toggleMark} aria-pressed={marked} className={`flex h-9 items-center gap-1.5 rounded-chip px-1 t-subhead font-medium ${marked ? 'text-accent' : 'text-ink'}`}>
@@ -613,7 +613,7 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
       )}
 
       {/* The header, as Bluebook's: the section and its directions, the clock, the tools. */}
-      <header className="relative grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b-2 border-dashed border-ink bg-bar px-3 sm:px-5">
+      <header className="relative grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b-2 border-dashed border-test-dash bg-bar px-3 sm:px-5">
         <div className="flex min-w-0 flex-col items-start">
           <p className="t-headline truncate text-ink">
             <span className="hidden sm:inline">{moduleLabel}</span>
@@ -748,11 +748,11 @@ function Runner({ initial, stored }: { initial: Run; stored: StoredPackage }) {
         )}
       </div>
 
-      <footer className="relative grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t-2 border-dashed border-ink bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5">
+      <footer className="relative grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t-2 border-dashed border-test-dash bg-bar px-3 pb-[env(safe-area-inset-bottom)] sm:px-5">
         {/* A laptop shows the name here; a phone has no room for it, so Back takes the left side. */}
         <p className="t-subhead hidden truncate font-bold uppercase text-ink sm:block">{studentName}</p>
         <div className="flex sm:hidden">{showReview ? backToQuestion : backButton}</div>
-        <button type="button" onClick={() => setShowNavigator((v) => !v)} aria-haspopup="dialog" aria-expanded={showNavigator} className="t-subhead flex h-10 items-center gap-1.5 rounded-lg bg-ink px-3 font-semibold text-paper sm:px-4">
+        <button type="button" onClick={() => setShowNavigator((v) => !v)} aria-haspopup="dialog" aria-expanded={showNavigator} className="t-subhead flex h-10 items-center gap-1.5 rounded-lg bg-test-rule px-3 font-semibold text-white sm:px-4">
           <span className="hidden sm:inline">Question </span>
           {run.index + 1} of {questions.length}
           <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className={showNavigator ? 'rotate-180' : ''} />
