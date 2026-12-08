@@ -76,9 +76,15 @@
   --color-paper: #ffffff;
   --color-paper-2: #f1f1f3;
   --color-bar: #ffffff;
-  /* The test screen's own blue (Bluebook's): the chosen answer, Back and Next. */
-  --color-engine: #2f44b7;
-  --color-engine-soft: #8392d7;
+  /* The test screen's own colour, a SATMAKON purple where Bluebook has its
+     blue: the chosen answer, Back and Next. */
+  --color-engine: #5b2fc9;
+  --color-engine-soft: #a996df;
+  /* The test screen's question number box and question list button, and its
+     dashed rules (quieter): Bluebook's black by day, purple at night (never
+     the white of the dark theme's ink). */
+  --color-test-rule: #10131a;
+  --color-test-dash: #10131a;
 
   --font-title: "Nunito Variable", "Nunito", system-ui, sans-serif;
   --font-sans: "Nunito Variable", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -168,8 +174,10 @@
     --color-paper: #1b1b1e;
     --color-paper-2: #27272b;
     --color-bar: #1b1b1e;
-    --color-engine: #7d8cff;
-    --color-engine-soft: #4b558f;
+    --color-engine: #7c5cff;
+    --color-engine-soft: #463a85;
+    --color-test-rule: #7c5cff;
+    --color-test-dash: #54487f;
   }
 }
 
@@ -220,8 +228,10 @@
   --color-paper: #1b1b1e;
   --color-paper-2: #27272b;
   --color-bar: #1b1b1e;
-  --color-engine: #7d8cff;
-  --color-engine-soft: #4b558f;
+  --color-engine: #7c5cff;
+  --color-engine-soft: #463a85;
+  --color-test-rule: #7c5cff;
+  --color-test-dash: #54487f;
 }
 
 :root[data-theme="light"] {
@@ -283,8 +293,9 @@
   .mjx-inline { display: inline-block; vertical-align: middle; margin: 0 0.1em; }
   .mjx-inline svg, .mjx-display svg { max-width: 100%; overflow: visible; }
   .mjx-display { display: inline-block; }
-  .rich-table { border: 1px solid var(--color-line-strong); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 0.92em; }
-  .rich-table th, .rich-table td { padding: 6px 10px; border-left: 1px solid var(--color-line-strong); text-align: left; vertical-align: top; }
+  /* Tables and figures stand centred in the column, as on the test itself. */
+  .rich-table { margin-inline: auto; border: 1px solid var(--color-line-strong); border-radius: 8px; border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 0.92em; }
+  .rich-table th, .rich-table td { padding: 6px 14px; border-left: 1px solid var(--color-line-strong); text-align: center; vertical-align: middle; }
   .rich-table th:first-child, .rich-table td:first-child { border-left: 0; }
   .rich-table th { background: var(--color-surface-2); font-weight: 700; }
   .rich-table tr + tr td { border-top: 1px solid var(--color-line-strong); }

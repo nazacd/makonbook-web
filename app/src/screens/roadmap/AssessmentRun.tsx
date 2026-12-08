@@ -388,7 +388,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
     <>
       {/* The question strip: the number, Mark for Review beside it; at the right its difficulty, Save and the cross-out tool. */}
       <div className="mb-5 flex h-10 items-center gap-1 rounded-[10px] bg-paper-2 pr-1.5">
-        <span className="t-subhead flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-ink px-2 font-bold text-surface" aria-label={`Question ${i + 1} of ${total}`}>
+        <span className="t-subhead flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-test-rule px-2 font-bold text-white" aria-label={`Question ${i + 1} of ${total}`}>
           {i + 1}
         </span>
         <button type="button" onClick={toggleMark} aria-pressed={marked} className={`t-subhead flex h-9 items-center gap-1.5 rounded-chip px-2 font-semibold ${marked ? 'text-ink' : 'text-ink-2 hover:text-ink'}`}>
@@ -608,7 +608,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                 )}
                 <div className={`rise p-5 md:p-8 ${rq.passage ? 'md:min-h-0 md:overflow-y-auto' : 'mx-auto w-full max-w-[780px]'}`}>
                   <div className="mb-5 flex h-10 items-center gap-2 rounded-[10px] bg-paper-2 pr-1.5">
-                    <span className="t-subhead flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-ink px-2 font-bold text-surface" aria-label={`A remix of question ${i + 1}`}>
+                    <span className="t-subhead flex h-10 min-w-10 items-center justify-center rounded-[10px] bg-test-rule px-2 font-bold text-white" aria-label={`A remix of question ${i + 1}`}>
                       {i + 1}
                     </span>
                     <RemixTag level={rq.difficulty} />
@@ -664,7 +664,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
           </div>
           <div className="flex sm:hidden">{!rq && backButton}</div>
         </div>
-        <button type="button" onClick={() => setShowNav((v) => !v)} disabled={paused} aria-haspopup="dialog" aria-expanded={showNav} className="t-subhead tabular flex h-10 items-center gap-1.5 rounded-[10px] bg-ink px-3 font-semibold text-paper disabled:opacity-50 sm:px-4">
+        <button type="button" onClick={() => setShowNav((v) => !v)} disabled={paused} aria-haspopup="dialog" aria-expanded={showNav} className="t-subhead tabular flex h-10 items-center gap-1.5 rounded-[10px] bg-test-rule px-3 font-semibold text-white disabled:opacity-50 sm:px-4">
           <span className="hidden sm:inline">Question </span>
           {i + 1} of {total}
           <ChevronUp size={16} strokeWidth={2} aria-hidden="true" className={`transition-transform ${showNav ? 'rotate-180' : ''}`} />

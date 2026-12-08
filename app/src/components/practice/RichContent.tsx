@@ -73,7 +73,7 @@ function Figure({ imageKey, alt, ctx }: { imageKey: string; alt: string; ctx: Ct
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`${alt || 'Figure'}. Opens the image full size`}
-        className="block w-full max-w-[560px] overflow-hidden rounded-xl bg-white"
+        className="mx-auto block w-full max-w-[560px] overflow-hidden rounded-xl bg-white"
         style={{ aspectRatio: `${img.width} / ${img.height}`, maxHeight: 420 }}>
         <img src={src} alt={alt} width={img.width} height={img.height} className="h-full w-full object-contain" />
       </button>
