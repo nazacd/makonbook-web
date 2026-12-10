@@ -2558,7 +2558,7 @@ paths:
   /v1/admin/competitions:
     get:
       security: [{ adminCookie: [] }]
-      summary: Every competition, drafts included (editors)
+      summary: Every competition, drafts included (the practice right)
       operationId: adminCompetitions
       tags: [admin]
       responses:
@@ -2573,7 +2573,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Make a competition, as a draft (editors)
+      summary: Make a competition, as a draft (the practice right)
       operationId: adminCreateCompetition
       tags: [admin]
       requestBody:
@@ -2596,7 +2596,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Draw bank questions for a competition (editors)
+      summary: Draw bank questions for a competition (the practice right)
       description: The counts asked per difficulty from the skills (none, the whole subject), the same for everyone, easy to hard. Held questions are left out.
       operationId: adminDrawCompetition
       tags: [admin]
@@ -2636,7 +2636,7 @@ paths:
   /v1/admin/competitions/reservable:
     get:
       security: [{ adminCookie: [] }]
-      summary: Questions a reserved competition may use (editors)
+      summary: Questions a reserved competition may use (the practice right)
       description: In review or approved, in no mock test and held by no other competition; newest first, 100 at most.
       operationId: adminReservableQuestions
       tags: [admin]
@@ -2658,7 +2658,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       security: [{ adminCookie: [] }]
-      summary: A competition with its questions (editors)
+      summary: A competition with its questions (the practice right)
       operationId: adminCompetition
       tags: [admin]
       responses:
@@ -2678,7 +2678,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Change a competition (editors)
+      summary: Change a competition (the practice right)
       description: Once it has started or anyone has taken it, only the title, description and prize change; the rest stays.
       operationId: adminUpdateCompetition
       tags: [admin]
@@ -2700,7 +2700,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Delete a competition nobody has taken (editors)
+      summary: Delete a competition nobody has taken (the practice right)
       operationId: adminDeleteCompetition
       tags: [admin]
       responses:
@@ -2718,7 +2718,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Publish a competition (editors)
+      summary: Publish a competition (the practice right)
       description: Checks its questions first, at least one and all approved, of its subject, held by no other competition and, for a reserved one, in no mock test.
       operationId: adminPublishCompetition
       tags: [admin]
@@ -2733,7 +2733,7 @@ paths:
       security: [{ adminCookie: [] }]
       parameters:
         - $ref: "#/components/parameters/AdminCSRF"
-      summary: Take a competition back before it starts (editors)
+      summary: Take a competition back before it starts (the practice right)
       operationId: adminUnpublishCompetition
       tags: [admin]
       responses:
@@ -3101,191 +3101,6 @@ paths:
                         share_uzs: { type: integer }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "422": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-sessions:
-    get:
-      summary: The exam sittings with papers the teacher checks
-      description: |
-        Spec 35.3. A sitting shows when the teacher keeps its room or a
-        paper is of a group they teach (or taught). Newest first.
-      operationId: teacherExamSessions
-      tags: [exams]
-      security: [{ bearer: [] }]
-      responses:
-        "200":
-          description: The sittings
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sessions]
-                properties:
-                  sessions: { type: array, items: { $ref: "#/components/schemas/TeacherExamSession" } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-sessions/{id}:
-    get:
-      summary: A sitting's answer sheet
-      description: |
-        The teacher's papers (every paper for the room's teacher), the key
-        and each paper's marks once the sitting is over, and the journal.
-      operationId: teacherExamSheet
-      tags: [exams]
-      security: [{ bearer: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        "200":
-          description: The sheet
-          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSheet" } } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-sessions/{id}/seats:
-    put:
-      summary: Save typed papers
-      description: |
-        Each paper's answers (by question number) and status. Opens when the
-        sitting is over (409 `exam_not_over`) and closes at publication (409
-        `exam_published`: correct a paper instead). A changed answer of a
-        paper typed before, and every status change, go to the journal;
-        `annulled` needs a reason (422 `invalid_exam`); a blank paper marked
-        checked counts as typed. 403 for a paper that isn't the teacher's.
-      operationId: saveExamSheet
-      tags: [exams]
-      security: [{ bearer: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [seats]
-              properties:
-                seats:
-                  type: array
-                  items:
-                    type: object
-                    required: [id, answers, status]
-                    properties:
-                      id: { type: integer, format: int64 }
-                      answers: { type: object, additionalProperties: { type: string }, description: "{\"1\": \"B\", \"23\": \"3/4\"}" }
-                      status: { $ref: "#/components/schemas/ExamSeatStatus" }
-                      reason: { type: string, maxLength: 300 }
-      responses:
-        "200":
-          description: The sheet as it is now
-          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSheet" } } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-        "422": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-sessions/{id}/checked:
-    post:
-      summary: Mark the teacher's typed, pending papers checked
-      operationId: checkExamPapers
-      tags: [exams]
-      security: [{ bearer: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        "200":
-          description: The sheet as it is now
-          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSheet" } } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-seats/{id}/correction:
-    post:
-      summary: Correct a published paper
-      description: |
-        Spec 35.4. With a reason (journalled); the term grade follows (a paper
-        no longer checked takes it back, unless another published paper of
-        the student in the exam's subject gives it); the student is told; an
-        open re-check of the paper is answered with the reason, accepted.
-        409 `exam_not_published` before publication; 422 `invalid_exam` with
-        no reason or nothing changed.
-      operationId: correctExamPaper
-      tags: [exams]
-      security: [{ bearer: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [answers, status, reason]
-              properties:
-                answers: { type: object, additionalProperties: { type: string } }
-                status: { type: string, enum: [checked, absent, late, annulled] }
-                reason: { type: string, maxLength: 300 }
-      responses:
-        "200":
-          description: The sitting's sheet as it is now
-          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSheet" } } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-        "422": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-appeals:
-    get:
-      summary: Re-checks of the teacher's papers, open first
-      operationId: teacherExamAppeals
-      tags: [exams]
-      security: [{ bearer: [] }]
-      responses:
-        "200":
-          description: The re-checks
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [appeals]
-                properties:
-                  appeals: { type: array, items: { $ref: "#/components/schemas/TeacherExamAppeal" } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-  /v1/teacher/exam-appeals/{id}/keep:
-    post:
-      summary: Answer a re-check, keeping the result
-      description: |
-        The student reads the answer. A re-check that changes the result is
-        answered by correcting the paper. 409 `appeal_answered` when answered.
-      operationId: keepExamResult
-      tags: [exams]
-      security: [{ bearer: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [response]
-              properties:
-                response: { type: string, maxLength: 1000 }
-      responses:
-        "200":
-          description: The re-checks as they are now
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [appeals]
-                properties:
-                  appeals: { type: array, items: { $ref: "#/components/schemas/TeacherExamAppeal" } }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /v1/teacher/support:
     get:
@@ -5057,7 +4872,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/RatingSettings" } } }
         "401": { $ref: "#/components/responses/Error" }
     put:
-      summary: Change the rating's rules (super admins)
+      summary: Change the rating's rules (the rating right)
       description: |
         Spec 29.6. They apply from now: to the months as they are computed,
         and to what closes and is fined afterwards. 422 `invalid_rating` for
@@ -5492,7 +5307,10 @@ paths:
         "422": { $ref: "#/components/responses/Error" }
   /v1/admin/exam-sessions/{id}:
     get:
-      summary: A sitting with its papers
+      summary: A sitting with its papers, the answer sheet
+      description: |
+        Every paper with its answers, its marks against the key and its
+        re-check; the key (empty until the sitting is over); the journal.
       operationId: adminExamSession
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -5619,6 +5437,152 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /v1/admin/exam-sessions/{id}/papers:
+    put:
+      summary: Save typed papers
+      description: |
+        Spec 35.3 (D59): the examiners type every paper of a sitting. Each
+        paper's answers (by question number) and status. Opens when the
+        sitting is over (409 `exam_not_over`) and closes at publication (409
+        `exam_published`: correct a paper instead). A changed answer of a
+        paper typed before, and every status change, go to the journal under
+        the admin's name; `annulled` needs a reason (422 `invalid_exam`); a
+        blank paper marked checked counts as typed. 422 for a paper that
+        isn't the sitting's.
+      operationId: adminSaveExamPapers
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seats]
+              properties:
+                seats:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, answers, status]
+                    properties:
+                      id: { type: integer, format: int64 }
+                      answers: { type: object, additionalProperties: { type: string }, description: "{\"1\": \"B\", \"23\": \"3/4\"}" }
+                      status: { $ref: "#/components/schemas/ExamSeatStatus" }
+                      reason: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: The sitting as it is now
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSessionDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/exam-sessions/{id}/checked:
+    post:
+      summary: Mark the sitting's typed, pending papers checked
+      operationId: adminCheckExamPapers
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The sitting as it is now
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSessionDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/admin/exam-seats/{id}/correction:
+    post:
+      summary: Correct a published paper
+      description: |
+        Spec 35.4. With a reason (journalled); the term grade follows (a paper
+        no longer checked takes it back, unless another published paper of
+        the student in the exam's subject gives it); the student is told; an
+        open re-check of the paper is answered with the reason, accepted.
+        409 `exam_not_published` before publication; 422 `invalid_exam` with
+        no reason or nothing changed.
+      operationId: adminCorrectExamPaper
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answers, status, reason]
+              properties:
+                answers: { type: object, additionalProperties: { type: string } }
+                status: { type: string, enum: [checked, absent, late, annulled] }
+                reason: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: The paper's sitting as it is now
+          content: { application/json: { schema: { $ref: "#/components/schemas/ExamSessionDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/exam-appeals:
+    get:
+      summary: Re-checks students asked for, open first
+      description: Spec 35.6. Open ones first, then the newest; 300 at most.
+      operationId: adminExamAppeals
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The re-checks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [appeals]
+                properties:
+                  appeals: { type: array, items: { $ref: "#/components/schemas/ExamAppeal" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/exam-appeals/{id}/keep:
+    post:
+      summary: Answer a re-check, keeping the result
+      description: |
+        The student reads the answer and is told. A re-check that changes
+        the result is answered by correcting the paper. 409 `appeal_answered`
+        when answered already.
+      operationId: adminKeepExamResult
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [response]
+              properties:
+                response: { type: string, maxLength: 1000 }
+      responses:
+        "204": { description: Answered }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/admin/exam-variants:
     get:
       summary: Tests kept for exams
@@ -5836,7 +5800,7 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
     post:
       summary: Add a topic
-      description: The topics are every branch's, so super admins only (403 otherwise). A name is once per subject.
+      description: The topics are every branch's, so only with the support_topics right (403 otherwise). A name is once per subject.
       operationId: adminAddSupportTopic
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -5861,7 +5825,7 @@ paths:
   /v1/admin/support/topics/{id}:
     put:
       summary: Change a topic, or retire it
-      description: A topic is retired (`active` false), never deleted; requests keep it. Super admins only.
+      description: A topic is retired (`active` false), never deleted; requests keep it. The support_topics right.
       operationId: adminChangeSupportTopic
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6004,10 +5968,13 @@ paths:
 
   /v1/admin/login:
     post:
-      summary: Admin sign-in with HolliHop credentials
+      summary: Admin sign-in, with HolliHop credentials or a SATMAKON account
       description: |
-        HolliHop checks the login and password; then the person must be on
-        the admin access list and not fired. Sets the `mb_admin` cookie.
+        `kind: hollihop` (the default): HolliHop checks the login and
+        password; then the person must be on the admin access list and not
+        fired. `kind: satmakon`: a SATMAKON account's username (any case) and
+        the password set through its setup link (spec 13.2); HolliHop isn't
+        asked. Sets the `mb_admin` cookie.
       operationId: adminLogin
       tags: [admin]
       parameters:
@@ -6027,19 +5994,88 @@ paths:
               schema: { $ref: "#/components/schemas/AdminProfile" }
         "400": { $ref: "#/components/responses/Error" }
         "401":
-          description: "`invalid_credentials` — HolliHop refused the login or password"
+          description: "`invalid_credentials` — HolliHop refused the login or password, or no SATMAKON account has them (or its password isn't set yet)"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "403":
           description: "`not_admin` (right credentials, but no panel access, or fired), `forbidden` (no `X-MakonBook-Admin` header)"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "429":
-          description: "`rate_limited` — 20 attempts per network or 5 per login name in 15 min. `Retry-After` gives seconds."
+          description: "`rate_limited` — 20 attempts per network or 5 per login name (and kind) in 15 min. `Retry-After` gives seconds."
           headers:
             Retry-After: { schema: { type: integer } }
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "503":
           description: "`unavailable` — HolliHop isn't answering"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /v1/admin/setup/check:
+    post:
+      summary: Whom a SATMAKON account's setup link is for
+      description: |
+        No session: the link's token is the proof. The panel opens the link
+        (`/setup#<token>`) and asks this before showing the password form.
+        Shares the sign-in's limit per network.
+      operationId: adminSetupCheck
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSetupInfo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "410":
+          description: "`setup_link_invalid` — no such link, expired (48 hours), or already used"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/setup:
+    post:
+      summary: Set a SATMAKON account's password from its setup link
+      description: |
+        The link stops working, and every session of the account ends (a new
+        link replaces a forgotten password). The password is 10 to 128
+        characters and doesn't contain the username. Then they sign in with
+        `kind: satmakon`.
+      operationId: adminSetup
+      tags: [admin]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, maxLength: 100 }
+                password: { type: string, minLength: 10, maxLength: 128 }
+      responses:
+        "200":
+          description: The password is set (`expires_at` is absent)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSetupInfo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "410":
+          description: "`setup_link_invalid`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`weak_password`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/Error" }
 
   /v1/admin/logout:
     post:
@@ -6258,7 +6294,7 @@ paths:
 
   /v1/admin/data-quality/issues/{id}/merge:
     post:
-      summary: Merge the web account that holds a person's number into them (super admins)
+      summary: Merge the web account that holds a person's number into them (the merge_accounts right)
       description: |
         For an open `self_account_conflict` issue: the person signed up on
         the web with their number before HolliHop had it (or their HolliHop
@@ -6285,7 +6321,11 @@ paths:
 
   /v1/admin/access:
     get:
-      summary: Who can use the admin panel (super admins only)
+      summary: Who can use the admin panel, and as what (the access right)
+      description: |
+        From the top role down (spec 13.1). `can_change` says whether the
+        reader may change or remove each one; `grantable` the roles the reader
+        may give.
       operationId: adminAccessList
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6294,19 +6334,40 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
 
+  /v1/admin/access/history:
+    get:
+      summary: The access list's latest 200 changes, newest first (the access right)
+      operationId: adminAccessHistory
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: Changes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changes]
+                properties:
+                  changes: { type: array, items: { $ref: "#/components/schemas/AdminAccessChange" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+
   /v1/admin/access/{member_type}/{member_id}:
     parameters:
-      - { name: member_type, in: path, required: true, schema: { type: string, enum: [employee, teacher] } }
-      - { name: member_id, in: path, required: true, schema: { type: integer }, description: HolliHop employee or teacher id }
+      - { name: member_type, in: path, required: true, schema: { type: string, enum: [employee, teacher, account] } }
+      - { name: member_id, in: path, required: true, schema: { type: integer }, description: "HolliHop employee or teacher id, or a SATMAKON account's id" }
     put:
-      summary: Make someone a branch admin and/or practice editor, or change that (super admins only)
+      summary: Give someone a role in the panel, or change it (the access right)
       description: |
-        The name comes from HolliHop. An editor needs no branches, but a grant
-        must give at least one branch or `editor`. The panel only manages
-        branch admins and editors:
-        it can't make anyone a super admin, nor change any super admin
-        (another one or yourself) — 403 `super_admin_protected`. Super admins
-        are managed on the server (`makonbook admin grant|revoke`).
+        The name comes from HolliHop (a SATMAKON account's from the account,
+        which `POST /v1/admin/accounts` makes). An admin needs at least one branch; the
+        other roles see every branch and keep none (`office_ids` is ignored).
+        The CEO and the IT moderator give managers, admins, methodists and
+        examiners; a manager gives admins, methodists and examiners. Nobody
+        gives a role above that, changes someone whose role they couldn't give,
+        or changes themselves: 403 `role_protected`, `own_access`. CEOs and IT
+        moderators are made on the server (`makonbook admin grant|revoke`).
       operationId: adminGrantAccess
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6318,28 +6379,32 @@ paths:
           application/json:
             schema:
               type: object
-              required: [office_ids]
+              required: [role]
               properties:
-                super: { type: boolean, const: false, description: "Must be false or absent: super admins are made on the server" }
-                office_ids: { type: array, items: { type: integer }, description: "May be empty for an editor only" }
-                editor: { type: boolean, description: May edit practice tests and questions }
+                role: { $ref: "#/components/schemas/AdminRole" }
+                office_ids: { type: array, items: { type: integer }, description: "An admin's branches, at least one" }
       responses:
         "200": { $ref: "#/components/responses/AccessList" }
-        "400": { $ref: "#/components/responses/Error" }
+        "400":
+          description: "`bad_request`: an unknown role or branch, or an admin without branches"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "401": { $ref: "#/components/responses/Error" }
         "403":
-          description: "`super_admin_protected` (a super admin, or `super: true`), `forbidden` (not a super admin, or no CSRF header)"
+          description: "`role_protected` (a role above the reader's to give, or someone with one), `own_access`, `forbidden` (no access right, or no CSRF header)"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404":
-          description: "`not_found` — no such employee in HolliHop, or teacher in MakonBook"
+          description: "`not_found`: no such employee in HolliHop, or teacher in MakonBook"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "422":
           description: "`fired` in HolliHop"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "503": { $ref: "#/components/responses/Error" }
     delete:
-      summary: Remove a branch admin (super admins only); their sessions end at once
-      description: Super admins can't be removed in the panel (403 `super_admin_protected`), yourself included.
+      summary: Take someone's access away (the access right); their sessions end at once
+      description: |
+        The same limits as giving a role (403 `role_protected`, `own_access`).
+        A SATMAKON account is deleted with its access; its username is free
+        again.
       operationId: adminRevokeAccess
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6351,17 +6416,88 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
+  /v1/admin/accounts:
+    post:
+      summary: Make a SATMAKON account for someone HolliHop doesn't list (the access right)
+      description: |
+        A username and a name, with the role to give (the same limits as
+        `PUT /v1/admin/access/…`: 403 `role_protected`; a CEO or an IT
+        moderator only with `makonbook admin account create`). Answers a
+        one-time setup token, shown once: the panel makes the link
+        `<panel>/setup#<token>` for the reader to pass on; it works for 48
+        hours, and the person chooses their password there (spec 13.2).
+      operationId: adminCreateAccount
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, name, role]
+              properties:
+                username: { type: string, description: "3 to 30: latin letters, digits, '_' or '.', starting with a letter; kept in lower case" }
+                name: { type: string, maxLength: 100 }
+                role: { $ref: "#/components/schemas/AdminRole" }
+                office_ids: { type: array, items: { type: integer }, description: "An admin's branches, at least one" }
+      responses:
+        "201":
+          description: Made, with its role
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSetupLink" }
+        "400":
+          description: "`bad_request`: no name, an unknown role or branch, or an admin without branches"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403":
+          description: "`role_protected`, `forbidden`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "409":
+          description: "`username_taken`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_username`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /v1/admin/accounts/{id}/setup:
+    post:
+      summary: A new setup link for a SATMAKON account (the access right)
+      description: |
+        In place of any earlier link, for a forgotten password: the password,
+        if set, works until the new link is used. Only for an account whose
+        role the reader could give, never their own (403 `role_protected`,
+        `own_access`).
+      operationId: adminNewSetupLink
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The new link's token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminSetupLink" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
   /v1/admin/staff:
     get:
-      summary: Search HolliHop's employees, to give one access (super admins only)
+      summary: Search the teachers and HolliHop's employees, to give one access (the access right)
       operationId: adminFindStaff
       tags: [admin]
       security: [{ adminCookie: [] }]
       parameters:
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 }, description: "Name, phone or email" }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 }, description: "A name; for employees also a phone or email" }
       responses:
         "200":
-          description: Up to 50 employees
+          description: Up to 20 teachers (MakonBook's copy of HolliHop's), then up to 50 employees
           content:
             application/json:
               schema:
@@ -6372,8 +6508,9 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, name, position, fired, offices]
+                      required: [member_type, id, name, position, fired, offices]
                       properties:
+                        member_type: { type: string, enum: [Employee, Teacher] }
                         id: { type: integer }
                         name: { type: string }
                         position: { type: string }
@@ -6386,7 +6523,7 @@ paths:
 
   /v1/admin/practice/tests:
     get:
-      summary: Practice tests and how far their review has come (editors)
+      summary: Practice tests and how far their review has come (the practice right)
       operationId: adminPracticeTests
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6405,7 +6542,7 @@ paths:
 
   /v1/admin/practice/tests/{code}:
     get:
-      summary: One test with its questions in order (editors)
+      summary: One test with its questions in order (the practice right)
       operationId: adminPracticeTest
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6432,7 +6569,7 @@ paths:
 
   /v1/admin/practice/tests/{code}/approval:
     post:
-      summary: Apply the AI's fixes to the test's questions and approve them (editors)
+      summary: Apply the AI's fixes to the test's questions and approve them (the practice right)
       description: |
         An editor's "Apply fix, Save, Approve" for every question of the test
         still in review, in the editor's name. A question nobody has edited
@@ -6479,7 +6616,7 @@ paths:
 
   /v1/admin/practice/questions:
     get:
-      summary: Questions to work on, red first, then yellow, then green (editors)
+      summary: Questions to work on, red first, then yellow, then green (the practice right)
       operationId: adminPracticeQuestions
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6508,7 +6645,7 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
-      summary: A question with its AI reviews and versions (editors)
+      summary: A question with its AI reviews and versions (the practice right)
       operationId: adminPracticeQuestion
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6518,7 +6655,7 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
     put:
-      summary: Save an edit as a new version (editors)
+      summary: Save an edit as a new version (the practice right)
       description: |
         The whole content, plus the version it was made on. An approved
         question goes back to review. Subject and type don't change.
@@ -6549,7 +6686,7 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
-      summary: Approve a question, or take an approval back (editors)
+      summary: Approve a question, or take an approval back (the practice right)
       description: |
         Approves the version the editor saw (a test opens to students once
         all its questions are approved). Approving runs the checks a save
@@ -6618,7 +6755,7 @@ paths:
 
   /v1/admin/practice/taxonomy:
     get:
-      summary: The digital SAT's domains and skills, per subject (editors)
+      summary: The digital SAT's domains and skills, per subject (the practice right)
       operationId: adminPracticeTaxonomy
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6641,7 +6778,7 @@ paths:
 
   /v1/admin/practice/images:
     post:
-      summary: Upload an image for a question (editors)
+      summary: Upload an image for a question (the practice right)
       description: |
         PNG, JPEG, GIF or WebP, at most 5 MB and 6000 px a side; kept in
         MakonBook's database. The answer's `key` goes into the text as
@@ -6680,7 +6817,7 @@ paths:
 
   /v1/admin/practice/reports:
     get:
-      summary: Students' issue reports on questions (any admin)
+      summary: Students' issue reports on questions (the reports right)
       operationId: adminPracticeReports
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -6701,7 +6838,7 @@ paths:
 
   /v1/admin/practice/reports/{id}:
     put:
-      summary: Resolve a report, or open it again (any admin)
+      summary: Resolve a report, or open it again (the reports right)
       description: Resolving keeps who resolved it first and when; opening again clears both.
       operationId: adminSetPracticeReport
       tags: [admin]
@@ -6733,7 +6870,7 @@ paths:
 
   /v1/admin/practice/figures:
     get:
-      summary: A question image, from the bank's R2 bucket or an upload (editors)
+      summary: A question image, from the bank's R2 bucket or an upload (the practice right)
       operationId: adminPracticeFigure
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -7544,6 +7681,482 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
 
+  /v1/admin/sat/stats:
+    get:
+      summary: The teachers' SAT results, for the statistics page
+      description: |
+        Spec 37.7. Each student's best score per subject in the period, counted
+        for its teacher when it reaches the threshold (Math 770 and Reading and
+        Writing 700 by default). A branch admin sees the teachers credited in
+        their branches.
+      operationId: adminSatStats
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SatFrom"
+        - $ref: "#/components/parameters/SatTo"
+        - $ref: "#/components/parameters/SatOffice"
+      responses:
+        "200":
+          description: The statistics
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatOverview" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/teachers/{id}:
+    get:
+      summary: One teacher's SAT results
+      description: Spec 37.7. The teacher's counted results in the period, by sitting, score and group.
+      operationId: adminSatTeacher
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 }, description: HolliHop's teacher id }
+        - $ref: "#/components/parameters/SatFrom"
+        - $ref: "#/components/parameters/SatTo"
+        - $ref: "#/components/parameters/SatOffice"
+      responses:
+        "200":
+          description: The teacher
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatTeacherDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/teachers:
+    get:
+      summary: Find HolliHop teachers by name
+      description: Spec 37.8. For crediting a result, merging a teacher or setting an account's teacher.
+      operationId: adminSatFindTeachers
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Up to 20 teachers, most alike first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [teachers]
+                properties:
+                  teachers: { type: array, items: { $ref: "#/components/schemas/SatTeacherHit" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/portraits:
+    get:
+      summary: The teachers' portraits
+      description: |
+        Spec 37.10. The teachers working now and those with counted results,
+        each with the office's portrait and their own photo. The results_settings right.
+      operationId: adminSatPortraits
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The teachers
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatPortraits" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/portraits/{id}:
+    put:
+      summary: Set a teacher's portrait
+      description: |
+        Spec 37.10. The picture is the raw body (JPEG, PNG or WebP, at most
+        512 KB and 4096 pixels a side); its bytes decide what it is. A
+        teacher merged into another gives it to that one. The old portrait
+        is deleted; the new one has a new URL.
+      operationId: adminSatSetPortrait
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 }, description: HolliHop's teacher id }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        "200":
+          description: The teachers, as GET answers
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatPortraits" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413":
+          description: "`photo_too_large`: over 512 KB"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_photo`: not a JPEG, PNG or WebP image that decodes, or over 4096 pixels a side"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      summary: Remove a teacher's portrait
+      operationId: adminSatRemovePortrait
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      responses:
+        "200":
+          description: The teachers, as GET answers
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatPortraits" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/photos/{id}:
+    get:
+      summary: A teacher's portrait or photo
+      operationId: adminSatPhoto
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results:
+    get:
+      summary: The results, to check
+      description: |
+        Spec 37.8. Newest sitting first, 50 a page (from 0). Someone kept to
+        branches sees the results credited in them; results with no credit
+        yet only those who see every branch.
+      operationId: adminSatResults
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [counted, review, not_ours, rejected] } }
+        - { name: q, in: query, schema: { type: string }, description: A part of the name on the certificate or in HolliHop }
+        - { name: page, in: query, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: A page
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatPage" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results/{id}:
+    get:
+      summary: One result in full
+      description: With the students offered for it, and every message it was sent in.
+      operationId: adminSatResult
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SatResultID"
+      responses:
+        "200":
+          description: The result
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatResultDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results/{id}/file:
+    get:
+      summary: The certificate's file
+      description: The PDF or picture as it was sent, shown in place (sandboxed).
+      operationId: adminSatResultFile
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/SatResultID"
+      responses:
+        "200":
+          description: The file
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results/{id}/student:
+    put:
+      summary: Choose the result's student
+      description: |
+        Spec 37.8. The student's teachers are worked out again from HolliHop,
+        and the name is remembered for this student: the same name on a later
+        certificate goes to them.
+      operationId: adminSatSetStudent
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - $ref: "#/components/parameters/SatResultID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [student_id]
+              properties:
+                student_id: { type: integer, format: int32, description: HolliHop's ClientId }
+      responses:
+        "200":
+          description: The result
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatResultDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results/{id}/credits/{subject}:
+    put:
+      summary: Credit a subject to a teacher by hand
+      description: Spec 37.8. null takes the credit away. A credit set by hand stays when the result is matched again.
+      operationId: adminSatSetCredit
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - $ref: "#/components/parameters/SatResultID"
+        - { name: subject, in: path, required: true, schema: { type: string, enum: [math, english] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teacher_id]
+              properties:
+                teacher_id: { type: [integer, "null"], format: int32 }
+      responses:
+        "200":
+          description: The result
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatResultDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/results/{id}/status:
+    put:
+      summary: Set a result's status by hand
+      description: Spec 37.8. Counting it, setting it aside (rejected, with why), or not ours.
+      operationId: adminSatSetStatus
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - $ref: "#/components/parameters/SatResultID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [counted, review, not_ours, rejected] }
+                note: { type: string }
+      responses:
+        "200":
+          description: The result
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatResultDetail" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/students:
+    get:
+      summary: Find HolliHop students by name
+      description: Spec 37.8. With whether each studied before the day given, and who taught them.
+      operationId: adminSatFindStudents
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: At least 2 letters }
+        - { name: date, in: query, schema: { type: string, format: date }, description: The sitting; today when left out }
+      responses:
+        "200":
+          description: Up to 20 students, most alike first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [students]
+                properties:
+                  students: { type: array, items: { $ref: "#/components/schemas/SatCandidate" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/settings:
+    get:
+      summary: The results' settings
+      description: >-
+        The thresholds, the teachers merged into others, and the Telegram accounts results come from with their teachers.
+        This and the other calls that name HolliHop's students or teachers answer 503 hollihop_loading (with Retry-After)
+        while HolliHop is still being read, a minute or two after the API starts: ask again.
+      operationId: adminSatSettings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/settings/thresholds:
+    put:
+      summary: Set the thresholds (the results_settings right)
+      description: The scores a subject needs to count for its teacher, 200 to 800 in tens. The statistics follow at once.
+      operationId: adminSatSaveThresholds
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SatThresholds" } } }
+      responses:
+        "200":
+          description: The settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/merges/{id}:
+    put:
+      summary: Count one HolliHop teacher as another (the results_settings right)
+      description: For a teacher HolliHop has twice. The statistics show the two as one.
+      operationId: adminSatMerge
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [into_id]
+              properties:
+                into_id: { type: integer, format: int32 }
+      responses:
+        "200":
+          description: The settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Count a merged teacher on their own again (the results_settings right)
+      operationId: adminSatUnmerge
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      responses:
+        "200":
+          description: The settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/senders/{id}:
+    put:
+      summary: Set a Telegram account's teacher (the results_settings right)
+      description: |
+        Spec 37.6. Whose results the account posts: a picture with no name in
+        the group's history is credited to them. learn true forgets the
+        choice and works it out from the account's results again. The
+        account's pictures with no name that no person decided follow at
+        once (and other accounts', when their teachers are worked out again).
+      operationId: adminSatSetSender
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 }, description: The Telegram account's id }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [teacher_id, learn]
+              properties:
+                teacher_id: { type: [integer, "null"], format: int32 }
+                learn: { type: boolean }
+      responses:
+        "200":
+          description: The settings, with how many results changed
+          content: { application/json: { schema: { $ref: "#/components/schemas/SatSenderChange" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/sat/rematch:
+    post:
+      summary: Start Match again (the results_settings right)
+      description: >-
+        The results to review, the ones not ours and the online ones, with HolliHop read afresh; those a person settled
+        stay. It runs in the background (a few hundred results take longer than a request may last): this starts it, or
+        answers the one under way, and GET says how far it has come.
+      operationId: adminSatRematch
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      responses:
+        "202":
+          description: The run, just started or under way
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatRematch" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    get:
+      summary: How Match again is going (the results_settings right)
+      description: The latest Match again since the API started (`idle` when none). Ask every second or two while it runs.
+      operationId: adminSatRematchStatus
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The latest run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SatRematch" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/school:
+    get:
+      summary: The school's statistics (the school right)
+      description: |
+        Spec 38. The school as HolliHop keeps it: who studies now, who came, stayed and left, the teachers and their
+        academic hours (90 minutes each), branch by branch, a year against the same days of the year before. HolliHop
+        is read in the background about once an hour (`as_of` says when); until the first read ends this answers 503
+        hollihop_loading with Retry-After. HolliHop keeps no history of statuses: the students who came are counted by
+        what they are now, and the day someone stopped is the end of their last group or the day their card last
+        changed, whichever came first.
+      operationId: adminSchoolStats
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: year, in: query, schema: { type: integer }, description: "The year (one of `years`); this one by default" }
+        - { name: office, in: query, schema: { type: integer, format: int32 }, description: One branch (HolliHop's office id) }
+      responses:
+        "200":
+          description: The statistics
+          content: { application/json: { schema: { $ref: "#/components/schemas/SchoolStats" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearer:
@@ -7701,16 +8314,66 @@ components:
 
     AdminAccess:
       type: object
-      required: [member_type, member_id, name, super, editor, offices, granted_at, last_login_at]
+      required: [member_type, member_id, name, role, offices, granted_at, last_login_at, can_change]
       properties:
-        member_type: { type: string, enum: [Employee, Teacher] }
+        member_type: { type: string, enum: [Employee, Teacher, Account], description: "HolliHop's two, or a SATMAKON account (spec 13.2)" }
         member_id: { type: integer }
         name: { type: string }
-        super: { type: boolean }
-        editor: { type: boolean, description: May edit practice content (super admins may anyway) }
-        offices: { type: array, items: { $ref: "#/components/schemas/Office" }, description: Empty for super admins and editors only }
+        role: { $ref: "#/components/schemas/AdminRole" }
+        offices: { type: array, items: { $ref: "#/components/schemas/Office" }, description: "An admin's branches; empty for the other roles, which see all" }
         granted_at: { type: string, format: date-time }
         last_login_at: { type: [string, "null"], format: date-time }
+        can_change: { type: boolean, description: "The reader may change or remove them: not themselves, and only a role the reader may give" }
+        username: { type: string, description: "A SATMAKON account's only" }
+        password_set: { type: boolean, description: "A SATMAKON account's only: its setup link was used" }
+        setup_expires_at: { type: string, format: date-time, description: "A SATMAKON account's only, while it has a setup link that works or expired unused" }
+
+    AdminSetupLink:
+      type: object
+      required: [member_id, username, name, token, expires_at]
+      properties:
+        member_id: { type: integer, description: "The account's id (member_type Account)" }
+        username: { type: string }
+        name: { type: string }
+        token: { type: string, description: "The one-time token; the link is <panel>/setup#<token>" }
+        expires_at: { type: string, format: date-time }
+
+    AdminSetupInfo:
+      type: object
+      required: [username, name]
+      properties:
+        username: { type: string }
+        name: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    AdminAccessChange:
+      type: object
+      required: [at, by, member_type, member_id, name, role_before, role_after, offices_before, offices_after]
+      properties:
+        at: { type: string, format: date-time }
+        by: { type: string, description: "Who changed it; empty for the server command" }
+        member_type: { type: string, enum: [Employee, Teacher, Account] }
+        member_id: { type: integer }
+        name: { type: string }
+        role_before: { oneOf: [{ $ref: "#/components/schemas/AdminRole" }, { type: "null" }], description: "null: they had no access" }
+        role_after: { oneOf: [{ $ref: "#/components/schemas/AdminRole" }, { type: "null" }], description: "null: access taken away" }
+        offices_before: { type: array, items: { $ref: "#/components/schemas/Office" } }
+        offices_after: { type: array, items: { $ref: "#/components/schemas/Office" } }
+
+    AdminRole:
+      type: string
+      enum: [ceo, it, manager, admin, methodist, examiner]
+      description: |
+        One a person (spec 13.1). ceo and it: every right (made on the server
+        only); manager: everything but the exams and the Arena; admin: the
+        attendance, HolliHop, support and parents of their branches;
+        methodist: practice content, issue reports, support teachers and
+        topics; examiner: the mid-term and final exams.
+
+    AdminRight:
+      type: string
+      enum: [school, results, results_settings, activity, attendance, hollihop, merge_accounts, rating, exams, support, support_lessons, support_topics, parents, practice, reports, arena, access]
+      description: What the panel lets someone see or do; every admin route needs one (else 403 `forbidden`).
 
     PracticeTestSummary:
       type: object
@@ -7752,7 +8415,7 @@ components:
 
     ExamCounts:
       type: object
-      required: [seats, pending, entered, checked, absent, late, annulled]
+      required: [seats, pending, entered, checked, absent, late, annulled, appeals]
       properties:
         seats: { type: integer }
         pending: { type: integer }
@@ -7761,6 +8424,7 @@ components:
         absent: { type: integer }
         late: { type: integer }
         annulled: { type: integer }
+        appeals: { type: integer, description: Re-checks waiting for an answer }
 
     ExamPerson:
       type: object
@@ -7792,7 +8456,7 @@ components:
         minutes: { type: integer }
         room: { type: string }
         teacher:
-          description: Keeps the room and checks every paper
+          description: The teacher in the room (teachers don't see the papers)
           oneOf: [{ $ref: "#/components/schemas/ExamPerson" }, { type: "null" }]
         publish_at: { type: [string, "null"], format: date-time, description: A scheduled publication }
         published_at: { type: [string, "null"], format: date-time }
@@ -7846,7 +8510,7 @@ components:
 
     ExamSeat:
       type: object
-      required: [id, student, group, answers, status, reason, entered, result, entered_by, entered_at, checked_by, checked_at]
+      required: [id, student, group, answers, marks, status, reason, entered, result, entered_by, entered_at, checked_by, checked_at, appeal]
       properties:
         id: { type: integer, format: int64 }
         student:
@@ -7863,6 +8527,7 @@ components:
             id: { type: integer }
             name: { type: string }
         answers: { type: object, additionalProperties: { type: string }, description: "By question number: {\"1\": \"B\"}" }
+        marks: { type: array, items: { type: string, enum: [right, wrong, skipped] }, description: "By question; empty until the sitting is over" }
         status: { $ref: "#/components/schemas/ExamSeatStatus" }
         reason: { type: string }
         entered: { type: boolean, description: The answers were typed }
@@ -7873,6 +8538,43 @@ components:
         entered_at: { type: [string, "null"], format: date-time }
         checked_by: { type: [string, "null"] }
         checked_at: { type: [string, "null"], format: date-time }
+        appeal:
+          description: The student's re-check, if they asked for one
+          oneOf: [{ $ref: "#/components/schemas/ExamSeatAppeal" }, { type: "null" }]
+
+    ExamSeatAppeal:
+      type: object
+      required: [id, reason, status, response, resolved_by, created_at, resolved_at]
+      properties:
+        id: { type: integer, format: int64 }
+        reason: { type: string }
+        status: { type: string, enum: [open, accepted, rejected] }
+        response: { type: string }
+        resolved_by: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+
+    ExamChange:
+      type: object
+      required: [seat_id, field, old, new, reason, by, at]
+      properties:
+        seat_id: { type: integer, format: int64 }
+        field: { type: string, description: "A question's number, or status" }
+        old: { type: string }
+        new: { type: string }
+        reason: { type: string }
+        by: { type: string }
+        at: { type: string, format: date-time }
+
+    ExamKeyItem:
+      type: object
+      required: [number, module, type, correct, accepted]
+      properties:
+        number: { type: integer }
+        module: { type: integer, description: "1 or 2: where the question is on the paper" }
+        type: { type: string, enum: [mcq, grid_in] }
+        correct: { type: [string, "null"], description: "The letter, for mcq" }
+        accepted: { type: array, items: { type: string }, description: "Every accepted form, for grid-in" }
 
     ExamCandidate:
       type: object
@@ -7890,11 +8592,14 @@ components:
       allOf:
         - $ref: "#/components/schemas/ExamSession"
         - type: object
-          required: [exam, questions, seats, candidates]
+          required: [exam, questions, open, key, seats, changes, candidates]
           properties:
             exam: { $ref: "#/components/schemas/ExamRef" }
             questions: { type: integer }
+            open: { type: boolean, description: "The sheet takes answers: over and not published" }
+            key: { type: array, items: { $ref: "#/components/schemas/ExamKeyItem" }, description: "Empty until the sitting is over" }
             seats: { type: array, items: { $ref: "#/components/schemas/ExamSeat" } }
+            changes: { type: array, items: { $ref: "#/components/schemas/ExamChange" }, description: "The journal, newest first" }
             candidates: { type: array, items: { $ref: "#/components/schemas/ExamCandidate" }, description: "A retake: who may be added, absent and late first" }
 
     ExamVariantSubject:
@@ -7933,60 +8638,9 @@ components:
         teachers: { type: array, items: { $ref: "#/components/schemas/ExamPerson" } }
         variants: { type: array, items: { $ref: "#/components/schemas/ExamVariant" } }
 
-    TeacherExamSession:
-      allOf:
-        - $ref: "#/components/schemas/ExamSession"
-        - type: object
-          required: [exam, keeper, mine, open]
-          properties:
-            exam: { $ref: "#/components/schemas/ExamRef" }
-            keeper: { type: boolean, description: "Keeps the room: every paper is theirs" }
-            mine: { $ref: "#/components/schemas/ExamCounts" }
-            open: { type: boolean, description: "The sheet takes answers: over and not published" }
-
-    ExamKeyItem:
+    ExamAppeal:
       type: object
-      required: [number, type, correct, accepted]
-      properties:
-        number: { type: integer }
-        type: { type: string, enum: [mcq, grid_in] }
-        correct: { type: [string, "null"], description: "The letter, for mcq" }
-        accepted: { type: array, items: { type: string }, description: "Every accepted form, for grid-in" }
-
-    ExamSheet:
-      allOf:
-        - $ref: "#/components/schemas/TeacherExamSession"
-        - type: object
-          required: [questions, key, seats, changes]
-          properties:
-            questions: { type: integer }
-            key: { type: array, items: { $ref: "#/components/schemas/ExamKeyItem" }, description: "Empty until the sitting is over" }
-            seats:
-              type: array
-              items:
-                allOf:
-                  - $ref: "#/components/schemas/ExamSeat"
-                  - type: object
-                    required: [marks]
-                    properties:
-                      marks: { type: array, items: { type: string, enum: [right, wrong, skipped] } }
-            changes:
-              type: array
-              items:
-                type: object
-                required: [seat_id, field, old, new, reason, by, at]
-                properties:
-                  seat_id: { type: integer, format: int64 }
-                  field: { type: string, description: "A question's number, or status" }
-                  old: { type: string }
-                  new: { type: string }
-                  reason: { type: string }
-                  by: { type: string }
-                  at: { type: string, format: date-time }
-
-    TeacherExamAppeal:
-      type: object
-      required: [id, seat_id, session_id, student, group_name, exam, subject, retake, result, reason, status, response, resolved_by, created_at, resolved_at]
+      required: [id, seat_id, session_id, student, group_name, exam, subject, retake, starts_at, result, reason, status, response, resolved_by, created_at, resolved_at]
       properties:
         id: { type: integer, format: int64 }
         seat_id: { type: integer, format: int64 }
@@ -8002,6 +8656,7 @@ components:
         exam: { $ref: "#/components/schemas/ExamRef" }
         subject: { type: string, enum: [english, math] }
         retake: { type: boolean }
+        starts_at: { type: string, format: date-time, description: The sitting's start }
         result: { oneOf: [{ $ref: "#/components/schemas/ExamResult" }, { type: "null" }] }
         reason: { type: string }
         status: { type: string, enum: [open, accepted, rejected] }
@@ -9806,7 +10461,7 @@ components:
         behavior: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
     RatingRules:
       type: object
-      description: The rating's rules as they are now (super admins change them, spec 29.6)
+      description: The rating's rules as they are now (the rating right changes them, spec 29.6)
       required: [alpha, min_ratings, min_groups, top, edit_days, required_per_week, fine_uzs]
       properties:
         alpha: { type: number, description: "The weight of the newest rating in a group's month figure" }
@@ -10483,7 +11138,7 @@ components:
                 required: [version, source, created_by, created_at, content]
                 properties:
                   version: { type: integer }
-                  source: { type: string, enum: [import, ai_fix, group, editor, draft], description: "ai_fix: the fix the AI review proposed, applied to a question it approved; group: a fix the review group approved; draft: a question added with `makonbook practice add`, written outside the AI review" }
+                  source: { type: string, enum: [import, ai_fix, group, editor, draft, report_fix], description: "ai_fix: the fix the AI review proposed, applied to a question it approved; group: a fix the review group approved; draft: a question added with `makonbook practice add`, written outside the AI review; report_fix: the AI's fix of a student's report that the teachers' group found genuine (spec 9.6)" }
                   created_by: { type: [string, "null"] }
                   created_at: { type: string, format: date-time }
                   content: { type: object }
@@ -10508,21 +11163,23 @@ components:
       type: object
       required: [login, password]
       properties:
-        login: { type: string, maxLength: 100, description: HolliHop login }
+        kind: { type: string, enum: [hollihop, satmakon], default: hollihop, description: "hollihop: a HolliHop login; satmakon: a SATMAKON account's username" }
+        login: { type: string, maxLength: 100, description: "HolliHop login, or a SATMAKON account's username" }
         password: { type: string, maxLength: 256 }
 
     AdminProfile:
       type: object
-      required: [name, member_type, member_id, super, editor, offices]
+      required: [name, member_type, member_id, role, rights, all_branches, offices]
       properties:
         name: { type: string }
-        member_type: { type: string, enum: [Employee, Teacher], description: As HolliHop reports it }
+        member_type: { type: string, enum: [Employee, Teacher, Account], description: "As HolliHop reports it, or Account for a SATMAKON account" }
         member_id: { type: integer, description: HolliHop employee or teacher id }
-        super: { type: boolean, description: Sees every branch and manages the access list }
-        editor: { type: boolean, description: "May edit practice tests (true for super admins)" }
+        role: { $ref: "#/components/schemas/AdminRole" }
+        rights: { type: array, items: { $ref: "#/components/schemas/AdminRight" }, description: "What the role may see and do, in the panel's order" }
+        all_branches: { type: boolean, description: "Sees every branch (every role but admin)" }
         offices:
           type: array
-          description: The branches this admin can see (all of them, for a super admin).
+          description: The branches they can see (all of them but for an admin).
           items: { $ref: "#/components/schemas/Office" }
 
     Office:
@@ -10790,7 +11447,8 @@ components:
                 - edit_window_closed
                 - not_admin
                 - set_by_admin
-                - super_admin_protected
+                - role_protected
+                - own_access
                 - fired
                 - version_conflict
                 - invalid_question
@@ -11600,6 +12258,597 @@ components:
         round_at: { type: [string, "null"], format: date-time }
         match_id: { type: [string, "null"], format: uuid, description: The reader's tie has started }
 
+    SatThresholds:
+      type: object
+      required: [math, english]
+      properties:
+        math: { type: integer, description: Math needs this to count (770 by default) }
+        english: { type: integer, description: Reading and Writing needs this (700 by default) }
+    SatOverview:
+      type: object
+      required: [thresholds, totals, teachers, sittings, branches, scores, top, offices, review, statuses, bands, compare, years]
+      properties:
+        thresholds: { $ref: "#/components/schemas/SatThresholds" }
+        totals: { $ref: "#/components/schemas/SatTotals" }
+        teachers: { type: array, items: { $ref: "#/components/schemas/SatTeacherRow" } }
+        sittings: { type: array, items: { $ref: "#/components/schemas/SatSitting" } }
+        branches:
+          type: array
+          items:
+            type: object
+            required: [id, name, math, english, before]
+            properties:
+              id: { type: integer, format: int32 }
+              name: { type: string }
+              math: { type: integer }
+              english: { type: integer }
+              before: { type: [integer, "null"], description: Math and English counted in the comparison period (null without one) }
+        scores: { $ref: "#/components/schemas/SatScores" }
+        top:
+          type: array
+          description: The best results, highest total first
+          items:
+            type: object
+            required: [result_id, student, date, total, reading_writing, math, teachers, taught]
+            properties:
+              result_id: { type: integer, format: int64 }
+              student: { type: string }
+              date: { type: string, format: date }
+              total: { type: integer }
+              reading_writing: { type: integer }
+              math: { type: integer }
+              teachers: { type: array, items: { type: string } }
+              taught:
+                type: array
+                description: Each subject counted (Reading and Writing first) and its teacher, with their picture
+                items:
+                  type: object
+                  required: [subject, id, name, photo_url]
+                  properties:
+                    subject: { type: string, enum: [english, math] }
+                    id: { type: integer, format: int32 }
+                    name: { type: string }
+                    photo_url: { type: [string, "null"], description: "The office's portrait, else the teacher's own photo, on the admin panel's origin" }
+        offices:
+          type: array
+          description: The branches results came from, for the filter
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: integer, format: int32 }
+              name: { type: string }
+        review: { type: integer, description: Results waiting for a person }
+        statuses: { type: object, additionalProperties: { type: integer } }
+        bands: { $ref: "#/components/schemas/SatBands" }
+        compare:
+          description: |
+            The same days a year earlier, when the period has both ends at
+            most a year apart; else null.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [from, to, totals, bands]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                totals: { $ref: "#/components/schemas/SatTotals" }
+                bands: { $ref: "#/components/schemas/SatBands" }
+        years:
+          type: array
+          description: Each calendar year's figures, oldest first (the branch chosen, any dates)
+          items:
+            type: object
+            required: [year, students, math, english, perfect, top, average]
+            properties:
+              year: { type: integer }
+              students: { type: integer, description: Students with a result of ours }
+              math: { type: integer, description: Math counted (at or above the threshold) }
+              english: { type: integer }
+              perfect: { type: integer }
+              top: { type: integer, description: Students whose best total is 1500 or more }
+              average: { type: integer, description: The average of the students' best totals }
+    SatTotals:
+      type: object
+      required: [results, students, math, english, teachers, perfect]
+      properties:
+        results: { type: integer, description: Sittings with a subject counted }
+        students: { type: integer, description: Students with a subject counted }
+        math: { type: integer }
+        english: { type: integer }
+        teachers: { type: integer }
+        perfect: { type: integer, description: 800s in either subject }
+    SatBands:
+      type: object
+      description: |
+        Every student with a result of ours in the period (thresholds or
+        not), by their best total, and by their best score in each section
+        their teacher was credited for. Highest band first.
+      required: [students, average, total, math, english]
+      properties:
+        students: { type: integer }
+        average: { type: integer, description: The average of their best totals }
+        total: { type: array, items: { $ref: "#/components/schemas/SatBand" }, description: "1500-1600, 1400-1490 and so on down to 1000-1090, then 400-990" }
+        math: { type: array, items: { $ref: "#/components/schemas/SatBand" }, description: "800, 750-790, 700-740, 650-690, 600-640, then 200-590" }
+        english: { type: array, items: { $ref: "#/components/schemas/SatBand" } }
+    SatBand:
+      type: object
+      required: [from, to, count]
+      properties:
+        from: { type: integer }
+        to: { type: integer }
+        count: { type: integer }
+    SatPortrait:
+      type: object
+      required: [id, name, employed, credited, portrait_url, photo_url]
+      properties:
+        id: { type: integer, format: int32, description: HolliHop's teacher id }
+        name: { type: string }
+        employed: { type: boolean }
+        credited: { type: boolean, description: Has counted results }
+        portrait_url: { type: [string, "null"], description: The office's portrait, on the admin panel's origin }
+        photo_url: { type: [string, "null"], description: The teacher's own account photo, on the admin panel's origin }
+    SatPortraits:
+      type: object
+      required: [teachers]
+      properties:
+        teachers: { type: array, items: { $ref: "#/components/schemas/SatPortrait" } }
+    SatTeacherRow:
+      type: object
+      required: [id, name, photo_url, employed, math, english, total, best, average, perfect, offices, last, trend, before]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        photo_url: { type: [string, "null"], description: "The office's portrait (spec 37.10), else the teacher's own photo" }
+        employed: { type: boolean, description: In the school's teachers now }
+        math: { type: integer }
+        english: { type: integer }
+        total: { type: integer }
+        best: { type: integer }
+        average: { type: number }
+        perfect: { type: integer }
+        offices: { type: array, items: { type: string } }
+        last: { type: string, description: The latest sitting counted (a date) }
+        trend: { type: array, items: { type: integer }, description: Counted per sitting, in the order of sittings }
+        before: { type: [integer, "null"], description: Total in the comparison period (the statistics page when it compares; else null) }
+    SatSitting:
+      type: object
+      required: [date, math, english]
+      properties:
+        date: { type: string, format: date }
+        math: { type: integer }
+        english: { type: integer }
+    SatScores:
+      type: object
+      required: [math, english]
+      properties:
+        math: { type: array, items: { $ref: "#/components/schemas/SatBucket" } }
+        english: { type: array, items: { $ref: "#/components/schemas/SatBucket" } }
+    SatBucket:
+      type: object
+      required: [score, count]
+      properties:
+        score: { type: integer }
+        count: { type: integer }
+    SatTeacherDetail:
+      type: object
+      required: [thresholds, teacher, sittings, scores, results, groups]
+      properties:
+        thresholds: { $ref: "#/components/schemas/SatThresholds" }
+        teacher: { $ref: "#/components/schemas/SatTeacherRow" }
+        sittings: { type: array, items: { $ref: "#/components/schemas/SatSitting" } }
+        scores: { $ref: "#/components/schemas/SatScores" }
+        results:
+          type: array
+          items:
+            type: object
+            required: [result_id, student, subject, score, total, date, group, office, kind]
+            properties:
+              result_id: { type: integer, format: int64 }
+              student: { type: string }
+              subject: { type: string, enum: [math, english] }
+              score: { type: integer }
+              total: { type: integer }
+              date: { type: string, format: date }
+              group: { type: string }
+              office: { type: string }
+              kind: { type: string, enum: [pdf, picture] }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [name, math, english]
+            properties:
+              name: { type: string }
+              math: { type: integer }
+              english: { type: integer }
+    SatTeacherHit:
+      type: object
+      required: [id, name, employed, subject]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        employed: { type: boolean }
+        subject: { type: string, description: Their usual subject, math or english; empty when unclear }
+    SatCredit:
+      type: object
+      required: [subject, score, reaches, teacher_id, teacher_name, group_name, office_name, manual]
+      properties:
+        subject: { type: string, enum: [math, english] }
+        score: { type: integer }
+        reaches: { type: boolean, description: At or above the threshold }
+        teacher_id: { type: [integer, "null"], format: int32, description: null when HolliHop names none (or there is no group) }
+        teacher_name: { type: string }
+        group_name: { type: string }
+        office_name: { type: string }
+        manual: { type: boolean, description: Set by a person }
+    SatResult:
+      type: object
+      required: [id, kind, validity, paper_name, student_id, student_name, test_date, total, reading_writing, math, status, note,
+        match, match_why, credits, reviewed_by, created_at, has_file]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [pdf, picture] }
+        validity: { type: string, enum: [original, resaved, inconsistent, picture] }
+        paper_name: { type: string, description: The name on the certificate; empty when it shows none }
+        student_id: { type: [integer, "null"], format: int32 }
+        student_name: { type: string, description: As HolliHop has it }
+        test_date: { type: string, format: date }
+        total: { type: integer, description: 0 when the picture doesn't show it }
+        reading_writing: { type: integer }
+        math: { type: integer }
+        status: { type: string, enum: [counted, review, not_ours, rejected] }
+        note: { type: string }
+        match:
+          type: string
+          enum: [matched, unclear, later, unknown, person, sender, online]
+          description: online is a student HolliHop doesn't have in a group before the test (no such name, nobody alike enough, or only one who joined after it), counted for the teacher of the account that sent it (spec 37.4).
+        match_why: { type: string }
+        credits: { type: array, items: { $ref: "#/components/schemas/SatCredit" } }
+        reviewed_by: { type: string }
+        created_at: { type: string, format: date-time }
+        has_file: { type: boolean }
+    SatPage:
+      type: object
+      required: [results, total, statuses]
+      properties:
+        results: { type: array, items: { $ref: "#/components/schemas/SatResult" } }
+        total: { type: integer }
+        statuses: { type: object, additionalProperties: { type: integer } }
+    SatCandidate:
+      type: object
+      required: [id, name, score, studied, credits]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        score: { type: number, description: How alike the name is, 0 to 1 }
+        studied: { type: boolean, description: In a group before the test }
+        credits:
+          type: array
+          items:
+            type: object
+            required: [subject, teacher_id, teacher_name, group_name, office_name]
+            properties:
+              subject: { type: string, enum: [math, english] }
+              teacher_id: { type: integer, format: int32 }
+              teacher_name: { type: string }
+              group_name: { type: string }
+              office_name: { type: string }
+    SatResultDetail:
+      allOf:
+        - $ref: "#/components/schemas/SatResult"
+        - type: object
+          required: [locator, source, problems, match_score, candidates, posts, reviewed_at]
+          properties:
+            locator: { type: string }
+            source: { type: string, enum: [telegram, import] }
+            problems: { type: array, items: { type: string } }
+            match_score: { type: [number, "null"] }
+            candidates: { type: array, items: { $ref: "#/components/schemas/SatCandidate" } }
+            posts:
+              type: array
+              items:
+                type: object
+                required: [id, source, topic, sender_name, caption, posted_at, outcome, link]
+                properties:
+                  id: { type: integer, format: int64 }
+                  source: { type: string, enum: [telegram, import] }
+                  topic: { type: string }
+                  sender_name: { type: string }
+                  caption: { type: string }
+                  posted_at: { type: string, format: date-time }
+                  outcome: { type: string, enum: [new, again, better, unreadable] }
+                  link: { type: string, description: The message in Telegram; empty when it can't be opened }
+            reviewed_at: { type: [string, "null"], format: date-time }
+    SatSenderChange:
+      allOf:
+        - { $ref: "#/components/schemas/SatSettings" }
+        - type: object
+          required: [changed]
+          properties:
+            changed: { type: integer, description: "Results whose status or credited teacher changed with it" }
+
+    SatSettings:
+      type: object
+      required: [thresholds, updated_by, merges, senders, bot]
+      properties:
+        bot: { $ref: "#/components/schemas/SatBot" }
+        thresholds: { $ref: "#/components/schemas/SatThresholds" }
+        updated_by: { type: string }
+        merges:
+          type: array
+          items:
+            type: object
+            required: [teacher_id, teacher_name, into_id, into_name, set_by]
+            properties:
+              teacher_id: { type: integer, format: int32 }
+              teacher_name: { type: string }
+              into_id: { type: integer, format: int32 }
+              into_name: { type: string }
+              set_by: { type: string }
+        senders:
+          type: array
+          items:
+            type: object
+            required: [telegram_id, name, teacher_id, teacher_name, learned, posts]
+            properties:
+              telegram_id: { type: integer, format: int64 }
+              name: { type: string }
+              teacher_id: { type: [integer, "null"], format: int32 }
+              teacher_name: { type: string }
+              learned: { type: boolean, description: Worked out from the account's results, not set by a person }
+              posts: { type: integer }
+    SatRematch:
+      type: object
+      description: >-
+        A Match again in the background: `reading` HolliHop, then `matching` the results one by one (`done` of
+        `total`, `changed` so far), then `done`, or `failed` with `problem` in words (the results already settled
+        stay; starting again carries on). `idle` when none ran since the API started.
+      required: [state, done, total, changed, problem, started_at, finished_at]
+      properties:
+        state: { type: string, enum: [idle, reading, matching, done, failed] }
+        done: { type: integer }
+        total: { type: integer }
+        changed: { type: integer }
+        problem: { type: string }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    SatBot:
+      type: object
+      description: The results bot's health (spec 37.5), as it last wrote it down.
+      required: [state, username, member, reads_all, problem, started_at, seen_at, report_at]
+      properties:
+        state:
+          type: string
+          enum: [off, stopped, trouble, ok]
+          description: >-
+            off: it has never written down anything (no token, or its container doesn't run); stopped: not
+            heard from for three minutes; trouble: running, and problem says what stops it; ok.
+        username: { type: string, description: "The bot's @username, without the @" }
+        member: { type: string, description: "Its place in the group: creator, administrator, member, restricted, left, kicked" }
+        reads_all: { type: boolean, description: Group Privacy is off (an admin reads every message anyway) }
+        problem: { type: string, description: What stops it reading the group or answering, in words; empty if nothing }
+        started_at: { type: [string, "null"], format: date-time }
+        seen_at: { type: [string, "null"], format: date-time, description: When it last got through to Telegram }
+        report_at: { type: [string, "null"], format: date-time, description: When it last read a report }
+    SchoolStats:
+      type: object
+      description: >-
+        Spec 38. Hours are academic hours (`hour_minutes`). With `office`, every figure is that branch's but
+        `branches`, which has them all. `period` is the year so far (the whole of an earlier year) and `before` the same
+        days of the year before.
+      required: [as_of, today, year, years, office, offices, hour_minutes, now, period, before, months, cohorts, branches,
+        teachers, courses, learning_types, sources, timetable, lead_statuses]
+      properties:
+        as_of: { type: string, format: date-time, description: When HolliHop was read }
+        today: { type: string, format: date }
+        year: { type: integer }
+        years: { type: array, items: { type: integer }, description: The years HolliHop has students for, this one last }
+        office: { type: integer, format: int32, description: The branch shown; 0 for the whole school }
+        offices: { type: array, items: { $ref: "#/components/schemas/SchoolOffice" } }
+        hour_minutes: { type: integer, description: Minutes in an academic hour (90) }
+        now: { $ref: "#/components/schemas/SchoolNow" }
+        period: { $ref: "#/components/schemas/SchoolPeriod" }
+        before: { $ref: "#/components/schemas/SchoolPeriod" }
+        months:
+          type: array
+          description: January to December; `this` is null for months still to come, `last` for months before HolliHop has anything
+          items:
+            type: object
+            required: [month, this, last]
+            properties:
+              month: { type: integer }
+              this: { oneOf: [{ $ref: "#/components/schemas/SchoolMonth" }, { type: "null" }] }
+              last: { oneOf: [{ $ref: "#/components/schemas/SchoolMonth" }, { type: "null" }] }
+        cohorts:
+          type: array
+          description: The students who came each month of the two years, by what they are now
+          items:
+            type: object
+            required: [month, new, studying, finished, paused, left, trial_left]
+            properties:
+              month: { type: string, description: "2026-03" }
+              new: { type: integer }
+              studying: { type: integer }
+              finished: { type: integer }
+              paused: { type: integer }
+              left: { type: integer }
+              trial_left: { type: integer }
+        branches: { type: array, items: { $ref: "#/components/schemas/SchoolBranch" } }
+        teachers: { type: array, items: { $ref: "#/components/schemas/SchoolTeacher" } }
+        courses: { type: array, items: { $ref: "#/components/schemas/SchoolCount" }, description: Students in groups now by course }
+        learning_types: { type: array, items: { $ref: "#/components/schemas/SchoolCount" } }
+        sources:
+          type: array
+          description: >-
+            How the period's new students heard of the school, the most first: the named ones, then `other` (the rest
+            together) and `none` (not given)
+          items:
+            type: object
+            required: [name, kind, new, stayed, trial_left, before]
+            properties:
+              name: { type: string, description: As typed in HolliHop, in capitals; empty for other and none }
+              kind: { type: string, enum: [source, other, none] }
+              new: { type: integer }
+              stayed: { type: integer }
+              trial_left: { type: integer }
+              before: { type: integer, description: New in the period a year before }
+        timetable:
+          type: array
+          description: The week's lessons now by weekday (Monday 0) and starting hour, with the students in them
+          items:
+            type: object
+            required: [day, hour, lessons, students]
+            properties:
+              day: { type: integer }
+              hour: { type: integer }
+              lessons: { type: integer }
+              students: { type: integer }
+        lead_statuses:
+          type: array
+          description: >-
+            The period's leads by their status in HolliHop's CRM, in the CRM's order, with the same days a year before;
+            statuses with none in either are left out, and the list is empty when the leads couldn't be read
+          items:
+            type: object
+            required: [name, kind, leads, before]
+            properties:
+              name: { type: string, description: As HolliHop names it }
+              kind:
+                type: string
+                description: >-
+                  The status's type in the CRM: regular (still being worked on), successful (came to the trial
+                  lesson), unsuccessful (didn't come), pending (put off); empty for a status the CRM no longer lists
+              leads: { type: integer }
+              before: { type: integer }
+    SchoolOffice:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+    SchoolNow:
+      type: object
+      description: The school today, and the same figures on this day a year ago
+      required: [studying, paused, in_groups, not_in_group, groups, group_size, teachers, staff, per_teacher, week_hours,
+        month_hours, month_planned, last_month_hours, year_ago]
+      properties:
+        studying: { type: integer, description: "HolliHop's status Studying" }
+        paused: { type: integer, description: Postponed their studies }
+        in_groups: { type: integer, description: In a group today }
+        not_in_group: { type: integer, description: Studying but in no group today (online, one to one) }
+        groups: { type: integer, description: Groups with lessons and students now }
+        group_size: { type: number }
+        teachers: { type: integer, description: Teaching a group now }
+        staff: { type: integer, description: Teachers not dismissed (the branch's working teachers with `office`) }
+        per_teacher: { type: number, description: Students a working teacher has, on average }
+        week_hours: { type: number, description: On the timetable, a week }
+        month_hours: { type: number, description: Held this month so far }
+        month_planned: { type: number, description: This month's held and to come }
+        last_month_hours: { type: number }
+        year_ago:
+          type: object
+          required: [date, in_groups, groups, teachers, week_hours, month_hours]
+          properties:
+            date: { type: string, format: date }
+            in_groups: { type: integer }
+            groups: { type: integer }
+            teachers: { type: integer }
+            week_hours: { type: number }
+            month_hours: { type: number, description: Held in that month up to that day }
+    SchoolPeriod:
+      type: object
+      required: [from, to, new, stayed, still_studying, trial_left, trials, left, finished, paused,
+        left_months, finished_months, hours, lessons, new_teachers]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        new: { type: integer, description: Students whose cards were made }
+        stayed: { type: integer, description: Of them, studied after the trial lesson }
+        still_studying: { type: integer, description: Of them, studying now }
+        trial_left: { type: integer, description: Of them, left after the trial lesson }
+        trials:
+          description: >-
+            The leads made in the period by where they stand now in HolliHop's CRM, where trial lessons are booked and
+            whether the lead came is marked; null when the leads couldn't be read
+          oneOf: [{ $ref: "#/components/schemas/SchoolTrials" }, { type: "null" }]
+        left: { type: integer, description: Left before finishing }
+        finished: { type: integer }
+        paused: { type: integer }
+        left_months: { type: number, description: Months those who left had studied (median; 0 without any) }
+        finished_months: { type: number }
+        hours: { type: number, description: Held }
+        lessons: { type: integer }
+        new_teachers: { type: integer, description: "Teachers' cards made (the whole school only)" }
+    SchoolTrials:
+      type: object
+      required: [leads, came, no_show, postponed, waiting]
+      properties:
+        leads: { type: integer }
+        came: { type: integer, description: A successful status, came to the trial lesson }
+        no_show: { type: integer, description: An unsuccessful status, didn't come }
+        postponed: { type: integer, description: A pending status, put off }
+        waiting: { type: integer, description: Still being worked on, a trial booked or an answer awaited }
+    SchoolMonth:
+      type: object
+      required: [new, stayed, trial_left, no_show, left, finished, hours, in_groups]
+      properties:
+        new: { type: integer }
+        stayed: { type: integer }
+        trial_left: { type: integer }
+        no_show: { type: integer, description: "Leads made in the month who didn't come to the trial lesson (0 without the leads)" }
+        left: { type: integer }
+        finished: { type: integer }
+        hours: { type: number }
+        in_groups: { type: integer, description: "On the month's last day, or today" }
+    SchoolBranch:
+      type: object
+      required: [id, name, studying, in_groups, in_groups_year_ago, groups, teachers, week_hours, month_hours, new,
+        new_before, stayed, trial_left, came, no_show, left, left_before, hours, hours_before]
+      properties:
+        id: { type: integer, format: int32, description: 0 for students whose branch HolliHop doesn't say }
+        name: { type: string }
+        studying: { type: integer }
+        in_groups: { type: integer }
+        in_groups_year_ago: { type: integer }
+        groups: { type: integer }
+        teachers: { type: integer }
+        week_hours: { type: number }
+        month_hours: { type: number }
+        new: { type: integer }
+        new_before: { type: integer }
+        stayed: { type: integer }
+        trial_left: { type: integer }
+        came: { type: integer, description: "The period's leads who came to the trial lesson" }
+        no_show: { type: integer, description: And who didn't }
+        left: { type: integer }
+        left_before: { type: integer }
+        hours: { type: number }
+        hours_before: { type: number }
+    SchoolTeacher:
+      type: object
+      required: [id, name, branches, working, fired, since, groups, students, week_hours, month_hours, last_month_hours,
+        hours, hours_before]
+      properties:
+        id: { type: integer, format: int32, description: HolliHop's teacher id }
+        name: { type: string }
+        branches: { type: array, items: { type: string }, description: Where they teach now, else in the period }
+        working: { type: boolean, description: Teaches a group now }
+        fired: { type: boolean }
+        since: { type: [string, "null"], format: date, description: When their card was made }
+        groups: { type: integer }
+        students: { type: integer }
+        week_hours: { type: number }
+        month_hours: { type: number }
+        last_month_hours: { type: number }
+        hours: { type: number, description: In the period }
+        hours_before: { type: number, description: In the period a year before }
+    SchoolCount:
+      type: object
+      required: [name, students]
+      properties:
+        name: { type: string, description: Empty for the students studying in no group now }
+        students: { type: integer }
   parameters:
     OfficeFilter:
       name: office_id
@@ -11619,6 +12868,10 @@ components:
       schema: { type: string, format: uuid }
 
 
+    SatFrom: { name: from, in: query, schema: { type: string, format: date }, description: Sittings on or after this day }
+    SatTo: { name: to, in: query, schema: { type: string, format: date }, description: Sittings on or before this day }
+    SatOffice: { name: office, in: query, schema: { type: integer, format: int32 }, description: One branch (HolliHop's office id) }
+    SatResultID: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
   responses:
     PracticeQuestion:
       description: The question
@@ -11636,9 +12889,10 @@ components:
         application/json:
           schema:
             type: object
-            required: [access]
+            required: [access, grantable]
             properties:
               access: { type: array, items: { $ref: "#/components/schemas/AdminAccess" } }
+              grantable: { type: array, items: { $ref: "#/components/schemas/AdminRole" }, description: "The roles the reader may give, from the top" }
     AttendanceSession:
       description: The session as the teacher's screen shows it
       content:

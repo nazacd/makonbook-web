@@ -1707,10 +1707,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every competition, drafts included (editors) */
+        /** Every competition, drafts included (the practice right) */
         get: operations["adminCompetitions"];
         put?: never;
-        /** Make a competition, as a draft (editors) */
+        /** Make a competition, as a draft (the practice right) */
         post: operations["adminCreateCompetition"];
         delete?: never;
         options?: never;
@@ -1728,7 +1728,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draw bank questions for a competition (editors)
+         * Draw bank questions for a competition (the practice right)
          * @description The counts asked per difficulty from the skills (none, the whole subject), the same for everyone, easy to hard. Held questions are left out.
          */
         post: operations["adminDrawCompetition"];
@@ -1746,7 +1746,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Questions a reserved competition may use (editors)
+         * Questions a reserved competition may use (the practice right)
          * @description In review or approved, in no mock test and held by no other competition; newest first, 100 at most.
          */
         get: operations["adminReservableQuestions"];
@@ -1767,15 +1767,15 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A competition with its questions (editors) */
+        /** A competition with its questions (the practice right) */
         get: operations["adminCompetition"];
         /**
-         * Change a competition (editors)
+         * Change a competition (the practice right)
          * @description Once it has started or anyone has taken it, only the title, description and prize change; the rest stays.
          */
         put: operations["adminUpdateCompetition"];
         post?: never;
-        /** Delete a competition nobody has taken (editors) */
+        /** Delete a competition nobody has taken (the practice right) */
         delete: operations["adminDeleteCompetition"];
         options?: never;
         head?: never;
@@ -1793,12 +1793,12 @@ export interface paths {
         };
         get?: never;
         /**
-         * Publish a competition (editors)
+         * Publish a competition (the practice right)
          * @description Checks its questions first, at least one and all approved, of its subject, held by no other competition and, for a reserved one, in no mock test.
          */
         put: operations["adminPublishCompetition"];
         post?: never;
-        /** Take a competition back before it starts (editors) */
+        /** Take a competition back before it starts (the practice right) */
         delete: operations["adminUnpublishCompetition"];
         options?: never;
         head?: never;
@@ -2102,153 +2102,6 @@ export interface paths {
         get: operations["missedRatings"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The exam sittings with papers the teacher checks
-         * @description Spec 35.3. A sitting shows when the teacher keeps its room or a
-         *     paper is of a group they teach (or taught). Newest first.
-         */
-        get: operations["teacherExamSessions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-sessions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * A sitting's answer sheet
-         * @description The teacher's papers (every paper for the room's teacher), the key
-         *     and each paper's marks once the sitting is over, and the journal.
-         */
-        get: operations["teacherExamSheet"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-sessions/{id}/seats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save typed papers
-         * @description Each paper's answers (by question number) and status. Opens when the
-         *     sitting is over (409 `exam_not_over`) and closes at publication (409
-         *     `exam_published`: correct a paper instead). A changed answer of a
-         *     paper typed before, and every status change, go to the journal;
-         *     `annulled` needs a reason (422 `invalid_exam`); a blank paper marked
-         *     checked counts as typed. 403 for a paper that isn't the teacher's.
-         */
-        put: operations["saveExamSheet"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-sessions/{id}/checked": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark the teacher's typed, pending papers checked */
-        post: operations["checkExamPapers"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-seats/{id}/correction": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Correct a published paper
-         * @description Spec 35.4. With a reason (journalled); the term grade follows (a paper
-         *     no longer checked takes it back, unless another published paper of
-         *     the student in the exam's subject gives it); the student is told; an
-         *     open re-check of the paper is answered with the reason, accepted.
-         *     409 `exam_not_published` before publication; 422 `invalid_exam` with
-         *     no reason or nothing changed.
-         */
-        post: operations["correctExamPaper"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-appeals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Re-checks of the teacher's papers, open first */
-        get: operations["teacherExamAppeals"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/teacher/exam-appeals/{id}/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer a re-check, keeping the result
-         * @description The student reads the answer. A re-check that changes the result is
-         *     answered by correcting the paper. 409 `appeal_answered` when answered.
-         */
-        post: operations["keepExamResult"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3696,7 +3549,7 @@ export interface paths {
         /** The rating's rules */
         get: operations["adminRatingSettings"];
         /**
-         * Change the rating's rules (super admins)
+         * Change the rating's rules (the rating right)
          * @description Spec 29.6. They apply from now: to the months as they are computed,
          *     and to what closes and is fined afterwards. 422 `invalid_rating` for
          *     a value out of range.
@@ -4006,7 +3859,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A sitting with its papers */
+        /**
+         * A sitting with its papers, the answer sheet
+         * @description Every paper with its answers, its marks against the key and its
+         *     re-check; the key (empty until the sitting is over); the journal.
+         */
         get: operations["adminExamSession"];
         /**
          * Change a sitting's time, room or teacher
@@ -4067,6 +3924,117 @@ export interface paths {
         post?: never;
         /** Take back a scheduled publication */
         delete: operations["adminCancelExamPublication"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-sessions/{id}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save typed papers
+         * @description Spec 35.3 (D59): the examiners type every paper of a sitting. Each
+         *     paper's answers (by question number) and status. Opens when the
+         *     sitting is over (409 `exam_not_over`) and closes at publication (409
+         *     `exam_published`: correct a paper instead). A changed answer of a
+         *     paper typed before, and every status change, go to the journal under
+         *     the admin's name; `annulled` needs a reason (422 `invalid_exam`); a
+         *     blank paper marked checked counts as typed. 422 for a paper that
+         *     isn't the sitting's.
+         */
+        put: operations["adminSaveExamPapers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-sessions/{id}/checked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark the sitting's typed, pending papers checked */
+        post: operations["adminCheckExamPapers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-seats/{id}/correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct a published paper
+         * @description Spec 35.4. With a reason (journalled); the term grade follows (a paper
+         *     no longer checked takes it back, unless another published paper of
+         *     the student in the exam's subject gives it); the student is told; an
+         *     open re-check of the paper is answered with the reason, accepted.
+         *     409 `exam_not_published` before publication; 422 `invalid_exam` with
+         *     no reason or nothing changed.
+         */
+        post: operations["adminCorrectExamPaper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Re-checks students asked for, open first
+         * @description Spec 35.6. Open ones first, then the newest; 300 at most.
+         */
+        get: operations["adminExamAppeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exam-appeals/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a re-check, keeping the result
+         * @description The student reads the answer and is told. A re-check that changes
+         *     the result is answered by correcting the paper. 409 `appeal_answered`
+         *     when answered already.
+         */
+        post: operations["adminKeepExamResult"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4216,7 +4184,7 @@ export interface paths {
         put?: never;
         /**
          * Add a topic
-         * @description The topics are every branch's, so super admins only (403 otherwise). A name is once per subject.
+         * @description The topics are every branch's, so only with the support_topics right (403 otherwise). A name is once per subject.
          */
         post: operations["adminAddSupportTopic"];
         delete?: never;
@@ -4235,7 +4203,7 @@ export interface paths {
         get?: never;
         /**
          * Change a topic, or retire it
-         * @description A topic is retired (`active` false), never deleted; requests keep it. Super admins only.
+         * @description A topic is retired (`active` false), never deleted; requests keep it. The support_topics right.
          */
         put: operations["adminChangeSupportTopic"];
         post?: never;
@@ -4335,11 +4303,59 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Admin sign-in with HolliHop credentials
-         * @description HolliHop checks the login and password; then the person must be on
-         *     the admin access list and not fired. Sets the `mb_admin` cookie.
+         * Admin sign-in, with HolliHop credentials or a SATMAKON account
+         * @description `kind: hollihop` (the default): HolliHop checks the login and
+         *     password; then the person must be on the admin access list and not
+         *     fired. `kind: satmakon`: a SATMAKON account's username (any case) and
+         *     the password set through its setup link (spec 13.2); HolliHop isn't
+         *     asked. Sets the `mb_admin` cookie.
          */
         post: operations["adminLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/setup/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whom a SATMAKON account's setup link is for
+         * @description No session: the link's token is the proof. The panel opens the link
+         *     (`/setup#<token>`) and asks this before showing the password form.
+         *     Shares the sign-in's limit per network.
+         */
+        post: operations["adminSetupCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a SATMAKON account's password from its setup link
+         * @description The link stops working, and every session of the account ends (a new
+         *     link replaces a forgotten password). The password is 10 to 128
+         *     characters and doesn't contain the username. Then they sign in with
+         *     `kind: satmakon`.
+         */
+        post: operations["adminSetup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4548,7 +4564,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Merge the web account that holds a person's number into them (super admins)
+         * Merge the web account that holds a person's number into them (the merge_accounts right)
          * @description For an open `self_account_conflict` issue: the person signed up on
          *     the web with their number before HolliHop had it (or their HolliHop
          *     number is now a web account's). The web account is merged into them
@@ -4572,8 +4588,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Who can use the admin panel (super admins only) */
+        /**
+         * Who can use the admin panel, and as what (the access right)
+         * @description From the top role down (spec 13.1). `can_change` says whether the
+         *     reader may change or remove each one; `grantable` the roles the reader
+         *     may give.
+         */
         get: operations["adminAccessList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/access/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The access list's latest 200 changes, newest first (the access right) */
+        get: operations["adminAccessHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4587,29 +4625,81 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                member_type: "employee" | "teacher";
-                /** @description HolliHop employee or teacher id */
+                member_type: "employee" | "teacher" | "account";
+                /** @description HolliHop employee or teacher id, or a SATMAKON account's id */
                 member_id: number;
             };
             cookie?: never;
         };
         get?: never;
         /**
-         * Make someone a branch admin and/or practice editor, or change that (super admins only)
-         * @description The name comes from HolliHop. An editor needs no branches, but a grant
-         *     must give at least one branch or `editor`. The panel only manages
-         *     branch admins and editors:
-         *     it can't make anyone a super admin, nor change any super admin
-         *     (another one or yourself) — 403 `super_admin_protected`. Super admins
-         *     are managed on the server (`makonbook admin grant|revoke`).
+         * Give someone a role in the panel, or change it (the access right)
+         * @description The name comes from HolliHop (a SATMAKON account's from the account,
+         *     which `POST /v1/admin/accounts` makes). An admin needs at least one branch; the
+         *     other roles see every branch and keep none (`office_ids` is ignored).
+         *     The CEO and the IT moderator give managers, admins, methodists and
+         *     examiners; a manager gives admins, methodists and examiners. Nobody
+         *     gives a role above that, changes someone whose role they couldn't give,
+         *     or changes themselves: 403 `role_protected`, `own_access`. CEOs and IT
+         *     moderators are made on the server (`makonbook admin grant|revoke`).
          */
         put: operations["adminGrantAccess"];
         post?: never;
         /**
-         * Remove a branch admin (super admins only); their sessions end at once
-         * @description Super admins can't be removed in the panel (403 `super_admin_protected`), yourself included.
+         * Take someone's access away (the access right); their sessions end at once
+         * @description The same limits as giving a role (403 `role_protected`, `own_access`).
+         *     A SATMAKON account is deleted with its access; its username is free
+         *     again.
          */
         delete: operations["adminRevokeAccess"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a SATMAKON account for someone HolliHop doesn't list (the access right)
+         * @description A username and a name, with the role to give (the same limits as
+         *     `PUT /v1/admin/access/…`: 403 `role_protected`; a CEO or an IT
+         *     moderator only with `makonbook admin account create`). Answers a
+         *     one-time setup token, shown once: the panel makes the link
+         *     `<panel>/setup#<token>` for the reader to pass on; it works for 48
+         *     hours, and the person chooses their password there (spec 13.2).
+         */
+        post: operations["adminCreateAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts/{id}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new setup link for a SATMAKON account (the access right)
+         * @description In place of any earlier link, for a forgotten password: the password,
+         *     if set, works until the new link is used. Only for an account whose
+         *     role the reader could give, never their own (403 `role_protected`,
+         *     `own_access`).
+         */
+        post: operations["adminNewSetupLink"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4622,7 +4712,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search HolliHop's employees, to give one access (super admins only) */
+        /** Search the teachers and HolliHop's employees, to give one access (the access right) */
         get: operations["adminFindStaff"];
         put?: never;
         post?: never;
@@ -4639,7 +4729,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Practice tests and how far their review has come (editors) */
+        /** Practice tests and how far their review has come (the practice right) */
         get: operations["adminPracticeTests"];
         put?: never;
         post?: never;
@@ -4656,7 +4746,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One test with its questions in order (editors) */
+        /** One test with its questions in order (the practice right) */
         get: operations["adminPracticeTest"];
         put?: never;
         post?: never;
@@ -4676,7 +4766,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Apply the AI's fixes to the test's questions and approve them (editors)
+         * Apply the AI's fixes to the test's questions and approve them (the practice right)
          * @description An editor's "Apply fix, Save, Approve" for every question of the test
          *     still in review, in the editor's name. A question nobody has edited
          *     (version 1) first gets the AI's fix from this test's review (the fix
@@ -4702,7 +4792,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Questions to work on, red first, then yellow, then green (editors) */
+        /** Questions to work on, red first, then yellow, then green (the practice right) */
         get: operations["adminPracticeQuestions"];
         put?: never;
         post?: never;
@@ -4721,10 +4811,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A question with its AI reviews and versions (editors) */
+        /** A question with its AI reviews and versions (the practice right) */
         get: operations["adminPracticeQuestion"];
         /**
-         * Save an edit as a new version (editors)
+         * Save an edit as a new version (the practice right)
          * @description The whole content, plus the version it was made on. An approved
          *     question goes back to review. Subject and type don't change.
          */
@@ -4748,7 +4838,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve a question, or take an approval back (editors)
+         * Approve a question, or take an approval back (the practice right)
          * @description Approves the version the editor saw (a test opens to students once
          *     all its questions are approved). Approving runs the checks a save
          *     does, so a question without a key can't pass. `approved: false`
@@ -4795,7 +4885,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The digital SAT's domains and skills, per subject (editors) */
+        /** The digital SAT's domains and skills, per subject (the practice right) */
         get: operations["adminPracticeTaxonomy"];
         put?: never;
         post?: never;
@@ -4815,7 +4905,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload an image for a question (editors)
+         * Upload an image for a question (the practice right)
          * @description PNG, JPEG, GIF or WebP, at most 5 MB and 6000 px a side; kept in
          *     MakonBook's database. The answer's `key` goes into the text as
          *     `![description](r2:<key>)` and into `figures`. The same file uploaded
@@ -4835,7 +4925,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Students' issue reports on questions (any admin) */
+        /** Students' issue reports on questions (the reports right) */
         get: operations["adminPracticeReports"];
         put?: never;
         post?: never;
@@ -4854,7 +4944,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Resolve a report, or open it again (any admin)
+         * Resolve a report, or open it again (the reports right)
          * @description Resolving keeps who resolved it first and when; opening again clears both.
          */
         put: operations["adminSetPracticeReport"];
@@ -4872,7 +4962,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A question image, from the bank's R2 bucket or an upload (editors) */
+        /** A question image, from the bank's R2 bucket or an upload (the practice right) */
         get: operations["adminPracticeFigure"];
         put?: never;
         post?: never;
@@ -5522,6 +5612,409 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sat/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The teachers' SAT results, for the statistics page
+         * @description Spec 37.7. Each student's best score per subject in the period, counted
+         *     for its teacher when it reaches the threshold (Math 770 and Reading and
+         *     Writing 700 by default). A branch admin sees the teachers credited in
+         *     their branches.
+         */
+        get: operations["adminSatStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/teachers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One teacher's SAT results
+         * @description Spec 37.7. The teacher's counted results in the period, by sitting, score and group.
+         */
+        get: operations["adminSatTeacher"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find HolliHop teachers by name
+         * @description Spec 37.8. For crediting a result, merging a teacher or setting an account's teacher.
+         */
+        get: operations["adminSatFindTeachers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/portraits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The teachers' portraits
+         * @description Spec 37.10. The teachers working now and those with counted results,
+         *     each with the office's portrait and their own photo. The results_settings right.
+         */
+        get: operations["adminSatPortraits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/portraits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a teacher's portrait
+         * @description Spec 37.10. The picture is the raw body (JPEG, PNG or WebP, at most
+         *     512 KB and 4096 pixels a side); its bytes decide what it is. A
+         *     teacher merged into another gives it to that one. The old portrait
+         *     is deleted; the new one has a new URL.
+         */
+        put: operations["adminSatSetPortrait"];
+        post?: never;
+        /** Remove a teacher's portrait */
+        delete: operations["adminSatRemovePortrait"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A teacher's portrait or photo */
+        get: operations["adminSatPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The results, to check
+         * @description Spec 37.8. Newest sitting first, 50 a page (from 0). Someone kept to
+         *     branches sees the results credited in them; results with no credit
+         *     yet only those who see every branch.
+         */
+        get: operations["adminSatResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One result in full
+         * @description With the students offered for it, and every message it was sent in.
+         */
+        get: operations["adminSatResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificate's file
+         * @description The PDF or picture as it was sent, shown in place (sandboxed).
+         */
+        get: operations["adminSatResultFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results/{id}/student": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the result's student
+         * @description Spec 37.8. The student's teachers are worked out again from HolliHop,
+         *     and the name is remembered for this student: the same name on a later
+         *     certificate goes to them.
+         */
+        put: operations["adminSatSetStudent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results/{id}/credits/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Credit a subject to a teacher by hand
+         * @description Spec 37.8. null takes the credit away. A credit set by hand stays when the result is matched again.
+         */
+        put: operations["adminSatSetCredit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/results/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a result's status by hand
+         * @description Spec 37.8. Counting it, setting it aside (rejected, with why), or not ours.
+         */
+        put: operations["adminSatSetStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find HolliHop students by name
+         * @description Spec 37.8. With whether each studied before the day given, and who taught them.
+         */
+        get: operations["adminSatFindStudents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The results' settings
+         * @description The thresholds, the teachers merged into others, and the Telegram accounts results come from with their teachers. This and the other calls that name HolliHop's students or teachers answer 503 hollihop_loading (with Retry-After) while HolliHop is still being read, a minute or two after the API starts: ask again.
+         */
+        get: operations["adminSatSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/settings/thresholds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the thresholds (the results_settings right)
+         * @description The scores a subject needs to count for its teacher, 200 to 800 in tens. The statistics follow at once.
+         */
+        put: operations["adminSatSaveThresholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/merges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Count one HolliHop teacher as another (the results_settings right)
+         * @description For a teacher HolliHop has twice. The statistics show the two as one.
+         */
+        put: operations["adminSatMerge"];
+        post?: never;
+        /** Count a merged teacher on their own again (the results_settings right) */
+        delete: operations["adminSatUnmerge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/senders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a Telegram account's teacher (the results_settings right)
+         * @description Spec 37.6. Whose results the account posts: a picture with no name in
+         *     the group's history is credited to them. learn true forgets the
+         *     choice and works it out from the account's results again. The
+         *     account's pictures with no name that no person decided follow at
+         *     once (and other accounts', when their teachers are worked out again).
+         */
+        put: operations["adminSatSetSender"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sat/rematch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How Match again is going (the results_settings right)
+         * @description The latest Match again since the API started (`idle` when none). Ask every second or two while it runs.
+         */
+        get: operations["adminSatRematchStatus"];
+        put?: never;
+        /**
+         * Start Match again (the results_settings right)
+         * @description The results to review, the ones not ours and the online ones, with HolliHop read afresh; those a person settled stay. It runs in the background (a few hundred results take longer than a request may last): this starts it, or answers the one under way, and GET says how far it has come.
+         */
+        post: operations["adminSatRematch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/school": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The school's statistics (the school right)
+         * @description Spec 38. The school as HolliHop keeps it: who studies now, who came, stayed and left, the teachers and their
+         *     academic hours (90 minutes each), branch by branch, a year against the same days of the year before. HolliHop
+         *     is read in the background about once an hour (`as_of` says when); until the first read ends this answers 503
+         *     hollihop_loading with Retry-After. HolliHop keeps no history of statuses: the students who came are counted by
+         *     what they are now, and the day someone stopped is the end of their last group or the day their card last
+         *     changed, whichever came first.
+         */
+        get: operations["adminSchoolStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5660,20 +6153,78 @@ export interface components {
             since: string;
         };
         AdminAccess: {
-            /** @enum {string} */
-            member_type: "Employee" | "Teacher";
+            /**
+             * @description HolliHop's two, or a SATMAKON account (spec 13.2)
+             * @enum {string}
+             */
+            member_type: "Employee" | "Teacher" | "Account";
             member_id: number;
             name: string;
-            super: boolean;
-            /** @description May edit practice content (super admins may anyway) */
-            editor: boolean;
-            /** @description Empty for super admins and editors only */
+            role: components["schemas"]["AdminRole"];
+            /** @description An admin's branches; empty for the other roles, which see all */
             offices: components["schemas"]["Office"][];
             /** Format: date-time */
             granted_at: string;
             /** Format: date-time */
             last_login_at: string | null;
+            /** @description The reader may change or remove them: not themselves, and only a role the reader may give */
+            can_change: boolean;
+            /** @description A SATMAKON account's only */
+            username?: string;
+            /** @description A SATMAKON account's only: its setup link was used */
+            password_set?: boolean;
+            /**
+             * Format: date-time
+             * @description A SATMAKON account's only, while it has a setup link that works or expired unused
+             */
+            setup_expires_at?: string;
         };
+        AdminSetupLink: {
+            /** @description The account's id (member_type Account) */
+            member_id: number;
+            username: string;
+            name: string;
+            /** @description The one-time token; the link is <panel>/setup#<token> */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        AdminSetupInfo: {
+            username: string;
+            name: string;
+            /** Format: date-time */
+            expires_at?: string;
+        };
+        AdminAccessChange: {
+            /** Format: date-time */
+            at: string;
+            /** @description Who changed it; empty for the server command */
+            by: string;
+            /** @enum {string} */
+            member_type: "Employee" | "Teacher" | "Account";
+            member_id: number;
+            name: string;
+            /** @description null: they had no access */
+            role_before: components["schemas"]["AdminRole"] | null;
+            /** @description null: access taken away */
+            role_after: components["schemas"]["AdminRole"] | null;
+            offices_before: components["schemas"]["Office"][];
+            offices_after: components["schemas"]["Office"][];
+        };
+        /**
+         * @description One a person (spec 13.1). ceo and it: every right (made on the server
+         *     only); manager: everything but the exams and the Arena; admin: the
+         *     attendance, HolliHop, support and parents of their branches;
+         *     methodist: practice content, issue reports, support teachers and
+         *     topics; examiner: the mid-term and final exams.
+         * @enum {string}
+         */
+        AdminRole: "ceo" | "it" | "manager" | "admin" | "methodist" | "examiner";
+        /**
+         * @description What the panel lets someone see or do; every admin route needs one (else 403 `forbidden`).
+         * @enum {string}
+         */
+        AdminRight: "school" | "results" | "results_settings" | "activity" | "attendance" | "hollihop" | "merge_accounts" | "rating" | "exams" | "support" | "support_lessons" | "support_topics" | "parents" | "practice" | "reports" | "arena" | "access";
         PracticeTestSummary: {
             /** @description The bank's test id, e.g. DAY12 */
             code: string;
@@ -5721,6 +6272,8 @@ export interface components {
             absent: number;
             late: number;
             annulled: number;
+            /** @description Re-checks waiting for an answer */
+            appeals: number;
         };
         ExamPerson: {
             id: number;
@@ -5749,7 +6302,7 @@ export interface components {
             ends_at: string;
             minutes: number;
             room: string;
-            /** @description Keeps the room and checks every paper */
+            /** @description The teacher in the room (teachers don't see the papers) */
             teacher: components["schemas"]["ExamPerson"] | null;
             /**
              * Format: date-time
@@ -5825,6 +6378,8 @@ export interface components {
             answers: {
                 [key: string]: string;
             };
+            /** @description By question; empty until the sitting is over */
+            marks: ("right" | "wrong" | "skipped")[];
             status: components["schemas"]["ExamSeatStatus"];
             reason: string;
             /** @description The answers were typed */
@@ -5837,6 +6392,44 @@ export interface components {
             checked_by: string | null;
             /** Format: date-time */
             checked_at: string | null;
+            /** @description The student's re-check, if they asked for one */
+            appeal: components["schemas"]["ExamSeatAppeal"] | null;
+        };
+        ExamSeatAppeal: {
+            /** Format: int64 */
+            id: number;
+            reason: string;
+            /** @enum {string} */
+            status: "open" | "accepted" | "rejected";
+            response: string;
+            resolved_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+        };
+        ExamChange: {
+            /** Format: int64 */
+            seat_id: number;
+            /** @description A question's number, or status */
+            field: string;
+            old: string;
+            new: string;
+            reason: string;
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ExamKeyItem: {
+            number: number;
+            /** @description 1 or 2: where the question is on the paper */
+            module: number;
+            /** @enum {string} */
+            type: "mcq" | "grid_in";
+            /** @description The letter, for mcq */
+            correct: string | null;
+            /** @description Every accepted form, for grid-in */
+            accepted: string[];
         };
         ExamCandidate: {
             client_id: number;
@@ -5849,7 +6442,13 @@ export interface components {
         ExamSessionDetail: components["schemas"]["ExamSession"] & {
             exam: components["schemas"]["ExamRef"];
             questions: number;
+            /** @description The sheet takes answers: over and not published */
+            open: boolean;
+            /** @description Empty until the sitting is over */
+            key: components["schemas"]["ExamKeyItem"][];
             seats: components["schemas"]["ExamSeat"][];
+            /** @description The journal, newest first */
+            changes: components["schemas"]["ExamChange"][];
             /** @description A retake: who may be added, absent and late first */
             candidates: components["schemas"]["ExamCandidate"][];
         };
@@ -5881,44 +6480,7 @@ export interface components {
             teachers: components["schemas"]["ExamPerson"][];
             variants: components["schemas"]["ExamVariant"][];
         };
-        TeacherExamSession: components["schemas"]["ExamSession"] & {
-            exam: components["schemas"]["ExamRef"];
-            /** @description Keeps the room: every paper is theirs */
-            keeper: boolean;
-            mine: components["schemas"]["ExamCounts"];
-            /** @description The sheet takes answers: over and not published */
-            open: boolean;
-        };
-        ExamKeyItem: {
-            number: number;
-            /** @enum {string} */
-            type: "mcq" | "grid_in";
-            /** @description The letter, for mcq */
-            correct: string | null;
-            /** @description Every accepted form, for grid-in */
-            accepted: string[];
-        };
-        ExamSheet: components["schemas"]["TeacherExamSession"] & {
-            questions: number;
-            /** @description Empty until the sitting is over */
-            key: components["schemas"]["ExamKeyItem"][];
-            seats: (components["schemas"]["ExamSeat"] & {
-                marks: ("right" | "wrong" | "skipped")[];
-            })[];
-            changes: {
-                /** Format: int64 */
-                seat_id: number;
-                /** @description A question's number, or status */
-                field: string;
-                old: string;
-                new: string;
-                reason: string;
-                by: string;
-                /** Format: date-time */
-                at: string;
-            }[];
-        };
-        TeacherExamAppeal: {
+        ExamAppeal: {
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -5935,6 +6497,11 @@ export interface components {
             /** @enum {string} */
             subject: "english" | "math";
             retake: boolean;
+            /**
+             * Format: date-time
+             * @description The sitting's start
+             */
+            starts_at: string;
             result: components["schemas"]["ExamResult"] | null;
             reason: string;
             /** @enum {string} */
@@ -7653,7 +8220,7 @@ export interface components {
             attendance: number;
             behavior: number;
         };
-        /** @description The rating's rules as they are now (super admins change them, spec 29.6) */
+        /** @description The rating's rules as they are now (the rating right changes them, spec 29.6) */
         RatingRules: {
             /** @description The weight of the newest rating in a group's month figure */
             alpha: number;
@@ -8286,10 +8853,10 @@ export interface components {
             versions: {
                 version: number;
                 /**
-                 * @description ai_fix: the fix the AI review proposed, applied to a question it approved; group: a fix the review group approved; draft: a question added with `makonbook practice add`, written outside the AI review
+                 * @description ai_fix: the fix the AI review proposed, applied to a question it approved; group: a fix the review group approved; draft: a question added with `makonbook practice add`, written outside the AI review; report_fix: the AI's fix of a student's report that the teachers' group found genuine (spec 9.6)
                  * @enum {string}
                  */
-                source: "import" | "ai_fix" | "group" | "editor" | "draft";
+                source: "import" | "ai_fix" | "group" | "editor" | "draft" | "report_fix";
                 created_by: string | null;
                 /** Format: date-time */
                 created_at: string;
@@ -8314,24 +8881,31 @@ export interface components {
             difficulty?: "easy" | "medium" | "hard" | "";
         };
         AdminLoginRequest: {
-            /** @description HolliHop login */
+            /**
+             * @description hollihop: a HolliHop login; satmakon: a SATMAKON account's username
+             * @default hollihop
+             * @enum {string}
+             */
+            kind: "hollihop" | "satmakon";
+            /** @description HolliHop login, or a SATMAKON account's username */
             login: string;
             password: string;
         };
         AdminProfile: {
             name: string;
             /**
-             * @description As HolliHop reports it
+             * @description As HolliHop reports it, or Account for a SATMAKON account
              * @enum {string}
              */
-            member_type: "Employee" | "Teacher";
+            member_type: "Employee" | "Teacher" | "Account";
             /** @description HolliHop employee or teacher id */
             member_id: number;
-            /** @description Sees every branch and manages the access list */
-            super: boolean;
-            /** @description May edit practice tests (true for super admins) */
-            editor: boolean;
-            /** @description The branches this admin can see (all of them, for a super admin). */
+            role: components["schemas"]["AdminRole"];
+            /** @description What the role may see and do, in the panel's order */
+            rights: components["schemas"]["AdminRight"][];
+            /** @description Sees every branch (every role but admin) */
+            all_branches: boolean;
+            /** @description The branches they can see (all of them but for an admin). */
             offices: components["schemas"]["Office"][];
         };
         Office: {
@@ -8583,7 +9157,7 @@ export interface components {
                  * @description Stable machine-readable code.
                  * @enum {string}
                  */
-                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "super_admin_protected" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "remix_failed" | "remix_limit" | "invalid_tutor";
+                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "role_protected" | "own_access" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "remix_failed" | "remix_limit" | "invalid_tutor";
                 /** @description Human-readable explanation; may change. */
                 message: string;
                 /** @description For a rejected form (`invalid_question`): what is wrong, per field (e.g. `stem`, `choices.B`). */
@@ -9292,6 +9866,604 @@ export interface components {
              */
             match_id: string | null;
         };
+        SatThresholds: {
+            /** @description Math needs this to count (770 by default) */
+            math: number;
+            /** @description Reading and Writing needs this (700 by default) */
+            english: number;
+        };
+        SatOverview: {
+            thresholds: components["schemas"]["SatThresholds"];
+            totals: components["schemas"]["SatTotals"];
+            teachers: components["schemas"]["SatTeacherRow"][];
+            sittings: components["schemas"]["SatSitting"][];
+            branches: {
+                /** Format: int32 */
+                id: number;
+                name: string;
+                math: number;
+                english: number;
+                /** @description Math and English counted in the comparison period (null without one) */
+                before: number | null;
+            }[];
+            scores: components["schemas"]["SatScores"];
+            /** @description The best results, highest total first */
+            top: {
+                /** Format: int64 */
+                result_id: number;
+                student: string;
+                /** Format: date */
+                date: string;
+                total: number;
+                reading_writing: number;
+                math: number;
+                teachers: string[];
+                /** @description Each subject counted (Reading and Writing first) and its teacher, with their picture */
+                taught: {
+                    /** @enum {string} */
+                    subject: "english" | "math";
+                    /** Format: int32 */
+                    id: number;
+                    name: string;
+                    /** @description The office's portrait, else the teacher's own photo, on the admin panel's origin */
+                    photo_url: string | null;
+                }[];
+            }[];
+            /** @description The branches results came from, for the filter */
+            offices: {
+                /** Format: int32 */
+                id: number;
+                name: string;
+            }[];
+            /** @description Results waiting for a person */
+            review: number;
+            statuses: {
+                [key: string]: number;
+            };
+            bands: components["schemas"]["SatBands"];
+            /**
+             * @description The same days a year earlier, when the period has both ends at
+             *     most a year apart; else null.
+             */
+            compare: null | {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                to: string;
+                totals: components["schemas"]["SatTotals"];
+                bands: components["schemas"]["SatBands"];
+            };
+            /** @description Each calendar year's figures, oldest first (the branch chosen, any dates) */
+            years: {
+                year: number;
+                /** @description Students with a result of ours */
+                students: number;
+                /** @description Math counted (at or above the threshold) */
+                math: number;
+                english: number;
+                perfect: number;
+                /** @description Students whose best total is 1500 or more */
+                top: number;
+                /** @description The average of the students' best totals */
+                average: number;
+            }[];
+        };
+        SatTotals: {
+            /** @description Sittings with a subject counted */
+            results: number;
+            /** @description Students with a subject counted */
+            students: number;
+            math: number;
+            english: number;
+            teachers: number;
+            /** @description 800s in either subject */
+            perfect: number;
+        };
+        /**
+         * @description Every student with a result of ours in the period (thresholds or
+         *     not), by their best total, and by their best score in each section
+         *     their teacher was credited for. Highest band first.
+         */
+        SatBands: {
+            students: number;
+            /** @description The average of their best totals */
+            average: number;
+            /** @description 1500-1600, 1400-1490 and so on down to 1000-1090, then 400-990 */
+            total: components["schemas"]["SatBand"][];
+            /** @description 800, 750-790, 700-740, 650-690, 600-640, then 200-590 */
+            math: components["schemas"]["SatBand"][];
+            english: components["schemas"]["SatBand"][];
+        };
+        SatBand: {
+            from: number;
+            to: number;
+            count: number;
+        };
+        SatPortrait: {
+            /**
+             * Format: int32
+             * @description HolliHop's teacher id
+             */
+            id: number;
+            name: string;
+            employed: boolean;
+            /** @description Has counted results */
+            credited: boolean;
+            /** @description The office's portrait */
+            portrait_url: string | null;
+            /** @description The teacher's own account photo */
+            photo_url: string | null;
+        };
+        SatPortraits: {
+            teachers: components["schemas"]["SatPortrait"][];
+        };
+        SatTeacherRow: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** @description The office's portrait (spec 37.10), else the teacher's own photo */
+            photo_url: string | null;
+            /** @description In the school's teachers now */
+            employed: boolean;
+            math: number;
+            english: number;
+            total: number;
+            best: number;
+            average: number;
+            perfect: number;
+            offices: string[];
+            /** @description The latest sitting counted (a date) */
+            last: string;
+            /** @description Counted per sitting */
+            trend: number[];
+            /** @description Total in the comparison period (the statistics page when it compares; else null) */
+            before: number | null;
+        };
+        SatSitting: {
+            /** Format: date */
+            date: string;
+            math: number;
+            english: number;
+        };
+        SatScores: {
+            math: components["schemas"]["SatBucket"][];
+            english: components["schemas"]["SatBucket"][];
+        };
+        SatBucket: {
+            score: number;
+            count: number;
+        };
+        SatTeacherDetail: {
+            thresholds: components["schemas"]["SatThresholds"];
+            teacher: components["schemas"]["SatTeacherRow"];
+            sittings: components["schemas"]["SatSitting"][];
+            scores: components["schemas"]["SatScores"];
+            results: {
+                /** Format: int64 */
+                result_id: number;
+                student: string;
+                /** @enum {string} */
+                subject: "math" | "english";
+                score: number;
+                total: number;
+                /** Format: date */
+                date: string;
+                group: string;
+                office: string;
+                /** @enum {string} */
+                kind: "pdf" | "picture";
+            }[];
+            groups: {
+                name: string;
+                math: number;
+                english: number;
+            }[];
+        };
+        SatTeacherHit: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            employed: boolean;
+            /** @description Their usual subject */
+            subject: string;
+        };
+        SatCredit: {
+            /** @enum {string} */
+            subject: "math" | "english";
+            score: number;
+            /** @description At or above the threshold */
+            reaches: boolean;
+            /**
+             * Format: int32
+             * @description null when HolliHop names none (or there is no group)
+             */
+            teacher_id: number | null;
+            teacher_name: string;
+            group_name: string;
+            office_name: string;
+            /** @description Set by a person */
+            manual: boolean;
+        };
+        SatResult: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "pdf" | "picture";
+            /** @enum {string} */
+            validity: "original" | "resaved" | "inconsistent" | "picture";
+            /** @description The name on the certificate; empty when it shows none */
+            paper_name: string;
+            /** Format: int32 */
+            student_id: number | null;
+            /** @description As HolliHop has it */
+            student_name: string;
+            /** Format: date */
+            test_date: string;
+            /** @description 0 when the picture doesn't show it */
+            total: number;
+            reading_writing: number;
+            math: number;
+            /** @enum {string} */
+            status: "counted" | "review" | "not_ours" | "rejected";
+            note: string;
+            /**
+             * @description online is a student HolliHop doesn't have in a group before the test (no such name, nobody alike enough, or only one who joined after it), counted for the teacher of the account that sent it (spec 37.4).
+             * @enum {string}
+             */
+            match: "matched" | "unclear" | "later" | "unknown" | "person" | "sender" | "online";
+            match_why: string;
+            credits: components["schemas"]["SatCredit"][];
+            reviewed_by: string;
+            /** Format: date-time */
+            created_at: string;
+            has_file: boolean;
+        };
+        SatPage: {
+            results: components["schemas"]["SatResult"][];
+            total: number;
+            statuses: {
+                [key: string]: number;
+            };
+        };
+        SatCandidate: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** @description How alike the name is */
+            score: number;
+            /** @description In a group before the test */
+            studied: boolean;
+            credits: {
+                /** @enum {string} */
+                subject: "math" | "english";
+                /** Format: int32 */
+                teacher_id: number;
+                teacher_name: string;
+                group_name: string;
+                office_name: string;
+            }[];
+        };
+        SatResultDetail: components["schemas"]["SatResult"] & {
+            locator: string;
+            /** @enum {string} */
+            source: "telegram" | "import";
+            problems: string[];
+            match_score: number | null;
+            candidates: components["schemas"]["SatCandidate"][];
+            posts: {
+                /** Format: int64 */
+                id: number;
+                /** @enum {string} */
+                source: "telegram" | "import";
+                topic: string;
+                sender_name: string;
+                caption: string;
+                /** Format: date-time */
+                posted_at: string;
+                /** @enum {string} */
+                outcome: "new" | "again" | "better" | "unreadable";
+                /** @description The message in Telegram; empty when it can't be opened */
+                link: string;
+            }[];
+            /** Format: date-time */
+            reviewed_at: string | null;
+        };
+        SatSenderChange: components["schemas"]["SatSettings"] & {
+            /** @description Results whose status or credited teacher changed with it */
+            changed: number;
+        };
+        SatSettings: {
+            bot: components["schemas"]["SatBot"];
+            thresholds: components["schemas"]["SatThresholds"];
+            updated_by: string;
+            merges: {
+                /** Format: int32 */
+                teacher_id: number;
+                teacher_name: string;
+                /** Format: int32 */
+                into_id: number;
+                into_name: string;
+                set_by: string;
+            }[];
+            senders: {
+                /** Format: int64 */
+                telegram_id: number;
+                name: string;
+                /** Format: int32 */
+                teacher_id: number | null;
+                teacher_name: string;
+                /** @description Worked out from the account's results */
+                learned: boolean;
+                posts: number;
+            }[];
+        };
+        /** @description A Match again in the background: `reading` HolliHop, then `matching` the results one by one (`done` of `total`, `changed` so far), then `done`, or `failed` with `problem` in words (the results already settled stay; starting again carries on). `idle` when none ran since the API started. */
+        SatRematch: {
+            /** @enum {string} */
+            state: "idle" | "reading" | "matching" | "done" | "failed";
+            done: number;
+            total: number;
+            changed: number;
+            problem: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+        };
+        /** @description The results bot's health (spec 37.5), as it last wrote it down. */
+        SatBot: {
+            /**
+             * @description off: it has never written down anything (no token, or its container doesn't run); stopped: not heard from for three minutes; trouble: running, and problem says what stops it; ok.
+             * @enum {string}
+             */
+            state: "off" | "stopped" | "trouble" | "ok";
+            /** @description The bot's @username, without the @ */
+            username: string;
+            /** @description Its place in the group: creator, administrator, member, restricted, left, kicked */
+            member: string;
+            /** @description Group Privacy is off (an admin reads every message anyway) */
+            reads_all: boolean;
+            /** @description What stops it reading the group or answering */
+            problem: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it last got through to Telegram
+             */
+            seen_at: string | null;
+            /**
+             * Format: date-time
+             * @description When it last read a report
+             */
+            report_at: string | null;
+        };
+        /** @description Spec 38. Hours are academic hours (`hour_minutes`). With `office`, every figure is that branch's but `branches`, which has them all. `period` is the year so far (the whole of an earlier year) and `before` the same days of the year before. */
+        SchoolStats: {
+            /**
+             * Format: date-time
+             * @description When HolliHop was read
+             */
+            as_of: string;
+            /** Format: date */
+            today: string;
+            year: number;
+            /** @description The years HolliHop has students for */
+            years: number[];
+            /**
+             * Format: int32
+             * @description The branch shown; 0 for the whole school
+             */
+            office: number;
+            offices: components["schemas"]["SchoolOffice"][];
+            /** @description Minutes in an academic hour (90) */
+            hour_minutes: number;
+            now: components["schemas"]["SchoolNow"];
+            period: components["schemas"]["SchoolPeriod"];
+            before: components["schemas"]["SchoolPeriod"];
+            /** @description January to December; `this` is null for months still to come, `last` for months before HolliHop has anything */
+            months: {
+                month: number;
+                this: components["schemas"]["SchoolMonth"] | null;
+                last: components["schemas"]["SchoolMonth"] | null;
+            }[];
+            /** @description The students who came each month of the two years, by what they are now */
+            cohorts: {
+                /** @description 2026-03 */
+                month: string;
+                new: number;
+                studying: number;
+                finished: number;
+                paused: number;
+                left: number;
+                trial_left: number;
+            }[];
+            branches: components["schemas"]["SchoolBranch"][];
+            teachers: components["schemas"]["SchoolTeacher"][];
+            /** @description Students in groups now by course */
+            courses: components["schemas"]["SchoolCount"][];
+            learning_types: components["schemas"]["SchoolCount"][];
+            /** @description How the period's new students heard of the school, the most first: the named ones, then `other` (the rest together) and `none` (not given) */
+            sources: {
+                /** @description As typed in HolliHop */
+                name: string;
+                /** @enum {string} */
+                kind: "source" | "other" | "none";
+                new: number;
+                stayed: number;
+                trial_left: number;
+                /** @description New in the period a year before */
+                before: number;
+            }[];
+            /** @description The week's lessons now by weekday (Monday 0) and starting hour, with the students in them */
+            timetable: {
+                day: number;
+                hour: number;
+                lessons: number;
+                students: number;
+            }[];
+            /** @description The period's leads by their status in HolliHop's CRM, in the CRM's order, with the same days a year before; statuses with none in either are left out, and the list is empty when the leads couldn't be read */
+            lead_statuses: {
+                /** @description As HolliHop names it */
+                name: string;
+                /** @description The status's type in the CRM: regular (still being worked on), successful (came to the trial lesson), unsuccessful (didn't come), pending (put off); empty for a status the CRM no longer lists */
+                kind: string;
+                leads: number;
+                before: number;
+            }[];
+        };
+        SchoolOffice: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
+        /** @description The school today, and the same figures on this day a year ago */
+        SchoolNow: {
+            /** @description HolliHop's status Studying */
+            studying: number;
+            /** @description Postponed their studies */
+            paused: number;
+            /** @description In a group today */
+            in_groups: number;
+            /** @description Studying but in no group today (online */
+            not_in_group: number;
+            /** @description Groups with lessons and students now */
+            groups: number;
+            group_size: number;
+            /** @description Teaching a group now */
+            teachers: number;
+            /** @description Teachers not dismissed (the branch's working teachers with `office`) */
+            staff: number;
+            /** @description Students a working teacher has */
+            per_teacher: number;
+            /** @description On the timetable */
+            week_hours: number;
+            /** @description Held this month so far */
+            month_hours: number;
+            /** @description This month's held and to come */
+            month_planned: number;
+            last_month_hours: number;
+            year_ago: {
+                /** Format: date */
+                date: string;
+                in_groups: number;
+                groups: number;
+                teachers: number;
+                week_hours: number;
+                /** @description Held in that month up to that day */
+                month_hours: number;
+            };
+        };
+        SchoolPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Students whose cards were made */
+            new: number;
+            /** @description Of them */
+            stayed: number;
+            /** @description Of them */
+            still_studying: number;
+            /** @description Of them */
+            trial_left: number;
+            /** @description The leads made in the period by where they stand now in HolliHop's CRM, where trial lessons are booked and whether the lead came is marked; null when the leads couldn't be read */
+            trials: components["schemas"]["SchoolTrials"] | null;
+            /** @description Left before finishing */
+            left: number;
+            finished: number;
+            paused: number;
+            /** @description Months those who left had studied (median; 0 without any) */
+            left_months: number;
+            finished_months: number;
+            /** @description Held */
+            hours: number;
+            lessons: number;
+            /** @description Teachers' cards made (the whole school only) */
+            new_teachers: number;
+        };
+        SchoolTrials: {
+            leads: number;
+            /** @description A successful status */
+            came: number;
+            /** @description An unsuccessful status */
+            no_show: number;
+            /** @description A pending status */
+            postponed: number;
+            /** @description Still being worked on */
+            waiting: number;
+        };
+        SchoolMonth: {
+            new: number;
+            stayed: number;
+            trial_left: number;
+            /** @description Leads made in the month who didn't come to the trial lesson (0 without the leads) */
+            no_show: number;
+            left: number;
+            finished: number;
+            hours: number;
+            /** @description On the month's last day, or today */
+            in_groups: number;
+        };
+        SchoolBranch: {
+            /**
+             * Format: int32
+             * @description 0 for students whose branch HolliHop doesn't say
+             */
+            id: number;
+            name: string;
+            studying: number;
+            in_groups: number;
+            in_groups_year_ago: number;
+            groups: number;
+            teachers: number;
+            week_hours: number;
+            month_hours: number;
+            new: number;
+            new_before: number;
+            stayed: number;
+            trial_left: number;
+            /** @description The period's leads who came to the trial lesson */
+            came: number;
+            /** @description And who didn't */
+            no_show: number;
+            left: number;
+            left_before: number;
+            hours: number;
+            hours_before: number;
+        };
+        SchoolTeacher: {
+            /**
+             * Format: int32
+             * @description HolliHop's teacher id
+             */
+            id: number;
+            name: string;
+            /** @description Where they teach now */
+            branches: string[];
+            /** @description Teaches a group now */
+            working: boolean;
+            fired: boolean;
+            /**
+             * Format: date
+             * @description When their card was made
+             */
+            since: string | null;
+            groups: number;
+            students: number;
+            week_hours: number;
+            month_hours: number;
+            last_month_hours: number;
+            /** @description In the period */
+            hours: number;
+            /** @description In the period a year before */
+            hours_before: number;
+        };
+        SchoolCount: {
+            /** @description Empty for the students studying in no group now */
+            name: string;
+            students: number;
+        };
     };
     responses: {
         /** @description The question */
@@ -9320,6 +10492,8 @@ export interface components {
             content: {
                 "application/json": {
                     access: components["schemas"]["AdminAccess"][];
+                    /** @description The roles the reader may give, from the top */
+                    grantable: components["schemas"]["AdminRole"][];
                 };
             };
         };
@@ -9361,6 +10535,13 @@ export interface components {
         /** @description Any value. Proves the request comes from the admin panel's own page. */
         AdminCSRF: string;
         SessionID: string;
+        /** @description Sittings on or after this day */
+        SatFrom: string;
+        /** @description Sittings on or before this day */
+        SatTo: string;
+        /** @description One branch (HolliHop's office id) */
+        SatOffice: number;
+        SatResultID: number;
     };
     requestBodies: never;
     headers: never;
@@ -13534,220 +14715,6 @@ export interface operations {
             422: components["responses"]["Error"];
         };
     };
-    teacherExamSessions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sittings */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        sessions: components["schemas"]["TeacherExamSession"][];
-                    };
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    teacherExamSheet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sheet */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExamSheet"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    saveExamSheet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    seats: {
-                        /** Format: int64 */
-                        id: number;
-                        /** @description {"1": "B", "23": "3/4"} */
-                        answers: {
-                            [key: string]: string;
-                        };
-                        status: components["schemas"]["ExamSeatStatus"];
-                        reason?: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The sheet as it is now */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExamSheet"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    checkExamPapers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sheet as it is now */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExamSheet"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    correctExamPaper: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    answers: {
-                        [key: string]: string;
-                    };
-                    /** @enum {string} */
-                    status: "checked" | "absent" | "late" | "annulled";
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The sitting's sheet as it is now */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExamSheet"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
-    teacherExamAppeals: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The re-checks */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        appeals: components["schemas"]["TeacherExamAppeal"][];
-                    };
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    keepExamResult: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    response: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The re-checks as they are now */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        appeals: components["schemas"]["TeacherExamAppeal"][];
-                    };
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-        };
-    };
     supportPlanner: {
         parameters: {
             query?: never;
@@ -17080,6 +18047,179 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    adminSaveExamPapers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    seats: {
+                        /** Format: int64 */
+                        id: number;
+                        /** @description {"1": "B", "23": "3/4"} */
+                        answers: {
+                            [key: string]: string;
+                        };
+                        status: components["schemas"]["ExamSeatStatus"];
+                        reason?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The sitting as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminCheckExamPapers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sitting as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    adminCorrectExamPaper: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    answers: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    status: "checked" | "absent" | "late" | "annulled";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The paper's sitting as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamSessionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminExamAppeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The re-checks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        appeals: components["schemas"]["ExamAppeal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminKeepExamResult: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    response: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Answered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
     adminExamVariants: {
         parameters: {
             query?: never;
@@ -17595,7 +18735,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
-            /** @description `invalid_credentials` — HolliHop refused the login or password */
+            /** @description `invalid_credentials` — HolliHop refused the login or password, or no SATMAKON account has them (or its password isn't set yet) */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -17613,7 +18753,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `rate_limited` — 20 attempts per network or 5 per login name in 15 min. `Retry-After` gives seconds. */
+            /** @description `rate_limited` — 20 attempts per network or 5 per login name (and kind) in 15 min. `Retry-After` gives seconds. */
             429: {
                 headers: {
                     "Retry-After"?: number;
@@ -17632,6 +18772,96 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    adminSetupCheck: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSetupInfo"];
+                };
+            };
+            403: components["responses"]["Error"];
+            /** @description `setup_link_invalid` — no such link, expired (48 hours), or already used */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
+        };
+    };
+    adminSetup: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The password is set (`expires_at` is absent) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSetupInfo"];
+                };
+            };
+            403: components["responses"]["Error"];
+            /** @description `setup_link_invalid` */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `weak_password` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     adminLogout: {
@@ -17946,6 +19176,30 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    adminAccessHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        changes: components["schemas"]["AdminAccessChange"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     adminGrantAccess: {
         parameters: {
             query?: never;
@@ -17954,8 +19208,8 @@ export interface operations {
                 "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
             };
             path: {
-                member_type: "employee" | "teacher";
-                /** @description HolliHop employee or teacher id */
+                member_type: "employee" | "teacher" | "account";
+                /** @description HolliHop employee or teacher id, or a SATMAKON account's id */
                 member_id: number;
             };
             cookie?: never;
@@ -17963,23 +19217,25 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * @description Must be false or absent: super admins are made on the server
-                     * @constant
-                     */
-                    super?: false;
-                    /** @description May be empty for an editor only */
-                    office_ids: number[];
-                    /** @description May edit practice tests and questions */
-                    editor?: boolean;
+                    role: components["schemas"]["AdminRole"];
+                    /** @description An admin's branches, at least one */
+                    office_ids?: number[];
                 };
             };
         };
         responses: {
             200: components["responses"]["AccessList"];
-            400: components["responses"]["Error"];
+            /** @description `bad_request`: an unknown role or branch, or an admin without branches */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             401: components["responses"]["Error"];
-            /** @description `super_admin_protected` (a super admin, or `super: true`), `forbidden` (not a super admin, or no CSRF header) */
+            /** @description `role_protected` (a role above the reader's to give, or someone with one), `own_access`, `forbidden` (no access right, or no CSRF header) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -17988,7 +19244,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_found` — no such employee in HolliHop, or teacher in MakonBook */
+            /** @description `not_found`: no such employee in HolliHop, or teacher in MakonBook */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -18017,8 +19273,8 @@ export interface operations {
                 "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
             };
             path: {
-                member_type: "employee" | "teacher";
-                /** @description HolliHop employee or teacher id */
+                member_type: "employee" | "teacher" | "account";
+                /** @description HolliHop employee or teacher id, or a SATMAKON account's id */
                 member_id: number;
             };
             cookie?: never;
@@ -18031,10 +19287,109 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    adminCreateAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 3 to 30: latin letters, digits, '_' or '.', starting with a letter; kept in lower case */
+                    username: string;
+                    name: string;
+                    role: components["schemas"]["AdminRole"];
+                    /** @description An admin's branches, at least one */
+                    office_ids?: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description Made, with its role */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSetupLink"];
+                };
+            };
+            /** @description `bad_request`: no name, an unknown role or branch, or an admin without branches */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description `role_protected`, `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `username_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_username` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    adminNewSetupLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new link's token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSetupLink"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     adminFindStaff: {
         parameters: {
             query: {
-                /** @description Name, phone or email */
+                /** @description A name; for employees also a phone or email */
                 q: string;
             };
             header?: never;
@@ -18043,7 +19398,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Up to 50 employees */
+            /** @description Up to 20 teachers (MakonBook's copy of HolliHop's), then up to 50 employees */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -18051,6 +19406,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         staff: {
+                            /** @enum {string} */
+                            member_type: "Employee" | "Teacher";
                             id: number;
                             name: string;
                             position: string;
@@ -19601,6 +20958,678 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    adminSatStats: {
+        parameters: {
+            query?: {
+                /** @description Sittings on or after this day */
+                from?: components["parameters"]["SatFrom"];
+                /** @description Sittings on or before this day */
+                to?: components["parameters"]["SatTo"];
+                /** @description One branch (HolliHop's office id) */
+                office?: components["parameters"]["SatOffice"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatOverview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    adminSatTeacher: {
+        parameters: {
+            query?: {
+                /** @description Sittings on or after this day */
+                from?: components["parameters"]["SatFrom"];
+                /** @description Sittings on or before this day */
+                to?: components["parameters"]["SatTo"];
+                /** @description One branch (HolliHop's office id) */
+                office?: components["parameters"]["SatOffice"];
+            };
+            header?: never;
+            path: {
+                /** @description HolliHop's teacher id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The teacher */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatTeacherDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSatFindTeachers: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 teachers, most alike first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        teachers: components["schemas"]["SatTeacherHit"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatPortraits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The teachers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatPortraits"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminSatSetPortrait: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                /** @description HolliHop's teacher id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The teachers, as GET answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatPortraits"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description `photo_too_large`: over 512 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_photo`: not a JPEG, PNG or WebP image that decodes, or over 4096 pixels a side */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    adminSatRemovePortrait: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The teachers, as GET answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatPortraits"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSatPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSatResults: {
+        parameters: {
+            query?: {
+                status?: "counted" | "review" | "not_ours" | "rejected";
+                /** @description A part of the name on the certificate or in HolliHop */
+                q?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminSatResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SatResultID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatResultDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatResultFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SatResultID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSatSetStudent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: components["parameters"]["SatResultID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int32
+                     * @description HolliHop's ClientId
+                     */
+                    student_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatResultDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatSetCredit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: components["parameters"]["SatResultID"];
+                subject: "math" | "english";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int32 */
+                    teacher_id: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatResultDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatSetStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: components["parameters"]["SatResultID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "counted" | "review" | "not_ours" | "rejected";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatResultDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatFindStudents: {
+        parameters: {
+            query?: {
+                /** @description At least 2 letters */
+                q?: string;
+                /** @description The sitting; today when left out */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 20 students, most alike first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        students: components["schemas"]["SatCandidate"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatSaveThresholds: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SatThresholds"];
+            };
+        };
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatMerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int32 */
+                    into_id: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatUnmerge: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatSetSender: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                /** @description The Telegram account's id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int32 */
+                    teacher_id: number | null;
+                    learn: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings, with how many results changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatSenderChange"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    adminSatRematchStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatRematch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminSatRematch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run, just started or under way */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SatRematch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminSchoolStats: {
+        parameters: {
+            query?: {
+                /** @description The year (one of `years`); this one by default */
+                year?: number;
+                /** @description One branch (HolliHop's office id) */
+                office?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolStats"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }

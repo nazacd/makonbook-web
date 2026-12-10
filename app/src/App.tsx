@@ -37,8 +37,6 @@ const RatingPage = page(() => import('@/screens/Rating'), 'Rating');
 const TermExams = page(() => import('@/screens/TermExams'), 'TermExams');
 const TermExamResult = page(() => import('@/screens/TermExamResult'), 'TermExamResult');
 const SupportPage = page(() => import('@/screens/Support'), 'Support');
-const ExamSheetPage = page(() => import('@/screens/teacher/ExamSheet'), 'ExamSheetPage');
-const ExamRechecks = page(() => import('@/screens/teacher/ExamRechecks'), 'ExamRechecks');
 const WordsList = page(() => import('@/screens/WordsList'), 'WordsList');
 const Study = page(() => import('@/screens/Study'), 'Study');
 const Pairs = page(() => import('@/screens/vocab/Pairs'), 'Pairs');
@@ -184,8 +182,6 @@ export function App() {
                   <Route path="/room" element={<RoomPage />} />
                   <Route path="/rating" element={<RatingPage />} />
                   <Route path="/term-exams" element={<TermExams />} />
-                  <Route path="/term-exams/rechecks" element={<ExamRechecks />} />
-                  <Route path="/term-exams/sessions/:id" element={<ExamSheetPage />} />
                   <Route path="/term-exams/:seat" element={<TermExamResult />} />
                   <Route path="/support" element={<SupportPage />} />
                   <Route path="/library" element={<Library />} />
