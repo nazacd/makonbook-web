@@ -14,7 +14,7 @@ import { formatDate } from '@/lib/schedule';
 // and the results under them.
 
 const STROKE: Record<Tone, string> = { good: 'var(--color-fill-good)', primary: 'var(--color-primary)', watch: 'var(--color-fill-watch)' };
-const LETTER_INK: Record<Tone, string> = { good: 'text-good', primary: 'text-accent', watch: 'text-watch' };
+const LETTER: Record<Tone, string> = { good: 'bg-good-tint text-good', primary: 'bg-accent-tint text-accent', watch: 'bg-watch-tint text-watch' };
 const one = (n: number) => String(Math.round(n * 10) / 10);
 
 /** "Since 26 Nov, no final yet" or "26 Nov to 25 Jan". */
@@ -23,15 +23,15 @@ export function courseSpan(c: MyCourse['course']): string {
   return c.from ? `${dayMonth(c.from)} to ${dayMonth(c.to)}` : `To ${dayMonth(c.to)}`;
 }
 
-/** The grade as a ring that sweeps round: the letter inside, its points beside. */
+/** The grade as a ring that sweeps round: the percent inside as a bare number, the letter and its points beside. */
 function GradeRing({ grade }: { grade: MyCourse['grade'] }) {
   const r = 60;
   const around = 2 * Math.PI * r;
   const tone = grade ? toneOf(grade.percent) : 'primary';
-  const shown = useCountUp(grade?.points ?? 0, 1100);
+  const shown = useCountUp(grade?.percent ?? 0, 1100);
   return (
     <div className="flex items-center gap-5">
-      <div className="relative size-[148px] shrink-0">
+      <div className="relative size-[148px] shrink-0" role="img" aria-label={grade ? `Course grade ${pct(grade.percent)}` : 'No course grade yet'}>
         <svg viewBox="0 0 148 148" className="size-full -rotate-90" aria-hidden="true">
           <circle cx="74" cy="74" r={r} fill="none" stroke="var(--color-track)" strokeWidth="12" />
           {grade && (
@@ -50,16 +50,17 @@ function GradeRing({ grade }: { grade: MyCourse['grade'] }) {
             />
           )}
         </svg>
-        <span className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className={`t-number text-[44px] leading-none ${grade ? LETTER_INK[tone] : 'text-ink-3'}`}>{grade ? grade.letter : '–'}</span>
-          <span className="t-caption mt-1.5 font-semibold text-ink-3">{grade ? 'course grade' : 'no grade yet'}</span>
+        <span className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
+          <span className="t-number text-[34px] leading-none text-ink">{grade ? shown.toFixed(grade.percent % 1 ? 1 : 0) : '–'}</span>
+          <span className="t-caption mt-1 font-semibold text-ink-3">{grade ? 'course grade' : 'no grade yet'}</span>
         </span>
       </div>
       {grade ? (
         <div>
-          <p className="t-number text-[30px] leading-none text-ink">{shown.toFixed(1)}</p>
-          <p className="t-footnote mt-1 text-ink-2">grade points</p>
-          <p className="t-caption mt-2 font-medium text-ink-3">{pct(grade.percent)} overall</p>
+          <span className={`t-number inline-flex h-14 min-w-14 items-center justify-center rounded-[16px] px-3 text-[30px] ${LETTER[tone]}`}>{grade.letter}</span>
+          <p className="t-footnote mt-2 text-ink-2">
+            <span className="t-number text-[15px] text-ink">{grade.points.toFixed(1)}</span> grade points
+          </p>
         </div>
       ) : (
         <p className="t-footnote max-w-[180px] text-ink-2">Your teachers’ ratings and your exams’ results make it.</p>

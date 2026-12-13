@@ -446,8 +446,8 @@ countdown); the **course grade** of each current course (spec §40,
 `GET /v1/me/grades`, `CourseGrade`: a group's course runs to its next final,
 and its grade is made from the teachers' ratings and the monthly, mid-term
 and final results with the weights the examiners set, the API's `weights`,
-never repeated here; a ring that sweeps round with the letter inside, its
-points and the percent beside; "How your grade is made", one bar where each part has its
+never repeated here; a ring that sweeps round with the percent inside as a
+bare number, the letter and its points beside; "How your grade is made", one bar where each part has its
 share and fills it by its result; each result with its kind's picture);
 "Every result" (every course's results on a timeline, a dot per result by
 kind, missed ones hollow at 0, the average dashed, tooltips and a Table
