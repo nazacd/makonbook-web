@@ -6,14 +6,13 @@ import { describeError } from '@/api/errors';
 import { SUBJECT_LABEL, useAskRecheck, useMyExam, type StudentExam } from '@/api/termExams';
 import { Notice } from '@/components/Notice';
 import { ErrorState, Skeleton } from '@/components/States';
-import { MarkGrid, roomText, sittingTitle, sittingWhen } from '@/components/termExams/parts';
+import { MarkGrid, StateChip, roomText, sittingTitle, sittingWhen } from '@/components/termExams/parts';
 import { Action, Card, Progress, Widget, WidgetLabel } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { formatDate, relativeDay, schoolClock, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
-import { StateChip } from '@/screens/TermExams';
 
-// "/term-exams/:seat" (spec 35.5): one paper of a student's. Before the
+// "/grades/:seat" (spec 35.5): one paper of a student's. Before the
 // results, where it stands; once published, the right answers out of the
 // paper's questions, each question right, wrong or skipped, and a re-check
 // to ask for once, within the days the API allows (it says until when).
@@ -26,9 +25,9 @@ export function TermExamResult() {
   useTitle(q.data ? sittingTitle(q.data) : 'Term exam');
   return (
     <div className="mx-auto w-full max-w-[900px]">
-      <Link to="/term-exams" className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
+      <Link to="/grades" className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-accent hover:underline">
         <ArrowLeft size={16} aria-hidden="true" />
-        Term exams
+        Grades
       </Link>
       {q.isPending ? (
         <div className="flex flex-col gap-3">

@@ -1,4 +1,4 @@
-import { Armchair, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, LifeBuoy, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, ScrollText, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Armchair, Award, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, LifeBuoy, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
@@ -53,7 +53,7 @@ const STUDENT: Item[] = [
   { to: '/progress', label: 'Progress', icon: Medal },
   { to: '/room', label: 'Mako’s room', icon: Armchair },
   { to: '/rating', label: 'Rating', icon: Crown, enrolledOnly: true },
-  { to: '/term-exams', label: 'Term exams', icon: ScrollText, enrolledOnly: true },
+  { to: '/grades', label: 'Grades', icon: Award, enrolledOnly: true },
   { to: '/support', label: 'Support lessons', icon: LifeBuoy, enrolledOnly: true },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/competitions', label: 'Competitions', icon: Trophy },

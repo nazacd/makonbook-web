@@ -484,6 +484,52 @@ select:not([multiple]) {
 }
 
 /* ------------------------------------------------------------------------
+   Grades (screens/Grades, components/termExams). The course grade's four
+   parts, and the exams' kinds, have one hue each wherever they are drawn:
+   teacher assessment teal, monthly violet, mid-term pink, final amber
+   (validated as a categorical set, light and dark; dark has its own steps). */
+:root {
+  --grade-rating: #0d9488; --grade-monthly: #7c3aed; --grade-midterm: #db2777; --grade-final: #d97706;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --grade-monthly: #8b5cf6; --grade-midterm: #ec4899; }
+}
+:root[data-theme="dark"] { --grade-monthly: #8b5cf6; --grade-midterm: #ec4899; }
+
+/* The hero: the season's picture (public/grades/hero-<season>.webp, made
+   with Higgsfield), dark purple in both themes, drifting slowly, with the
+   season's particles on its own canvas and white type over a veil on the
+   left (on phones, along the bottom). */
+.gr-hero { background: #1d0752; isolation: isolate; }
+.gr-hero > img { animation: gr-drift 26s ease-in-out infinite alternate; transform-origin: 80% 50%; }
+@keyframes gr-drift { from { transform: scale(1); } to { transform: scale(1.07) translateX(-1%); } }
+.gr-veil { background: linear-gradient(to top, rgba(22, 5, 64, .96) 0%, rgba(22, 5, 64, .86) 42%, rgba(22, 5, 64, .25) 78%, rgba(22, 5, 64, .1) 100%); }
+@media (min-width: 640px) {
+  .gr-veil { background: linear-gradient(90deg, rgba(22, 5, 64, .95) 0%, rgba(22, 5, 64, .82) 38%, rgba(22, 5, 64, .2) 66%, transparent 82%); }
+}
+.gr-glass { background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.gr-particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Figures that draw themselves in: a ring sweeps round, a bar grows from its
+   start, a line draws along. Nothing moves for reduced motion. */
+.gr-sweep { animation: gr-sweep 1100ms var(--ease-soft) both; }
+@keyframes gr-sweep { from { stroke-dashoffset: var(--around); } }
+.gr-grow { transform-origin: left center; animation: gr-grow 900ms var(--ease-soft) both; animation-delay: var(--delay, 0ms); }
+@keyframes gr-grow { from { transform: scaleX(0); } }
+.gr-draw { stroke-dasharray: var(--len); animation: gr-draw 1200ms var(--ease-soft) both; }
+@keyframes gr-draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.gr-dot { animation: pop 260ms var(--ease-soft) both; animation-delay: var(--delay, 0ms); transform-box: fill-box; transform-origin: center; }
+.gr-rise { animation: rise 420ms var(--ease-soft) both; animation-delay: var(--delay, 0ms); }
+.gr-badge { animation: float-y 5s ease-in-out infinite; }
+/* Held until the section scrolls into view (components/termExams/Reveal). */
+.gr-wait:not([data-shown]), .gr-wait:not([data-shown]) * { animation-play-state: paused !important; }
+@media print { .gr-wait, .gr-wait * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .gr-hero > img, .gr-sweep, .gr-grow, .gr-draw, .gr-dot, .gr-badge { animation: none; }
+  .gr-rise { animation: fade 150ms ease both; }
+}
+
+/* ------------------------------------------------------------------------
    Mako the panda (components/mascot/Panda). An emotion is a data attribute
    on the <svg>; each one sets a handful of custom properties (lids, brows,
    arms, gaze) and shows one mouth and its effects. Transitions blend between

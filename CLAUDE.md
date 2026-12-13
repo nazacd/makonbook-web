@@ -425,32 +425,51 @@ are any, and says so when the office keeps them off the board
 (`mine.hidden`). Parents read the same through `GET /v1/parent/rating`,
 which the phone app has yet to show.
 
-Monthly, mid-term and final exams (spec §35; `api/termExams.ts`; sidebar Term exams,
-`/term-exams`, not the assignments' `/exams`): sat **on paper**. The office
+Grades: the monthly, mid-term and final exams and the course grade they
+make (spec §35 and §40; `api/termExams.ts`; sidebar Grades, `/grades`, which
+was `/term-exams`: both old addresses redirect, `TermExamsMoved`; not the
+assignments' `/exams`). The exams are sat **on paper**. The office
 sets an exam, its groups (each in its subject) and its sittings on test
 variants kept for exams, and the **examiners** type and check the papers,
 answer the re-checks and publish, all in the admin panel (D59); the web has
 the students' side only. Teachers have no page here (a teacher sent to
-`/term-exams` lands on Today); a sitting names one only as the teacher in
-the room. Students (`screens/TermExams`, enrolled only): the sittings to
-come (date leaf, time, room, group), then each paper (`TermExamResult`,
-`/term-exams/:seat`): right of total, percent, the SAT guide figure the
-API gives, each question right, wrong or skipped, and one re-check within
-the days the API allows (`appeal_until`). The published result is also the
-term grade on the Rating page (titled with its exam; `title` null for one
-the office entered by hand). Between the sittings and the papers is the
-**course grade** (spec §40, `GET /v1/me/grades`,
-`components/termExams/CourseGrade`): a group's course runs to its next
-final, and its grade is made from the teachers' ratings and the monthly,
-mid-term and final results with the weights the examiners set (the API's
-`weights`, never repeated here); the current courses in full (a ring with
-the percent, the letter and its points, the four parts as bars, each
-result), the ended ones folded. The API works every figure out.
-Notifications of kind `exam` (times, results, re-checks answered) link
-here. The mock is `mock/exams.cjs` (an English main sitting published, its
-retake waiting for the examiners, Math in three days, a monthly exam twenty
-days ago, and demo.student's courses: English and Math now, an English one
-that ended with its final).
+`/grades` lands on Today); a sitting names one only as the teacher in
+the room. Students (`screens/Grades`, enrolled only), top to bottom: the
+hero (`components/termExams/GradesHero`: the season's picture,
+`public/grades/hero-<season>.webp`, made with Higgsfield, drifting, with the
+season's particles on its own canvas while on screen; the GPA now, the mean
+of the current courses' grade points, the average result and the next exam);
+four tiles (`GradeStats`: average with a sparkline, best, latest with its
+change on the result before it in the same course, questions right); the
+exams to come (`NextExam`: the next one with its kind's picture and a
+countdown); the **course grade** of each current course (spec §40,
+`GET /v1/me/grades`, `CourseGrade`: a group's course runs to its next final,
+and its grade is made from the teachers' ratings and the monthly, mid-term
+and final results with the weights the examiners set, the API's `weights`,
+never repeated here; a ring that sweeps round with the percent, the letter
+and its points; "How your grade is made", one bar where each part has its
+share and fills it by its result; each result with its kind's picture);
+"Every result" (every course's results on a timeline, a dot per result by
+kind, missed ones hollow at 0, the average dashed, tooltips and a Table
+view); the papers (each to `TermExamResult`, `/grades/:seat`: right of
+total, percent, the SAT guide figure the API gives, each question right,
+wrong or skipped, and one re-check within the days the API allows,
+`appeal_until`); the courses that ended, folded; and how a course grade is
+made, the weights as one bar. The page only adds up what the API sent
+(`components/termExams/grades.ts`); the API works out every grade. The four
+parts and the three kinds have one hue each (`--grade-*` in `styles.css`,
+validated light and dark: teacher assessment teal, monthly violet, mid-term
+pink, final amber) and the kinds a picture each
+(`public/grades/kind-<kind>.webp`, Higgsfield). Sections play in (rings
+sweep, bars grow, dots pop) when they scroll into view (`Reveal`, the
+`.gr-*` styles), and nothing moves under reduced motion. The published
+result is also the term grade on the Rating page (titled with its exam;
+`title` null for one the office entered by hand). Notifications of kind
+`exam` (times, results, re-checks answered) link here. The mock is
+`mock/exams.cjs` (an English main sitting published, its retake waiting for
+the examiners, Math in three days, a monthly exam twenty days ago, and
+demo.student's courses: English and Math now, an English one that ended
+with its final).
 
 Support lessons (spec §36; `api/support.ts`, sidebar Support lessons,
 `/support`; `screens/Support` splits by kind): extra help from a support

@@ -7,7 +7,8 @@ import { api, call, type Schemas } from './client';
 // publishing writes the results into the term grades (spec 30) and tells the
 // students, who may ask once for a re-check. The API grades every paper and
 // says what may be done when; this side is the students'.
-// Not the assignments' "exams" (spec 23, at /exams): these live at /term-exams.
+// Not the assignments' "exams" (spec 23, at /exams): these live at /grades
+// (once /term-exams, which still leads there).
 
 export type StudentExam = Schemas['StudentExam'];
 export type ExamResult = Schemas['ExamResult'];
