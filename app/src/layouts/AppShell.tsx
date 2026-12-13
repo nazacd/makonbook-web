@@ -5,7 +5,6 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
 import { useMe } from '@/api/queries';
 import { usePlanner } from '@/api/support';
-import { useExamAppeals, useExamSessions } from '@/api/termExams';
 import { useAuth } from '@/auth/session';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark, Wordmark } from '@/components/brand/Logo';
@@ -70,7 +69,6 @@ const TEACHER: Item[] = [
   { to: '/assignments', label: 'Assignments', icon: FileStack },
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/rating', label: 'Rating', icon: Crown },
-  { to: '/term-exams', label: 'Term exams', icon: ScrollText },
   { to: '/support', label: 'Support lessons', icon: LifeBuoy },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
   { to: '/words', label: 'Vocabulary', icon: SpellCheck },
@@ -128,14 +126,10 @@ export function AppShell() {
   const due = (kind: string) => (assignments.data ?? []).filter((a) => a.kind === kind && isDue(a)).length;
   const notifications = useNotifications(!!me && !phoneless);
   const unread = notifications.data?.unread ?? 0;
-  // Teachers: the exam sittings with papers to check, and re-checks to answer.
-  const examSessions = useExamSessions(teacher);
-  const examAppeals = useExamAppeals(teacher);
-  const examsToDo = (examSessions.data ?? []).filter((s) => s.open && s.mine.pending > 0).length + (examAppeals.data ?? []).filter((a) => a.status === 'open').length;
   // Support teachers (the office's choice, `me.support`): the students waiting for a time. Other teachers have no support lessons.
   const planner = usePlanner(teacher && !!me?.support);
   const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
-  const teacherItems = TEACHER.filter((i) => i.to !== '/support' || me?.support).map((i) => (i.to === '/term-exams' ? { ...i, count: examsToDo } : i.to === '/support' ? { ...i, count: supportWaiting } : i));
+  const teacherItems = TEACHER.filter((i) => i.to !== '/support' || me?.support).map((i) => (i.to === '/support' ? { ...i, count: supportWaiting } : i));
   const order = useNavOrder(usePerson());
   const items = arrange(teacher ? teacherItems : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i)), order.saved);
   const reorder = (from: number, to: number) => order.save(moved(items, from, to).map((i) => i.to));

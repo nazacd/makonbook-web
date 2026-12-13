@@ -427,29 +427,19 @@ which the phone app has yet to show.
 Mid-term and final exams (spec §35; `api/termExams.ts`; sidebar Term exams,
 `/term-exams`, not the assignments' `/exams`): sat **on paper**. The office
 sets an exam, its groups (each in its subject) and its sittings on test
-variants kept for exams, and publishes, all in the admin panel; the web has
-the teachers' and students' sides. Teachers (`screens/teacher/TermExams`:
-to type and check, coming up, checked, published; the sidebar counts the
-sittings to check and the open re-checks): the answer sheet
-(`screens/teacher/ExamSheet`, `/term-exams/sessions/:id`) opens when a
-sitting is over and holds the papers that are theirs (their groups', or
-all of them for whoever keeps the room). A paper at a time: numbered cells,
-a letter moves on by itself, grid-ins are typed, right and wrong are a
-preview from the key (`markOf` through `lib/practice/grade.ts`; the API
-grades on save), then the status (checked, absent, late, annulled with a
-reason). Typed papers wait in sessionStorage (`mb.examSheet.<id>`) until
-Save; Mark typed papers checked does the rest at once. Once published, a
-paper is corrected with a reason (the journal shows every change), which
-answers an open re-check; `/term-exams/rechecks` (`ExamRechecks`) lists
-them, to correct or keep with why. Students (`screens/TermExams`, enrolled
-only): the sittings to come (date leaf, time, room, group), then each
-paper (`TermExamResult`, `/term-exams/:seat`): right of total, percent,
-the SAT guide figure the API gives, each question right, wrong or
-skipped, and one re-check within the days the API allows (`appeal_until`).
-The published result is also the term grade on the Rating page.
-Notifications of kind `exam` (times, results, re-checks) link here. The
-mock is `mock/exams.cjs` (an English main sitting published, its retake
-waiting for demo.teacher, Math in three days for demo.student).
+variants kept for exams, and the **examiners** type and check the papers,
+answer the re-checks and publish, all in the admin panel (D59); the web has
+the students' side only. Teachers have no page here (a teacher sent to
+`/term-exams` lands on Today); a sitting names one only as the teacher in
+the room. Students (`screens/TermExams`, enrolled only): the sittings to
+come (date leaf, time, room, group), then each paper (`TermExamResult`,
+`/term-exams/:seat`): right of total, percent, the SAT guide figure the
+API gives, each question right, wrong or skipped, and one re-check within
+the days the API allows (`appeal_until`). The published result is also the
+term grade on the Rating page. Notifications of kind `exam` (times,
+results, re-checks answered) link here. The mock is `mock/exams.cjs` (an
+English main sitting published, its retake waiting for the examiners, Math
+in three days for demo.student).
 
 Support lessons (spec §36; `api/support.ts`, sidebar Support lessons,
 `/support`; `screens/Support` splits by kind): extra help from a support

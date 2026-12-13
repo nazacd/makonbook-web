@@ -1,5 +1,5 @@
 import { ChevronRight, Clock, DoorOpen, ScrollText, Users } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
@@ -10,16 +10,15 @@ import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { Card, PageHeader, Pill } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { useTitle } from '@/lib/title';
-import { TeacherTermExams } from '@/screens/teacher/TermExams';
 
 // "/term-exams" (spec 35): the mid-term and final exams, sat on paper. A
 // student sees the sittings to come (when, where, which group) and then each
-// paper's result once the office publishes it; teachers get their sittings to
-// type in and check (screens/teacher/TermExams).
+// paper's result once the office publishes it. The examiners type and check
+// the papers in the admin panel; teachers have no page here.
 
 export function TermExams() {
   const me = useMe().data;
-  return me?.kind === 'teacher' ? <TeacherTermExams /> : <StudentTermExams />;
+  return me?.kind === 'teacher' ? <Navigate to="/" replace /> : <StudentTermExams />;
 }
 
 /** Where a past paper stands, as a pill. */
