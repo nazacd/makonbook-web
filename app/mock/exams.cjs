@@ -1,8 +1,11 @@
-// Fictional mid-term and final exams (spec 35) for the mock: one exam with
-// three paper sittings, so every state shows. Reading and Writing's main
-// sitting was eight days ago and is published (demo.student's result, a
-// re-check waiting and one answered); its retake was yesterday and waits for
-// the examiners to type the papers in; Math's main sitting is in three days.
+// Fictional monthly, mid-term and final exams (spec 35) for the mock: a
+// mid-term with three paper sittings, so every state shows, and a monthly
+// exam. Reading and Writing's main sitting was eight days ago and is
+// published (demo.student's result, a re-check waiting and one answered);
+// its retake was yesterday and waits for the examiners to type the papers
+// in; Math's main sitting is in three days. The monthly exam was twenty days
+// ago. The course grades (spec 40) are worked out by the API's rules from
+// those results and made-up earlier ones.
 // Made-up keys, answers and classmates; the rules and the shapes are the
 // API's (internal/exams). Typing, checking, re-checks and publishing are the
 // examiners', in the admin panel (D59), so the mock has the students' side
@@ -42,6 +45,27 @@ function answersFor(key, good, seed) {
 /** A made-up section score, as a guide like the API's. */
 const SCALE = (total, c) => Math.round((200 + (600 * c) / Math.max(1, total)) / 10) * 10;
 
+// The course grade's rules (spec 40.2) with the API's starting weights and scale.
+const WEIGHTS = { rating: 10, monthly: 20, midterm: 30, final: 40 };
+const LETTERS = [[93, 'A', 4], [90, 'A−', 3.7], [87, 'B+', 3.3], [83, 'B', 3], [80, 'B−', 2.7], [77, 'C+', 2.3], [73, 'C', 2], [70, 'C−', 1.7], [67, 'D+', 1.3], [65, 'D', 1], [0, 'F', 0]];
+const r1 = (x) => Math.round(x * 10) / 10;
+/** A course's grade from the ratings' mean and its results; parts with nothing are left out. */
+function courseGrade(rating, results) {
+  const parts = { rating: rating ? { percent: rating.percent, count: rating.count } : null, monthly: null, midterm: null, final: null };
+  for (const k of ['monthly', 'midterm', 'final']) {
+    const rs = results.filter((r) => r.kind === k);
+    if (rs.length) parts[k] = { percent: r1(rs.reduce((t, r) => t + r.percent, 0) / rs.length), count: rs.length };
+  }
+  const there = Object.keys(parts).filter((k) => parts[k] && WEIGHTS[k] > 0);
+  const total = there.reduce((t, k) => t + WEIGHTS[k], 0);
+  for (const k of Object.keys(parts)) if (parts[k]) parts[k].weight = there.includes(k) ? r1((WEIGHTS[k] * 100) / total) : 0;
+  if (!there.length) return { grade: null, parts, results };
+  const percent = r1(there.reduce((t, k) => t + WEIGHTS[k] * parts[k].percent, 0) / total);
+  const [, letter, points] = LETTERS.find(([from]) => percent >= from);
+  return { grade: { percent, letter, points }, parts, results };
+}
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 module.exports = function exams(shared) {
   const { people, json, err } = shared;
   const student = people['demo.student'];
@@ -78,7 +102,15 @@ module.exports = function exams(shared) {
   ];
   const mathMain = session('50000000-0000-4000-8000-000000000003', 'math', false, 'EXAM-M-1', 3, 9, 22, { room: 'ROOM 11', teacher: { id: 70, name: 'Sarvar Karimov' } });
   mathMain.seats = [seat(mathMain, student.id, student.first_name, student.last_name, g501, 'pending', null), seat(mathMain, 2002, 'Madina', 'Karimova', g501, 'pending', null)];
-  const sessions = [engMain, engRetake, mathMain];
+  const monthDay = -20;
+  const monthly = { id: 'e0000000-0000-4000-8000-000000000002', kind: 'monthly', academic_year: year, title: `Monthly exam, ${MONTH_NAMES[new Date(at(monthDay, 12)).getUTCMonth()]}` };
+  const engMonthly = session('50000000-0000-4000-8000-000000000004', 'english', false, 'EXAM-RW-M', monthDay, 14, 22, { exam: monthly, room: '7', teacher: { id: teacher.id, name: tName }, published_at: iso(at(monthDay + 3, 18)), published_by: 'Aziza Office' });
+  engMonthly.seats = [
+    seat(engMonthly, student.id, student.first_name, student.last_name, g502, 'checked', 17),
+    seat(engMonthly, 2002, 'Madina', 'Karimova', g502, 'checked', 20),
+    seat(engMonthly, 2004, 'Nilufar', 'Tosheva', g502, 'checked', 12),
+  ];
+  const sessions = [engMain, engRetake, mathMain, engMonthly];
   const byName = (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name);
   for (const s of sessions) s.seats.sort(byName);
 
@@ -97,7 +129,7 @@ module.exports = function exams(shared) {
   };
   const studentOut = (s, st, full) => {
     const now = Date.now(); const pub = !!s.published_at; const ap = appeals.find((a) => a.seat_id === st.id);
-    const o = { seat_id: st.id, exam, subject: s.subject, retake: s.retake, starts_at: s.starts_at, ends_at: iso(endsAt(s)), minutes: s.minutes, room: s.room, group_name: st.group.name, state: 'waiting', reason: '', result: null, marks: [], appeal: ap ? { reason: ap.reason, status: ap.status, response: ap.response, created_at: ap.created_at, resolved_at: ap.resolved_at } : null, can_appeal: false, appeal_until: null };
+    const o = { seat_id: st.id, exam: s.exam, subject: s.subject, retake: s.retake, starts_at: s.starts_at, ends_at: iso(endsAt(s)), minutes: s.minutes, room: s.room, group_name: st.group.name, state: 'waiting', reason: '', result: null, marks: [], appeal: ap ? { reason: ap.reason, status: ap.status, response: ap.response, created_at: ap.created_at, resolved_at: ap.resolved_at } : null, can_appeal: false, appeal_until: null };
     if (pub && st.status === 'checked') {
       const until = Date.parse(s.published_at) + APPEAL_DAYS * DAY;
       Object.assign(o, { state: 'published', result: resultOf(s, st), appeal_until: iso(until), can_appeal: !ap && now < until });
@@ -108,11 +140,39 @@ module.exports = function exams(shared) {
     else if (st.status === 'absent' || st.status === 'late') o.state = st.status;
     return o;
   };
+  /** demo.student's courses: English and Math now, and the English course that ended with its final. */
+  const dayOf = (n) => iso(at(n, 12)).slice(0, 10);
+  const lastFinal = -45;
+  const checked = (s, me) => {
+    const st = s.seats.find((x) => x.client_id === me.id);
+    const r = st && s.published_at && st.status === 'checked' ? resultOf(s, st) : null;
+    return r && { exam_id: s.exam.id, kind: s.exam.kind, title: s.exam.title, date: s.starts_at.slice(0, 10), status: 'checked', score: r.correct, maximum: r.total, percent: r1((r.correct * 100) / r.total), dropped: false };
+  };
+  const made = (n, kind, title, day, score, maximum) => ({ exam_id: `e0000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`, kind, title, date: dayOf(day), status: 'checked', score, maximum, percent: r1((score * 100) / maximum), dropped: false });
+  const gradesOf = (me) => {
+    const english = [checked(engMonthly, me), checked(engMain, me)].filter(Boolean);
+    const math = [
+      { exam_id: 'e0000000-0000-4000-8000-000000000110', kind: 'monthly', title: `Monthly exam, ${MONTH_NAMES[new Date(at(-44, 12)).getUTCMonth()]}`, date: dayOf(-44), status: 'absent', score: null, maximum: null, percent: 0, dropped: false },
+      made(11, 'monthly', `Monthly exam, ${MONTH_NAMES[new Date(at(-13, 12)).getUTCMonth()]}`, -13, 15, 22),
+    ];
+    const before = [made(1, 'monthly', 'Monthly exam, Reading and Writing', -101, 17, 22), made(2, 'midterm', 'Mid-term exam, Reading and Writing', -87, 36, 54), made(3, 'monthly', 'Monthly exam, Reading and Writing', -73, 19, 22), made(4, 'final', 'Final exam, Reading and Writing', lastFinal, 41, 54)];
+    const now = { number: 2, from: dayOf(lastFinal + 1), to: null, finals: [], current: true, so_far: true };
+    return [
+      { group: { id: g502.id, name: g502.name }, course: now, ...courseGrade({ percent: 82, count: 7 }, english) },
+      { group: { id: g501.id, name: g501.name }, course: { ...now, number: 1, from: null }, ...courseGrade({ percent: 74, count: 6 }, math) },
+      { group: { id: g502.id, name: g502.name }, course: { number: 1, from: null, to: dayOf(lastFinal), finals: [{ id: before[3].exam_id, kind: 'final', title: before[3].title, date: before[3].date, published: true }], current: false, so_far: false }, ...courseGrade({ percent: 80, count: 19 }, before) },
+    ];
+  };
   const seatsOf = (me) => sessions.flatMap((s) => s.seats.filter((st) => st.client_id === me.id).map((st) => [s, st]));
   const findSeat = (id) => { for (const s of sessions) { const st = s.seats.find((x) => x.id === id); if (st) return [s, st]; } return [null, null]; };
 
   /** Handles the exams' routes; true when it answered. */
   return function route(url, req, res, me, body) {
+    if (url === '/v1/me/grades' && req.method === 'GET') {
+      if (me.kind !== 'student') { err(res, 403, 'forbidden', 'not a student'); return true; }
+      if (me.status === 'registered') { err(res, 403, 'enrolled_only', "grades are for SAT MAKON's students"); return true; }
+      json(res, 200, { courses: me.id === student.id ? gradesOf(me) : [], weights: WEIGHTS }); return true;
+    }
     if (url === '/v1/me/exams' || /^\/v1\/me\/exams\/\d+(\/appeal)?$/.test(url)) {
       if (me.kind !== 'student') { err(res, 403, 'forbidden', 'not a student'); return true; }
       if (me.status === 'registered') { err(res, 403, 'enrolled_only', "exams are for SAT MAKON's students"); return true; }

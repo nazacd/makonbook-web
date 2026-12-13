@@ -1,18 +1,20 @@
-import { ChevronRight, Clock, DoorOpen, ScrollText, Users } from 'lucide-react';
+import { ChevronRight, Clock, DoorOpen, GraduationCap, ScrollText, Users } from 'lucide-react';
 import { Link, Navigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import { useMyExams, type StudentExam } from '@/api/termExams';
+import { useMyExams, useMyGrades, type MyGrades, type StudentExam } from '@/api/termExams';
+import { CourseCard, EarlierCourse, weightsText } from '@/components/termExams/CourseGrade';
 import { DateLeaf, roomText, sittingTitle, sittingWhen, untilText } from '@/components/termExams/parts';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { Card, PageHeader, Pill } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { useTitle } from '@/lib/title';
 
-// "/term-exams" (spec 35): the mid-term and final exams, sat on paper. A
-// student sees the sittings to come (when, where, which group) and then each
+// "/term-exams" (spec 35): the monthly, mid-term and final exams, sat on
+// paper. A student sees the sittings to come (when, where, which group), the
+// course grade they make with the teachers' ratings (spec 40), and each
 // paper's result once the office publishes it. The examiners type and check
 // the papers in the admin panel; teachers have no page here.
 
@@ -45,12 +47,14 @@ function StudentTermExams() {
   useTitle('Term exams');
   const now = useNow();
   const q = useMyExams();
+  const grades = useMyGrades();
   const list = q.data ?? [];
   const coming = list.filter((e) => e.state === 'upcoming' || e.state === 'in_progress').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const past = list.filter((e) => e.state !== 'upcoming' && e.state !== 'in_progress').sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+  const courses = grades.data?.courses ?? [];
   return (
     <div className="mx-auto w-full max-w-[900px]">
-      <PageHeader icon={ScrollText} title="Term exams" subtitle="Your mid-term and final exams on paper: when and where, then your results." />
+      <PageHeader icon={ScrollText} title="Term exams" subtitle="Your monthly, mid-term and final exams on paper: when and where, your results, and the grade they make." />
       {q.isPending ? (
         <div className="flex flex-col gap-3">
           <Skeleton height={112} radius={16} />
@@ -59,17 +63,18 @@ function StudentTermExams() {
       ) : q.isError ? (
         q.error instanceof ApiError && q.error.code === 'enrolled_only' ? (
           <Card>
-            <EmptyState icon={ScrollText} title="For SATMAKON students" message="Mid-term and final exams are for students in SATMAKON’s groups." />
+            <EmptyState icon={ScrollText} title="For SATMAKON students" message="Monthly, mid-term and final exams are for students in SATMAKON’s groups." />
           </Card>
         ) : (
           <ErrorState title="Couldn’t load your exams" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} />
         )
-      ) : list.length === 0 ? (
-        <Card>
-          <EmptyState icon={ScrollText} title="No exams yet" message="When the office sets a mid-term or final exam for your group, it shows here with its time and room." />
-        </Card>
       ) : (
         <div className="flex flex-col gap-6">
+          {list.length === 0 && courses.length === 0 && !grades.isPending && (
+            <Card>
+              <EmptyState icon={ScrollText} title="No exams yet" message="When the office sets an exam for your group, it shows here with its time and room." />
+            </Card>
+          )}
           {coming.length > 0 && (
             <section aria-labelledby="coming">
               <h2 id="coming" className="t-headline mb-2.5 text-ink">
@@ -108,6 +113,7 @@ function StudentTermExams() {
               </ul>
             </section>
           )}
+          <Grades q={grades} />
           {past.length > 0 && (
             <section aria-labelledby="results">
               <h2 id="results" className="t-headline mb-2.5 text-ink">
@@ -136,4 +142,45 @@ function StudentTermExams() {
       )}
     </div>
   );
+}
+
+/** The course grades: the courses one is in now, then the ones that ended. */
+function Grades({ q }: { q: ReturnType<typeof useMyGrades> }) {
+  if (q.isPending) return <Skeleton height={220} radius={16} />;
+  if (q.isError) {
+    if (q.error instanceof ApiError && q.error.code === 'enrolled_only') return null;
+    return <ErrorState title="Couldn’t load your grade" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} />;
+  }
+  const { courses, weights } = q.data;
+  if (courses.length === 0) return null;
+  const now = courses.filter((c) => c.course.current);
+  const before = courses.filter((c) => !c.course.current);
+  return (
+    <section aria-labelledby="grade">
+      <h2 id="grade" className="t-headline mb-2.5 flex items-center gap-2 text-ink">
+        <GraduationCap size={18} className="text-ink-3" aria-hidden="true" />
+        Your course grade
+      </h2>
+      <div className="flex flex-col gap-3">
+        {now.map((c) => (
+          <CourseCard key={`${c.group.id}:${c.course.number}`} c={c} weights={weights} />
+        ))}
+      </div>
+      {before.length > 0 && (
+        <>
+          <h3 className="t-subhead mb-2 mt-4 font-semibold text-ink-2">Earlier courses</h3>
+          <div className="overflow-hidden rounded-card border border-line bg-surface">
+            {before.map((c) => (
+              <EarlierCourse key={`${c.group.id}:${c.course.number}`} c={c} weights={weights} />
+            ))}
+          </div>
+        </>
+      )}
+      <WeightsNote weights={weights} />
+    </section>
+  );
+}
+
+function WeightsNote({ weights }: { weights: MyGrades['weights'] }) {
+  return <p className="t-footnote mt-2.5 text-ink-3">{weightsText(weights)}</p>;
 }

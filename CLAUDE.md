@@ -15,7 +15,7 @@ of `nazacd/makonbook-api`'s; see `app/api/README.md`; `app/api/SOURCE` names
 the commit it came from); the product is that repo's `docs/platform-spec.md`
 (§9 practice, §21 accounts, §22 roadmaps, §23 assignments, §24 universities,
 §25 the Library, §32 the Arena, §33 moderation, §34 Mako the tutor, §35
-mid-term and final exams, §36 support lessons).
+mid-term and final exams, §36 support lessons, §40 courses and grades).
 
 Ground rules, short:
 - Never commit secrets (the Desmos key, passwords, tokens). `.env` files only.
@@ -419,12 +419,13 @@ at the deadline is a fine. The teacher's Missed tab (`useMissedRatings`,
 is to pay; only the office waives one. Every figure in those sentences
 (lessons a week, the fine, the days a lesson stays open) comes from `rules`.
 The student's page also shows the official term grades (spec §30,
-`term_grades`: mid-term and final, entered in the admin panel) when there
+`term_grades`: monthly, mid-term and final, from the exams or entered in
+the admin panel) when there
 are any, and says so when the office keeps them off the board
 (`mine.hidden`). Parents read the same through `GET /v1/parent/rating`,
 which the phone app has yet to show.
 
-Mid-term and final exams (spec §35; `api/termExams.ts`; sidebar Term exams,
+Monthly, mid-term and final exams (spec §35; `api/termExams.ts`; sidebar Term exams,
 `/term-exams`, not the assignments' `/exams`): sat **on paper**. The office
 sets an exam, its groups (each in its subject) and its sittings on test
 variants kept for exams, and the **examiners** type and check the papers,
@@ -436,10 +437,20 @@ come (date leaf, time, room, group), then each paper (`TermExamResult`,
 `/term-exams/:seat`): right of total, percent, the SAT guide figure the
 API gives, each question right, wrong or skipped, and one re-check within
 the days the API allows (`appeal_until`). The published result is also the
-term grade on the Rating page. Notifications of kind `exam` (times,
-results, re-checks answered) link here. The mock is `mock/exams.cjs` (an
-English main sitting published, its retake waiting for the examiners, Math
-in three days for demo.student).
+term grade on the Rating page (titled with its exam; `title` null for one
+the office entered by hand). Between the sittings and the papers is the
+**course grade** (spec §40, `GET /v1/me/grades`,
+`components/termExams/CourseGrade`): a group's course runs to its next
+final, and its grade is made from the teachers' ratings and the monthly,
+mid-term and final results with the weights the examiners set (the API's
+`weights`, never repeated here); the current courses in full (a ring with
+the percent, the letter and its points, the four parts as bars, each
+result), the ended ones folded. The API works every figure out.
+Notifications of kind `exam` (times, results, re-checks answered) link
+here. The mock is `mock/exams.cjs` (an English main sitting published, its
+retake waiting for the examiners, Math in three days, a monthly exam twenty
+days ago, and demo.student's courses: English and Math now, an English one
+that ended with its final).
 
 Support lessons (spec §36; `api/support.ts`, sidebar Support lessons,
 `/support`; `screens/Support` splits by kind): extra help from a support

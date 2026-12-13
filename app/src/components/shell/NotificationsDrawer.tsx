@@ -1,4 +1,4 @@
-import { BellOff, BookOpenCheck, CheckCheck, Crown, LifeBuoy, ScrollText, X } from 'lucide-react';
+import { AlarmClock, BellOff, BookOpenCheck, CheckCheck, Crown, FileText, LifeBuoy, ScrollText, Swords, Trophy, X, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -10,12 +10,23 @@ import { useDialog } from '@/lib/dialog';
 import { relativeDay, schoolClock, schoolDate } from '@/lib/schedule';
 
 // The notifications drawer (right side): new homework, level checks and
-// exams from the teachers (spec 23.5), lesson ratings (29) and the term
-// exams' times, results and re-checks (35). Opening one marks it read and
+// exams from the teachers (spec 23.5), lesson ratings (29), the term
+// exams' times, results and re-checks (35), and what else the API sends. Opening one marks it read and
 // goes where it points; ✓✓ marks them all read.
 type Filter = 'all' | 'unread';
 
-const KIND_ICON = { assignment: BookOpenCheck, rating: Crown, exam: ScrollText, support: LifeBuoy };
+// A kind without an icon here (a parent's, or one the API adds later) gets the
+// assignment's.
+const KIND_ICON: Partial<Record<Notification['kind'], LucideIcon>> = {
+  assignment: BookOpenCheck,
+  rating: Crown,
+  exam: ScrollText,
+  support: LifeBuoy,
+  arena: Swords,
+  competition: Trophy,
+  practice: FileText,
+  reminder: AlarmClock,
+};
 
 function KindIcon({ kind }: { kind: Notification['kind'] }) {
   const I = KIND_ICON[kind] ?? BookOpenCheck;
