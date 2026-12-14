@@ -19,6 +19,7 @@ import { TeacherRating } from '@/screens/teacher/Rating';
 // so. Under it, the official term grades (spec 30), when the office has
 // entered any. Teachers get the lesson sheet (screens/teacher/Rating).
 
+const TERM_LABEL = { monthly: 'Monthly exam', midterm: 'Mid-term', final: 'Final' } as const;
 const ACCENT = { mine: 'var(--color-primary)', five: 'var(--color-teal)', groups: 'var(--color-violet)', board: 'var(--color-amber)', history: 'var(--color-slate)', terms: 'var(--color-teal)' };
 
 export function Rating() {
@@ -171,12 +172,12 @@ function Loaded({ d }: { d: MyRating }) {
           <WidgetLabel icon={GraduationCap} label="Term grades" accent={ACCENT.terms} right={<span className="t-caption text-ink-2">Official results</span>} />
           <ul className="grid gap-2.5 sm:grid-cols-2">
             {d.term_grades.map((g) => (
-              <li key={`${g.group_id}:${g.academic_year}:${g.term}`} className="min-w-0 rounded-control border border-line p-3">
+              <li key={`${g.group_id}:${g.academic_year}:${g.term}:${g.awarded_on}:${g.title ?? ''}`} className="min-w-0 rounded-control border border-line p-3">
                 <div className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
                     <span className="t-subhead block truncate font-semibold text-ink">{g.group_name}</span>
                     <span className="t-caption font-medium text-ink-2">
-                      {g.term === 'midterm' ? 'Mid-term' : 'Final'} {g.academic_year}, {formatDate(g.awarded_on).slice(5)}
+                      {g.title ?? `${TERM_LABEL[g.term]} ${g.academic_year}`}, {formatDate(g.awarded_on).slice(5)}
                     </span>
                   </span>
                   <span className="shrink-0 text-right">

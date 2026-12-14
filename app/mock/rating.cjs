@@ -48,8 +48,10 @@ module.exports = function rating({ people, roster }) {
   const academicYear = (day) => { const y = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) >= 9 ? 0 : 1); return `${y}/${y + 1}`; };
   const termGrades = (me) => {
     const now = today(); const year = academicYear(now); const last = academicYear(addDays(now, -365));
-    const made = [[0, year, 'midterm', 82, -12], [1, year, 'midterm', 74.5, -10], [0, last, 'final', 68, -190]];
-    return made.filter(([i]) => me.groups[i]).map(([i, academic_year, term, score, back]) => ({ group_id: me.groups[i].id, group_name: me.groups[i].name, academic_year, term, score, maximum: 100, percent: score, awarded_on: addDays(now, back) }));
+    // The title is the exam's; null for one the office entered by hand.
+    const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(addDays(now, -20).slice(5, 7)) - 1];
+    const made = [[0, year, 'monthly', `Monthly exam, ${month}`, 77, -20], [0, year, 'midterm', null, 82, -12], [1, year, 'midterm', `Mid-term exam ${year}`, 74.5, -10], [0, last, 'final', null, 68, -190]];
+    return made.filter(([i]) => me.groups[i]).map(([i, academic_year, term, title, score, back]) => ({ group_id: me.groups[i].id, group_name: me.groups[i].name, academic_year, term, title, score, maximum: 100, percent: score, awarded_on: addDays(now, back) }));
   };
   // A teacher's fines: the students of the lessons that had to be rated and weren't, once the lesson closed.
   const missed = (me, m) => {

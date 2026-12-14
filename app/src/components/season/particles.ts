@@ -374,7 +374,7 @@ class Field {
   }
 }
 
-export type ParticlesOptions = { back: HTMLCanvasElement; front: HTMLCanvasElement | null; /** The dashboard: a fuller field. */ dense: boolean };
+export type ParticlesOptions = { back: HTMLCanvasElement; front: HTMLCanvasElement | null; /** The dashboard (and the grades' hero): a fuller field. */ dense: boolean };
 
 /** The two canvases (behind the cards and, on wide screens, a sparse blurred one in front) and their loop. */
 export class Particles {
@@ -418,8 +418,11 @@ export class Particles {
 
   private onPointer = (e: PointerEvent) => {
     const p = this.pointer;
-    p.x = e.clientX;
-    p.y = e.clientY;
+    // In the canvas's own coordinates: the page's layer fills the window,
+    // the grades' hero is a card somewhere on the page.
+    const at = this.fields[0]?.canvas.getBoundingClientRect();
+    p.x = e.clientX - (at?.left ?? 0);
+    p.y = e.clientY - (at?.top ?? 0);
     p.active = true;
     if (p.lastX !== null) this.windTarget = Math.max(-2.4, Math.min(2.4, this.windTarget + (e.clientX - p.lastX) * 0.012));
     p.lastX = e.clientX;

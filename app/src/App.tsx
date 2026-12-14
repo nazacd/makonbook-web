@@ -34,7 +34,8 @@ const Words = page(() => import('@/screens/Words'), 'Words');
 const ProgressPage = page(() => import('@/screens/Progress'), 'Progress');
 const RoomPage = page(() => import('@/screens/Room'), 'Room');
 const RatingPage = page(() => import('@/screens/Rating'), 'Rating');
-const TermExams = page(() => import('@/screens/TermExams'), 'TermExams');
+const Grades = page(() => import('@/screens/Grades'), 'Grades');
+const TermExamsMoved = page(() => import('@/screens/Grades'), 'TermExamsMoved');
 const TermExamResult = page(() => import('@/screens/TermExamResult'), 'TermExamResult');
 const SupportPage = page(() => import('@/screens/Support'), 'Support');
 const WordsList = page(() => import('@/screens/WordsList'), 'WordsList');
@@ -181,8 +182,10 @@ export function App() {
                   <Route path="/progress" element={<ProgressPage />} />
                   <Route path="/room" element={<RoomPage />} />
                   <Route path="/rating" element={<RatingPage />} />
-                  <Route path="/term-exams" element={<TermExams />} />
-                  <Route path="/term-exams/:seat" element={<TermExamResult />} />
+                  <Route path="/grades" element={<Grades />} />
+                  <Route path="/grades/:seat" element={<TermExamResult />} />
+                  <Route path="/term-exams" element={<TermExamsMoved />} />
+                  <Route path="/term-exams/:seat" element={<TermExamsMoved />} />
                   <Route path="/support" element={<SupportPage />} />
                   <Route path="/library" element={<Library />} />
                   <Route path="/universities" element={<Universities />} />

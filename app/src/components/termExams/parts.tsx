@@ -1,6 +1,7 @@
 import { Check, Minus, X } from 'lucide-react';
 
-import { KIND_LABEL, sittingName, type ExamRef, type Mark } from '@/api/termExams';
+import { KIND_LABEL, sittingName, type ExamRef, type Mark, type StudentExam } from '@/api/termExams';
+import { Pill } from '@/components/ui';
 import { formatDate, schoolClock, schoolDate } from '@/lib/schedule';
 
 // Pieces the term exams' pages share (spec 35): how a sitting is named and
@@ -40,6 +41,26 @@ export function DateLeaf({ iso, tone = 'primary' }: { iso: string; tone?: 'prima
       <span className="t-number py-1 text-[22px] leading-none text-ink">{d.getUTCDate()}</span>
     </span>
   );
+}
+
+/** Where a paper stands, as a pill. */
+export function StateChip({ e }: { e: StudentExam }) {
+  switch (e.state) {
+    case 'upcoming':
+      return <Pill tone="info">Coming up</Pill>;
+    case 'in_progress':
+      return <Pill tone="primary">On now</Pill>;
+    case 'waiting':
+      return <Pill tone="watch">Being checked</Pill>;
+    case 'absent':
+      return <Pill>Absent</Pill>;
+    case 'late':
+      return <Pill>Late</Pill>;
+    case 'annulled':
+      return <Pill tone="bad">Annulled</Pill>;
+    case 'published':
+      return e.result ? <Pill tone={e.result.percent >= 80 ? 'good' : e.result.percent >= 60 ? 'primary' : 'watch'}>{`${e.result.correct} of ${e.result.total}`}</Pill> : <Pill>Published</Pill>;
+  }
 }
 
 const TILE: Record<Mark, string> = {

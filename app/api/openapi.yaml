@@ -2873,6 +2873,23 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /v1/me/grades:
+    get:
+      summary: The student's course grades
+      description: |
+        Spec 40.3: each course of the student's groups they have something
+        in, the current ones first, with the grade worked out from the
+        ratings and the exams' results with the examiners' weights. 403
+        `enrolled_only` for registered students.
+      operationId: myGrades
+      tags: [exams]
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: The courses
+          content: { application/json: { schema: { $ref: "#/components/schemas/MyGrades" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /v1/me/exams/{id}/appeal:
     post:
       summary: Ask for a published result to be checked again
@@ -4229,6 +4246,69 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
 
+  /v1/me/push-device:
+    put:
+      summary: Register this phone for push notifications (spec 39)
+      description: |
+        The phone app sends its Expo push token once the person has allowed
+        notifications, and again whenever the token, the language or the
+        channels change. The phone belongs to the session: logging out, a
+        password change or the account's deletion stop its pushes. A phone
+        notifies for what it shows: the same token under any other session
+        (another account, a parent's child) is dropped.
+      operationId: registerPushDevice
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushDevice" } } }
+      responses:
+        "204": { description: Registered }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push_token`: not an Expo push token; `invalid_push`: an unknown platform, language or channel name"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      summary: Stop push notifications to this phone
+      description: Sent before logging out, so that a logout the server never hears of does not leave the phone notified.
+      operationId: unregisterPushDevice
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      responses:
+        "204": { description: Gone (also when there was none) }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/me/notification-settings:
+    get:
+      summary: What the person gets push notifications about (spec 39.5)
+      description: Follows the account, not the phone. Everything is on until switched off; the list of notifications is not affected.
+      operationId: notificationSettings
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: Every category of the person's kind, in the order to list them
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Switch categories of push notifications on or off
+      operationId: saveNotificationSettings
+      tags: [notifications]
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettingsChange" } } }
+      responses:
+        "200":
+          description: The settings now
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettings" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push`: a category the person doesn't have"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
   /v1/teacher/assignments:
     get:
       summary: The assignments of the teacher's groups (spec 23)
@@ -4652,6 +4732,124 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "422":
           description: "`invalid_report`: empty or too long, unknown lang, or a class the child isn't in"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /v1/parent/notifications:
+    get:
+      summary: What happened for the child, newest first (spec 39.6)
+      description: |
+        A parent's list: the child was absent or late, a teacher's rating, a
+        term exam's results, the office's answer to this phone's report. At
+        most 100. Each phone reads on its own (two parents of one child).
+      operationId: parentNotifications
+      tags: [parents]
+      security: [{ parent: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [uz, ru, en] }, description: "The language of the titles and bodies (Uzbek when left out)" }
+      responses:
+        "200":
+          description: The notifications, and how many this phone has not read
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, unread]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/ParentNotification" } }
+                  unread: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push`: an unknown lang"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /v1/parent/notifications/read:
+    put:
+      summary: Mark the child's notifications read on this phone
+      operationId: readParentNotifications
+      tags: [parents]
+      security: [{ parent: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upto]
+              properties:
+                upto: { type: integer, description: "The id of the newest notification read: it and everything older are read" }
+      responses:
+        "200":
+          description: How many are unread now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unread]
+                properties:
+                  unread: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push`: no `upto`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /v1/parent/push-device:
+    put:
+      summary: Register this phone for the child's push notifications (spec 39)
+      description: |
+        As `PUT /v1/me/push-device`, for a parent's session (one per child:
+        a phone with two children registers twice, with the same token).
+        `lang` is the language the notifications come in. It takes the phone
+        from whoever was signed in on it.
+      operationId: registerParentPushDevice
+      tags: [parents]
+      security: [{ parent: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PushDevice" } } }
+      responses:
+        "204": { description: Registered }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push_token` or `invalid_push`, as for a person"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      summary: Stop the child's push notifications to this phone
+      operationId: unregisterParentPushDevice
+      tags: [parents]
+      security: [{ parent: [] }]
+      responses:
+        "204": { description: Gone (also when there was none) }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/parent/notification-settings:
+    get:
+      summary: What this phone gets push notifications about, for the child
+      operationId: parentNotificationSettings
+      tags: [parents]
+      security: [{ parent: [] }]
+      responses:
+        "200":
+          description: The parent's categories (attendance, rating, exams, office)
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Switch the child's push notifications on or off, on this phone
+      operationId: saveParentNotificationSettings
+      tags: [parents]
+      security: [{ parent: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettingsChange" } } }
+      responses:
+        "200":
+          description: The settings now
+          content: { application/json: { schema: { $ref: "#/components/schemas/NotificationSettings" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422":
+          description: "`invalid_push`: a category a parent doesn't have"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /v1/admin/parent-reports:
@@ -5118,7 +5316,10 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
   /v1/admin/term-grades:
     get:
-      summary: A group's students with one term's grades
+      summary: A group's students with one term's grades entered by hand
+      description: |
+        Spec 30: for exams sat outside the platform. An exam's own results
+        aren't on this sheet; they count in the course grade (`/v1/admin/grades`).
       operationId: adminTermGrades
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -5582,6 +5783,70 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/grades:
+    get:
+      summary: A group's course with each student's grade
+      description: |
+        Spec 40. A course runs to the group's next final; `course` is its
+        number (from 1), the current one when left out. The group's
+        students now, and anyone else with something in the course. 404 for
+        a group outside the admin's branches or a course that isn't; 422
+        `invalid_exam` without a group.
+      operationId: adminGrades
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: group_id, in: query, required: true, schema: { type: integer } }
+        - { name: course, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: The course
+          content: { application/json: { schema: { $ref: "#/components/schemas/GroupGrades" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/grades/settings:
+    get:
+      summary: How course grades are made
+      operationId: adminGradeSettings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The settings
+          content: { application/json: { schema: { $ref: "#/components/schemas/GradeSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Change how course grades are made
+      description: |
+        Spec 40.2. The weights add up to 100; the scale has 1 to 15 letters,
+        each once, from different percents, the lowest from 0. Every grade
+        follows at once. 422 `invalid_exam` otherwise.
+      operationId: adminSaveGradeSettings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weights, drop_lowest_monthly, scale]
+              properties:
+                weights: { $ref: "#/components/schemas/GradeWeights" }
+                drop_lowest_monthly: { type: boolean }
+                scale: { type: array, items: { $ref: "#/components/schemas/GradeBand" } }
+      responses:
+        "200":
+          description: The settings as saved
+          content: { application/json: { schema: { $ref: "#/components/schemas/GradeSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
   /v1/admin/exam-variants:
     get:
@@ -8400,7 +8665,7 @@ components:
       required: [id, kind, academic_year, title]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [midterm, final] }
+        kind: { type: string, enum: [monthly, midterm, final] }
         academic_year: { type: string }
         title: { type: string }
 
@@ -8470,7 +8735,7 @@ components:
       required: [id, kind, academic_year, title, created_by, created_at, groups, sessions, editable]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [midterm, final] }
+        kind: { type: string, enum: [monthly, midterm, final] }
         academic_year: { type: string, description: "2026/2027" }
         title: { type: string }
         created_by: { type: string }
@@ -8483,7 +8748,7 @@ components:
       type: object
       required: [kind, academic_year, groups]
       properties:
-        kind: { type: string, enum: [midterm, final] }
+        kind: { type: string, enum: [monthly, midterm, final] }
         academic_year: { type: string, pattern: "^\\d{4}/\\d{4}$" }
         title: { type: string, maxLength: 120 }
         groups:
@@ -10594,17 +10859,147 @@ components:
                   ratings: { type: integer }
     TermGrade:
       type: object
-      description: An official term result of a group (spec 30)
-      required: [group_id, group_name, academic_year, term, score, maximum, percent, awarded_on]
+      description: An official result of a group's exam (spec 30), from an exam or entered by hand
+      required: [group_id, group_name, academic_year, term, title, score, maximum, percent, awarded_on]
       properties:
         group_id: { type: integer }
         group_name: { type: string }
         academic_year: { type: string, description: "Like 2026/2027" }
-        term: { type: string, enum: [midterm, final] }
+        term: { type: string, enum: [monthly, midterm, final] }
+        title: { type: [string, "null"], description: "The exam's title; null when entered by hand" }
         score: { type: number }
         maximum: { type: integer }
         percent: { type: integer }
         awarded_on: { type: string, format: date }
+    GroupRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+    Course:
+      type: object
+      description: "A group's stretch between two finals (spec 40.1)"
+      required: [number, from, to, finals, current, so_far]
+      properties:
+        number: { type: integer, description: "The group's first is 1" }
+        from: { type: [string, "null"], format: date, description: "Its first day; null: from the start" }
+        to: { type: [string, "null"], format: date, description: "Its final's day; null: no final yet" }
+        finals: { type: array, items: { $ref: "#/components/schemas/CourseExam" }, description: "What ends it, normally one" }
+        current: { type: boolean, description: "The group's latest course" }
+        so_far: { type: boolean, description: "Its final isn't published yet: the grades are so far" }
+    CourseExam:
+      type: object
+      required: [id, kind, title, date, published]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [monthly, midterm, final] }
+        title: { type: string }
+        date: { type: string, format: date, description: "Its main sitting's day" }
+        published: { type: boolean, description: "Its main sitting's results are out" }
+    CourseResult:
+      type: object
+      required: [exam_id, kind, title, date, status, score, maximum, percent, dropped]
+      properties:
+        exam_id: { type: [string, "null"], description: "Null: entered by hand" }
+        kind: { type: string, enum: [monthly, midterm, final] }
+        title: { type: string }
+        date: { type: string, format: date, description: "The exam's main sitting's day (a retake's result too), or the day entered" }
+        status:
+          type: string
+          enum: [checked, absent, late, annulled, by_hand]
+          description: "absent, late and annulled count 0 until a retake's paper replaces them"
+        score: { type: [number, "null"] }
+        maximum: { type: [integer, "null"] }
+        percent: { type: number }
+        dropped: { type: boolean, description: "The lowest monthly exam, left out" }
+    GradePart:
+      type: object
+      required: [percent, count, weight]
+      properties:
+        percent: { type: number }
+        count: { type: integer, description: "The ratings, or the results that count" }
+        weight: { type: number, description: "Its share of this grade, out of 100, with the parts not there yet left out" }
+    CourseGrade:
+      type: object
+      required: [percent, letter, points]
+      properties:
+        percent: { type: number, description: One decimal }
+        letter: { type: string }
+        points: { type: number }
+    StudentCourseGrade:
+      type: object
+      required: [grade, parts, results]
+      properties:
+        grade: { oneOf: [{ $ref: "#/components/schemas/CourseGrade" }, { type: "null" }], description: "Null while nothing counts" }
+        parts:
+          type: object
+          required: [rating, monthly, midterm, final]
+          properties:
+            rating: { oneOf: [{ $ref: "#/components/schemas/GradePart" }, { type: "null" }], description: "Teacher assessment: the ratings' mean" }
+            monthly: { oneOf: [{ $ref: "#/components/schemas/GradePart" }, { type: "null" }] }
+            midterm: { oneOf: [{ $ref: "#/components/schemas/GradePart" }, { type: "null" }] }
+            final: { oneOf: [{ $ref: "#/components/schemas/GradePart" }, { type: "null" }] }
+        results: { type: array, items: { $ref: "#/components/schemas/CourseResult" }, description: By day }
+    GroupGrades:
+      type: object
+      required: [group, courses, course, exams, students, settings]
+      properties:
+        group: { $ref: "#/components/schemas/GroupRef" }
+        courses: { type: array, items: { $ref: "#/components/schemas/Course" }, description: Oldest first }
+        course: { $ref: "#/components/schemas/Course" }
+        exams: { type: array, items: { $ref: "#/components/schemas/CourseExam" }, description: "The course's, by day" }
+        students: { type: array, items: { $ref: "#/components/schemas/GroupGradeStudent" } }
+        settings: { $ref: "#/components/schemas/GradeSettings" }
+    GroupGradeStudent:
+      description: "The group's students now, and anyone else with something in the course"
+      allOf:
+        - $ref: "#/components/schemas/StudentCourseGrade"
+        - type: object
+          required: [client_id, first_name, last_name, current]
+          properties:
+            client_id: { type: integer }
+            first_name: { type: string }
+            last_name: { type: string }
+            current: { type: boolean, description: In the group now }
+    MyGrades:
+      type: object
+      required: [courses, weights]
+      properties:
+        courses: { type: array, items: { $ref: "#/components/schemas/MyCourseGrade" }, description: "The current ones first, then the newest" }
+        weights: { $ref: "#/components/schemas/GradeWeights" }
+    MyCourseGrade:
+      allOf:
+        - $ref: "#/components/schemas/StudentCourseGrade"
+        - type: object
+          required: [group, course]
+          properties:
+            group: { $ref: "#/components/schemas/GroupRef" }
+            course: { $ref: "#/components/schemas/Course" }
+    GradeWeights:
+      type: object
+      required: [rating, monthly, midterm, final]
+      properties:
+        rating: { type: integer, minimum: 0, maximum: 100 }
+        monthly: { type: integer, minimum: 0, maximum: 100 }
+        midterm: { type: integer, minimum: 0, maximum: 100 }
+        final: { type: integer, minimum: 0, maximum: 100 }
+    GradeBand:
+      type: object
+      required: [from, letter, points]
+      properties:
+        from: { type: number, description: "The lowest percent that gets the letter" }
+        letter: { type: string, maxLength: 4 }
+        points: { type: number }
+    GradeSettings:
+      type: object
+      required: [weights, drop_lowest_monthly, scale, updated_by, updated_at]
+      properties:
+        weights: { $ref: "#/components/schemas/GradeWeights" }
+        drop_lowest_monthly: { type: boolean, description: "With three or more monthly exams, the lowest is left out" }
+        scale: { type: array, items: { $ref: "#/components/schemas/GradeBand" }, description: "From the top; the last from 0" }
+        updated_by: { type: [string, "null"] }
+        updated_at: { type: [string, "null"], format: date-time }
     TermGradeSheet:
       type: object
       required: [group, academic_year, term, students]
@@ -11001,12 +11396,89 @@ components:
       required: [id, kind, title, body, link, created_at, read_at]
       properties:
         id: { type: integer }
-        kind: { type: string, enum: [assignment, rating, exam, support], description: "rating: a teacher rated a lesson (spec 29); exam: a mid-term or final exam, its results or a re-check (spec 35); support: a support lesson or request (spec 36)" }
+        kind:
+          type: string
+          enum: [assignment, rating, exam, support, arena, practice, competition, reminder, attendance, office]
+          description: |
+            assignment: work from a teacher, or its deadline (spec 23); rating:
+            a teacher rated a lesson (spec 29); exam: a mid-term or final exam,
+            its time, results or a re-check (spec 35); support: a support
+            lesson or request (spec 36); arena: a friend request or a cup
+            (spec 32); practice: a new mock test; competition: a contest
+            (spec 26); reminder: something due soon; attendance and office: a
+            parent's (spec 39.6). A client shows a kind it doesn't know with a
+            plain icon: more may come.
         title: { type: string }
         body: { type: string }
         link: { type: [string, "null"], description: "A path in the web app, e.g. /homework" }
         created_at: { type: string, format: date-time }
         read_at: { type: [string, "null"], format: date-time }
+
+    ParentNotification:
+      type: object
+      description: One row of a parent's list (spec 39.6), in the language asked for.
+      required: [id, kind, title, body, link, created_at, read]
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [attendance, rating, exam, office], description: "attendance: the child was absent or late; rating: a teacher rated a lesson; exam: a term exam's results; office: the office answered this phone's report. More may come." }
+        title: { type: string }
+        body: { type: string }
+        link: { type: [string, "null"], description: "Where the phone app opens it: /parent/attendance/{groupId}, /parent/rating, /parent/report" }
+        created_at: { type: string, format: date-time }
+        read: { type: boolean, description: This phone has read it }
+
+    PushDevice:
+      type: object
+      description: A phone as it registers for push notifications (spec 39.2).
+      required: [token, platform]
+      properties:
+        token: { type: string, description: "The Expo push token, `ExponentPushToken[…]`", example: "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]" }
+        platform: { type: string, enum: [ios, android] }
+        lang: { type: string, enum: [en, uz, ru], default: en, description: "The language its notifications come in, where they exist in several (a parent's)" }
+        channels:
+          type: array
+          items: { type: string }
+          description: |
+            Android: the notification channels the app has made on this phone
+            (category ids, and `general`). A notification goes to its
+            category's channel when the phone has it, else to `general`, else
+            to Expo's default channel: Android shows nothing for a channel
+            that does not exist.
+        app_version: { type: string, maxLength: 32 }
+
+    NotificationSettings:
+      type: object
+      description: What a person gets push notifications about (spec 39.5).
+      required: [categories, quiet_hours]
+      properties:
+        categories:
+          type: array
+          description: |
+            The person's categories, in the order to list them. A student's:
+            homework, exams, support, rating, classes, reminders, news, arena,
+            arena_chat; a teacher's: teaching, arena, arena_chat; a parent's:
+            attendance, rating, exams, office.
+          items:
+            type: object
+            required: [id, enabled]
+            properties:
+              id: { type: string }
+              enabled: { type: boolean }
+        quiet_hours: { type: boolean, description: "The night stays quiet (22:00 to 07:00, the school's time): what can wait comes in the morning" }
+
+    NotificationSettingsChange:
+      type: object
+      description: The categories named change, and the quiet hours when given; the rest stays.
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, enabled]
+            properties:
+              id: { type: string }
+              enabled: { type: boolean }
+        quiet_hours: { type: boolean }
 
     AdminPracticeReport:
       type: object
@@ -11394,6 +11866,7 @@ components:
         google: { type: boolean, description: Google sign-in is available }
         telegram: { type: boolean, description: Telegram sign-in is available }
         apple: { type: boolean, description: "Sign in with Apple is available (the phone app shows it on iPhones)" }
+        push: { type: boolean, description: "The server sends push notifications (spec 39): the phone app asks for permission and registers its token only then" }
         web_origin:
           type: string
           description: |
@@ -11540,6 +12013,8 @@ components:
                 - remix_failed
                 - remix_limit
                 - invalid_tutor
+                - invalid_push_token
+                - invalid_push
             message:
               type: string
               description: Human-readable explanation; may change.

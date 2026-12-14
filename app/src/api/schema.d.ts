@@ -1927,6 +1927,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The student's course grades
+         * @description Spec 40.3: each course of the student's groups they have something
+         *     in, the current ones first, with the grade worked out from the
+         *     ratings and the exams' results with the examiners' weights. 403
+         *     `enrolled_only` for registered students.
+         */
+        get: operations["myGrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/exams/{id}/appeal": {
         parameters: {
             query?: never;
@@ -3034,6 +3057,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/push-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register this phone for push notifications (spec 39)
+         * @description The phone app sends its Expo push token once the person has allowed
+         *     notifications, and again whenever the token, the language or the
+         *     channels change. The phone belongs to the session: logging out, a
+         *     password change or the account's deletion stop its pushes. A phone
+         *     notifies for what it shows: the same token under any other session
+         *     (another account, a parent's child) is dropped.
+         */
+        put: operations["registerPushDevice"];
+        post?: never;
+        /**
+         * Stop push notifications to this phone
+         * @description Sent before logging out, so that a logout the server never hears of does not leave the phone notified.
+         */
+        delete: operations["unregisterPushDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the person gets push notifications about (spec 39.5)
+         * @description Follows the account, not the phone. Everything is on until switched off; the list of notifications is not affected.
+         */
+        get: operations["notificationSettings"];
+        /** Switch categories of push notifications on or off */
+        put: operations["saveNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/teacher/assignments": {
         parameters: {
             query?: never;
@@ -3360,6 +3433,87 @@ export interface paths {
          * @description Goes to the admins of the child's branches (admin panel, Parent reports) and to their Telegram chat.
          */
         post: operations["sendParentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parent/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What happened for the child, newest first (spec 39.6)
+         * @description A parent's list: the child was absent or late, a teacher's rating, a
+         *     term exam's results, the office's answer to this phone's report. At
+         *     most 100. Each phone reads on its own (two parents of one child).
+         */
+        get: operations["parentNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parent/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark the child's notifications read on this phone */
+        put: operations["readParentNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parent/push-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register this phone for the child's push notifications (spec 39)
+         * @description As `PUT /v1/me/push-device`, for a parent's session (one per child:
+         *     a phone with two children registers twice, with the same token).
+         *     `lang` is the language the notifications come in. It takes the phone
+         *     from whoever was signed in on it.
+         */
+        put: operations["registerParentPushDevice"];
+        post?: never;
+        /** Stop the child's push notifications to this phone */
+        delete: operations["unregisterParentPushDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parent/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this phone gets push notifications about, for the child */
+        get: operations["parentNotificationSettings"];
+        /** Switch the child's push notifications on or off, on this phone */
+        put: operations["saveParentNotificationSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3740,7 +3894,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A group's students with one term's grades */
+        /**
+         * A group's students with one term's grades entered by hand
+         * @description Spec 30: for exams sat outside the platform. An exam's own results
+         *     aren't on this sheet; they count in the course grade (`/v1/admin/grades`).
+         */
         get: operations["adminTermGrades"];
         /**
          * Enter a term's grades of a group
@@ -4034,6 +4192,53 @@ export interface paths {
          *     when answered already.
          */
         post: operations["adminKeepExamResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A group's course with each student's grade
+         * @description Spec 40. A course runs to the group's next final; `course` is its
+         *     number (from 1), the current one when left out. The group's
+         *     students now, and anyone else with something in the course. 404 for
+         *     a group outside the admin's branches or a course that isn't; 422
+         *     `invalid_exam` without a group.
+         */
+        get: operations["adminGrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/grades/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How course grades are made */
+        get: operations["adminGradeSettings"];
+        /**
+         * Change how course grades are made
+         * @description Spec 40.2. The weights add up to 100; the scale has 1 to 15 letters,
+         *     each once, from different percents, the lowest from 0. Every grade
+         *     follows at once. 422 `invalid_exam` otherwise.
+         */
+        put: operations["adminSaveGradeSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6252,7 +6457,7 @@ export interface components {
         ExamRef: {
             id: string;
             /** @enum {string} */
-            kind: "midterm" | "final";
+            kind: "monthly" | "midterm" | "final";
             academic_year: string;
             title: string;
         };
@@ -6323,7 +6528,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "midterm" | "final";
+            kind: "monthly" | "midterm" | "final";
             /** @description 2026/2027 */
             academic_year: string;
             title: string;
@@ -6337,7 +6542,7 @@ export interface components {
         };
         ExamInput: {
             /** @enum {string} */
-            kind: "midterm" | "final";
+            kind: "monthly" | "midterm" | "final";
             academic_year: string;
             title?: string;
             groups: {
@@ -8348,19 +8553,157 @@ export interface components {
                 };
             }[];
         };
-        /** @description An official term result of a group (spec 30) */
+        /** @description An official result of a group's exam (spec 30), from an exam or entered by hand */
         TermGrade: {
             group_id: number;
             group_name: string;
             /** @description Like 2026/2027 */
             academic_year: string;
             /** @enum {string} */
-            term: "midterm" | "final";
+            term: "monthly" | "midterm" | "final";
+            /** @description The exam's title; null when entered by hand */
+            title: string | null;
             score: number;
             maximum: number;
             percent: number;
             /** Format: date */
             awarded_on: string;
+        };
+        GroupRef: {
+            id: number;
+            name: string;
+        };
+        /** @description A group's stretch between two finals (spec 40.1) */
+        Course: {
+            /** @description The group's first is 1 */
+            number: number;
+            /**
+             * Format: date
+             * @description Its first day; null: from the start
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description Its final's day; null: no final yet
+             */
+            to: string | null;
+            /** @description What ends it, normally one */
+            finals: components["schemas"]["CourseExam"][];
+            /** @description The group's latest course */
+            current: boolean;
+            /** @description Its final isn't published yet: the grades are so far */
+            so_far: boolean;
+        };
+        CourseExam: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "monthly" | "midterm" | "final";
+            title: string;
+            /**
+             * Format: date
+             * @description Its main sitting's day
+             */
+            date: string;
+            /** @description Its main sitting's results are out */
+            published: boolean;
+        };
+        CourseResult: {
+            /** @description Null: entered by hand */
+            exam_id: string | null;
+            /** @enum {string} */
+            kind: "monthly" | "midterm" | "final";
+            title: string;
+            /**
+             * Format: date
+             * @description The exam's main sitting's day (a retake's result too), or the day entered
+             */
+            date: string;
+            /**
+             * @description absent, late and annulled count 0 until a retake's paper replaces them
+             * @enum {string}
+             */
+            status: "checked" | "absent" | "late" | "annulled" | "by_hand";
+            score: number | null;
+            maximum: number | null;
+            percent: number;
+            /** @description The lowest monthly exam, left out */
+            dropped: boolean;
+        };
+        GradePart: {
+            percent: number;
+            /** @description The ratings, or the results that count */
+            count: number;
+            /** @description Its share of this grade, out of 100, with the parts not there yet left out */
+            weight: number;
+        };
+        CourseGrade: {
+            /** @description One decimal */
+            percent: number;
+            letter: string;
+            points: number;
+        };
+        StudentCourseGrade: {
+            /** @description Null while nothing counts */
+            grade: components["schemas"]["CourseGrade"] | null;
+            parts: {
+                /** @description Teacher assessment: the ratings' mean */
+                rating: components["schemas"]["GradePart"] | null;
+                monthly: components["schemas"]["GradePart"] | null;
+                midterm: components["schemas"]["GradePart"] | null;
+                final: components["schemas"]["GradePart"] | null;
+            };
+            /** @description By day */
+            results: components["schemas"]["CourseResult"][];
+        };
+        GroupGrades: {
+            group: components["schemas"]["GroupRef"];
+            /** @description Oldest first */
+            courses: components["schemas"]["Course"][];
+            course: components["schemas"]["Course"];
+            /** @description The course's, by day */
+            exams: components["schemas"]["CourseExam"][];
+            students: components["schemas"]["GroupGradeStudent"][];
+            settings: components["schemas"]["GradeSettings"];
+        };
+        /** @description The group's students now, and anyone else with something in the course */
+        GroupGradeStudent: components["schemas"]["StudentCourseGrade"] & {
+            client_id: number;
+            first_name: string;
+            last_name: string;
+            /** @description In the group now */
+            current: boolean;
+        };
+        MyGrades: {
+            /** @description The current ones first, then the newest */
+            courses: components["schemas"]["MyCourseGrade"][];
+            weights: components["schemas"]["GradeWeights"];
+        };
+        MyCourseGrade: components["schemas"]["StudentCourseGrade"] & {
+            group: components["schemas"]["GroupRef"];
+            course: components["schemas"]["Course"];
+        };
+        GradeWeights: {
+            rating: number;
+            monthly: number;
+            midterm: number;
+            final: number;
+        };
+        GradeBand: {
+            /** @description The lowest percent that gets the letter */
+            from: number;
+            letter: string;
+            points: number;
+        };
+        GradeSettings: {
+            weights: components["schemas"]["GradeWeights"];
+            /** @description With three or more monthly exams, the lowest is left out */
+            drop_lowest_monthly: boolean;
+            /** @description From the top; the last from 0 */
+            scale: components["schemas"]["GradeBand"][];
+            updated_by: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         TermGradeSheet: {
             group: {
@@ -8704,10 +9047,17 @@ export interface components {
         Notification: {
             id: number;
             /**
-             * @description rating: a teacher rated a lesson (spec 29); exam: a mid-term or final exam, its results or a re-check (spec 35); support: a support lesson or request (spec 36)
+             * @description assignment: work from a teacher, or its deadline (spec 23); rating:
+             *     a teacher rated a lesson (spec 29); exam: a mid-term or final exam,
+             *     its time, results or a re-check (spec 35); support: a support
+             *     lesson or request (spec 36); arena: a friend request or a cup
+             *     (spec 32); practice: a new mock test; competition: a contest
+             *     (spec 26); reminder: something due soon; attendance and office: a
+             *     parent's (spec 39.6). A client shows a kind it doesn't know with a
+             *     plain icon: more may come.
              * @enum {string}
              */
-            kind: "assignment" | "rating" | "exam" | "support";
+            kind: "assignment" | "rating" | "exam" | "support" | "arena" | "practice" | "competition" | "reminder" | "attendance" | "office";
             title: string;
             body: string;
             /** @description A path in the web app, e.g. /homework */
@@ -8716,6 +9066,71 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             read_at: string | null;
+        };
+        /** @description One row of a parent's list (spec 39.6), in the language asked for. */
+        ParentNotification: {
+            id: number;
+            /**
+             * @description attendance: the child was absent or late; rating: a teacher rated a lesson; exam: a term exam's results; office: the office answered this phone's report. More may come.
+             * @enum {string}
+             */
+            kind: "attendance" | "rating" | "exam" | "office";
+            title: string;
+            body: string;
+            /** @description Where the phone app opens it: /parent/attendance/{groupId}, /parent/rating, /parent/report */
+            link: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description This phone has read it */
+            read: boolean;
+        };
+        /** @description A phone as it registers for push notifications (spec 39.2). */
+        PushDevice: {
+            /**
+             * @description The Expo push token, `ExponentPushToken[…]`
+             * @example ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+             */
+            token: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+            /**
+             * @description The language its notifications come in, where they exist in several (a parent's)
+             * @default en
+             * @enum {string}
+             */
+            lang: "en" | "uz" | "ru";
+            /**
+             * @description Android: the notification channels the app has made on this phone
+             *     (category ids, and `general`). A notification goes to its
+             *     category's channel when the phone has it, else to `general`, else
+             *     to Expo's default channel: Android shows nothing for a channel
+             *     that does not exist.
+             */
+            channels?: string[];
+            app_version?: string;
+        };
+        /** @description What a person gets push notifications about (spec 39.5). */
+        NotificationSettings: {
+            /**
+             * @description The person's categories, in the order to list them. A student's:
+             *     homework, exams, support, rating, classes, reminders, news, arena,
+             *     arena_chat; a teacher's: teaching, arena, arena_chat; a parent's:
+             *     attendance, rating, exams, office.
+             */
+            categories: {
+                id: string;
+                enabled: boolean;
+            }[];
+            /** @description The night stays quiet (22:00 to 07:00, the school's time): what can wait comes in the morning */
+            quiet_hours: boolean;
+        };
+        /** @description The categories named change, and the quiet hours when given; the rest stays. */
+        NotificationSettingsChange: {
+            categories?: {
+                id: string;
+                enabled: boolean;
+            }[];
+            quiet_hours?: boolean;
         };
         /**
          * @description A report from a test's question (`test`, `version`, `module` and
@@ -9136,6 +9551,8 @@ export interface components {
             telegram?: boolean;
             /** @description Sign in with Apple is available (the phone app shows it on iPhones) */
             apple?: boolean;
+            /** @description The server sends push notifications (spec 39): the phone app asks for permission and registers its token only then */
+            push?: boolean;
             /**
              * @description The web app's origin (`https://sat.makonbook.uz`), where Google's
              *     and Telegram's callbacks live; empty when neither is configured.
@@ -9157,7 +9574,7 @@ export interface components {
                  * @description Stable machine-readable code.
                  * @enum {string}
                  */
-                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "role_protected" | "own_access" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "remix_failed" | "remix_limit" | "invalid_tutor";
+                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "role_protected" | "own_access" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "remix_failed" | "remix_limit" | "invalid_tutor" | "invalid_push_token" | "invalid_push";
                 /** @description Human-readable explanation; may change. */
                 message: string;
                 /** @description For a rejected form (`invalid_question`): what is wrong, per field (e.g. `stem`, `choices.B`). */
@@ -14459,6 +14876,28 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    myGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The courses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyGrades"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     appealExam: {
         parameters: {
             query?: never;
@@ -16293,6 +16732,114 @@ export interface operations {
             401: components["responses"]["Error"];
         };
     };
+    registerPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDevice"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description `invalid_push_token`: not an Expo push token; `invalid_push`: an unknown platform, language or channel name */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unregisterPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone (also when there was none) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    notificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every category of the person's kind, in the order to list them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    saveNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description The settings now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description `invalid_push`: a category the person doesn't have */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     teacherAssignments: {
         parameters: {
             query?: {
@@ -16931,6 +17478,190 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             /** @description `invalid_report`: empty or too long, unknown lang, or a class the child isn't in */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    parentNotifications: {
+        parameters: {
+            query?: {
+                /** @description The language of the titles and bodies (Uzbek when left out) */
+                lang?: "uz" | "ru" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notifications, and how many this phone has not read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ParentNotification"][];
+                        unread: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            /** @description `invalid_push`: an unknown lang */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readParentNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The id of the newest notification read: it and everything older are read */
+                    upto: number;
+                };
+            };
+        };
+        responses: {
+            /** @description How many are unread now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        unread: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description `invalid_push`: no `upto` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    registerParentPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDevice"];
+            };
+        };
+        responses: {
+            /** @description Registered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description `invalid_push_token` or `invalid_push`, as for a person */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unregisterParentPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gone (also when there was none) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    parentNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parent's categories (attendance, rating, exams, office) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    saveParentNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description The settings now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description `invalid_push`: a category a parent doesn't have */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -18217,6 +18948,89 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminGrades: {
+        parameters: {
+            query: {
+                group_id: number;
+                course?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupGrades"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminGradeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminSaveGradeSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    weights: components["schemas"]["GradeWeights"];
+                    drop_lowest_monthly: boolean;
+                    scale: components["schemas"]["GradeBand"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The settings as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
