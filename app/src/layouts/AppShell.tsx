@@ -1,8 +1,9 @@
-import { Armchair, Award, Bell, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, LifeBuoy, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
+import { Armchair, Award, Bell, BookMarked, Bookmark, BookOpenCheck, CalendarCheck, CalendarClock, CalendarDays, ChevronsLeft, ChevronsRight, ChevronUp, ClipboardCheck, ClipboardList, Crown, Dumbbell, FileStack, GraduationCap, GripVertical, LayoutDashboard, LibraryBig, LifeBuoy, Lock, LogOut, type LucideIcon, Medal, Moon, MoreHorizontal, RotateCcw, Search, Signpost, SpellCheck, Sun, Swords, Trophy, User, Users, X, Zap } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
+import { useFoundationMap } from '@/api/foundation';
 import { useMe } from '@/api/queries';
 import { usePlanner } from '@/api/support';
 import { useAuth } from '@/auth/session';
@@ -68,6 +69,8 @@ const TEACHER: Item[] = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/assignments', label: 'Assignments', icon: FileStack },
   { to: '/groups', label: 'Groups', icon: Users },
+  // The Foundation course's lessons (spec 41), shown only while the API serves the course.
+  { to: '/teach/foundation', label: 'Curriculum', icon: BookMarked },
   { to: '/rating', label: 'Rating', icon: Crown },
   { to: '/support', label: 'Support lessons', icon: LifeBuoy },
   { to: '/practice', label: 'Mock tests', icon: ClipboardList },
@@ -129,7 +132,8 @@ export function AppShell() {
   // Support teachers (the office's choice, `me.support`): the students waiting for a time. Other teachers have no support lessons.
   const planner = usePlanner(teacher && !!me?.support);
   const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
-  const teacherItems = TEACHER.filter((i) => i.to !== '/support' || me?.support).map((i) => (i.to === '/support' ? { ...i, count: supportWaiting } : i));
+  const foundation = useFoundationMap(teacher);
+  const teacherItems = TEACHER.filter((i) => (i.to !== '/support' || me?.support) && (i.to !== '/teach/foundation' || !!foundation.data)).map((i) => (i.to === '/support' ? { ...i, count: supportWaiting } : i));
   const order = useNavOrder(usePerson());
   const items = arrange(teacher ? teacherItems : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i)), order.saved);
   const reorder = (from: number, to: number) => order.save(moved(items, from, to).map((i) => i.to));
@@ -287,7 +291,7 @@ function Sidebar({
   };
   return (
     <aside
-      className={`mb-snowpanel sticky top-0 m-2 hidden h-[calc(100dvh-16px)] shrink-0 flex-col rounded-panel border border-line-soft bg-surface px-2.5 py-3.5 transition-[width] duration-300 md:flex ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
+      className={`mb-snowpanel sticky top-0 m-2 hidden print:!hidden h-[calc(100dvh-16px)] shrink-0 flex-col rounded-panel border border-line-soft bg-surface px-2.5 py-3.5 transition-[width] duration-300 md:flex ${collapsed ? 'w-[76px]' : 'w-[244px]'}`}
       aria-label="Sections">
       {/* Winter's snowfall (styles.css, "Winter's dressing"); nothing otherwise. */}
       <span className="mb-snowfall" aria-hidden="true" />
@@ -471,7 +475,7 @@ function TopBar({ onSearch, onNotifications, unread }: { onSearch: () => void; o
   const { dark, toggle } = useThemeToggle();
   const { signOut } = useAuth();
   return (
-    <header className="sticky top-0 z-20 p-2 md:hidden">
+    <header className="sticky top-0 z-20 p-2 md:hidden print:hidden">
       <div className="flex h-[58px] items-center justify-between rounded-card border border-line-soft bg-surface/95 px-3.5 backdrop-blur">
         <NavLink to="/" aria-label="SATMAKON, home">
           <Wordmark />
@@ -499,7 +503,7 @@ function TopBar({ onSearch, onNotifications, unread }: { onSearch: () => void; o
 function BottomBar({ items, tabs, onMore, onAssessments, assessmentsActive, assessmentsDue, moreActive, isLocked, onLocked }: { items: Item[]; tabs: string[]; onMore: () => void; onAssessments: () => void; assessmentsActive: boolean; assessmentsDue: number; moreActive: boolean; isLocked: (item: Item) => boolean; onLocked: (item: Item) => void }) {
   const locked = isLocked(ASSESSMENTS[0]!);
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] md:hidden" aria-label="Sections">
+    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(0,0,0,0.05)] md:hidden print:hidden" aria-label="Sections">
       <ul className="flex h-[65px] items-center justify-around px-1">
         {tabs.map((to) => {
           if (to === ASSESSMENTS_TAB) {

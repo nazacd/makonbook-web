@@ -8,6 +8,7 @@ import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
 import { PageHeader, Pill, Progress } from '@/components/ui';
 import { useTitle } from '@/lib/title';
+import { FoundationCard } from '@/screens/foundation/FoundationCard';
 
 import { Flagless } from './flags';
 
@@ -28,6 +29,7 @@ export function Roadmaps() {
         subtitle="Pick a course and continue the journey."
         actions={list.data && list.data.length > 0 ? <Pill tone="primary">{list.data.length === 1 ? '1 roadmap' : `${list.data.length} roadmaps`}</Pill> : undefined}
       />
+      {me?.kind !== 'teacher' && <FoundationCard />}
       {list.isPending ? (
         <div className="grid gap-3.5 md:grid-cols-2">
           <Skeleton height={176} radius={16} />
@@ -135,6 +137,9 @@ function Unlock() {
       <Link to="/onboarding" className="lift mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-bold text-on-primary hover:bg-primary-hover">
         Start <ArrowRight size={17} aria-hidden="true" />
       </Link>
+      <div className="mt-6">
+        <FoundationCard />
+      </div>
     </div>
   );
 }

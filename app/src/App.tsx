@@ -72,6 +72,10 @@ const LibraryReader = page(() => import('@/screens/LibraryReader'), 'LibraryRead
 const RoadmapMap = page(() => import('@/screens/roadmap/RoadmapMap'), 'RoadmapMap');
 const RoadmapUnit = page(() => import('@/screens/roadmap/RoadmapUnit'), 'RoadmapUnit');
 const RoadmapLesson = page(() => import('@/screens/roadmap/RoadmapLesson'), 'RoadmapLesson');
+const FoundationMap = page(() => import('@/screens/foundation/FoundationMap'), 'FoundationMap');
+const FoundationLesson = page(() => import('@/screens/foundation/FoundationLesson'), 'FoundationLesson');
+const TeacherCurriculum = page(() => import('@/screens/foundation/TeacherCurriculum'), 'TeacherCurriculum');
+const TeacherFoundationLesson = page(() => import('@/screens/foundation/TeacherLesson'), 'TeacherLesson');
 const AssessmentRun = page(() => import('@/screens/roadmap/AssessmentRun'), 'AssessmentRun');
 const GoogleCallback = page(() => import('@/screens/GoogleCallback'), 'GoogleCallback');
 const TelegramCallback = page(() => import('@/screens/TelegramCallback'), 'TelegramCallback');
@@ -214,6 +218,11 @@ export function App() {
                   <Route path="/roadmaps/:id" element={<RoadmapMap />} />
                   <Route path="/roadmaps/:id/units/:unitId" element={<RoadmapUnit />} />
                   <Route path="/roadmaps/:id/lessons/:lessonId" element={<RoadmapLesson />} />
+                  {/* The Foundation course (spec 41): the map and the reader; the teacher's list and lesson view. */}
+                  <Route path="/foundation" element={<FoundationMap />} />
+                  <Route path="/foundation/lessons/:lessonId" element={<FoundationLesson />} />
+                  <Route path="/teach/foundation" element={<TeacherCurriculum />} />
+                  <Route path="/teach/foundation/lessons/:lessonId" element={<TeacherFoundationLesson />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/profile/username" element={<Username />} />
                   <Route path="/profile/password" element={<Password />} />
