@@ -109,6 +109,25 @@ export function describeError(error: unknown): string {
       return 'You have another session at that time.';
     case 'not_support_teacher':
       return 'Support lessons are for the teachers the office made support teachers.';
+    // The Foundation course's practice (spec 41.8).
+    case 'marker_unavailable':
+      return 'Checking is not available right now. Try again in a minute.';
+    case 'lesson_locked':
+      return 'Finish the lesson before, or wait for your class to reach it.';
+    case 'no_extra_practice':
+      return 'There are no more exercises like these right now. Go back to the steps, then try the level check again.';
+    case 'no_items':
+      return 'This part of the lesson has no exercises.';
+    case 'not_markable':
+      return 'The app can’t check these exercises yet. Do them on paper for now.';
+    case 'attempt_finished':
+      return 'This practice is finished already.';
+    case 'item_final':
+      return 'This exercise is finished already.';
+    case 'students_only':
+      return 'Practice is for students.';
+    case 'not_foundation_group':
+      return 'This group studies another course.';
     default:
       if (error.status >= 500) return 'SATMAKON is having a problem right now. Please try again in a moment.';
       return error.requestId
