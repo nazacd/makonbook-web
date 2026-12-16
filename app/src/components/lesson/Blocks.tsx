@@ -170,7 +170,7 @@ function FigureBlock({ b }: { b: Extract<Block, { type: 'figure' }> }) {
   );
 }
 
-/** Where an exercise is in the books: "Foundation I, page 188, exercise 251". */
+/** Where an exercise is in the books: "Book 2, page 12, exercise 7". */
 function useSource(it: FoundationItem | undefined): string {
   const { d } = useLessonCtx();
   if (!it) return '';
