@@ -3,6 +3,8 @@
 // Shaped by api/openapi.yaml; fictional people and groups only, nothing from
 // the school. Sign in as demo.student, demo.teacher or temp.student (the
 // temporary-password flow) with the password MB_DEMO_PASSWORD, default demo-pass.
+// The Foundation course is made up (mock/foundation.cjs); MOCK_FOUNDATION_PACKAGE=<file>
+// serves a real course package from outside the repo instead.
 const http = require('http');
 const PW = process.env.MB_DEMO_PASSWORD || 'demo-pass';
 const sched = (weekdays, begin, end, classroom, teachers) => ({ weekdays, begin_time: begin, end_time: end, classroom, teachers });
@@ -269,6 +271,7 @@ const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
+const foundationApi = require('./foundation.cjs'); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
@@ -399,6 +402,7 @@ http.createServer(async (req, res) => {
     if (roomApi.route(url, req, res, json, err, login, body, gamification.figuresOf(login))) return;
   }
   if (universitiesApi.route(url, req, res, json, err, me)) return;
+  if (foundationApi(url, req, res, me, { json, err })) return;
   // Onboarding and roadmaps.
   if (url === '/v1/me/onboarding' && req.method === 'GET') { const o = onboardings.get(me.login); return o ? json(res, 200, o) : err(res, 404, 'not_found', 'no onboarding yet'); }
   if (url === '/v1/me/onboarding' && req.method === 'POST') {

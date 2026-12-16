@@ -191,6 +191,35 @@ locked `enrolled_only`; a locked lesson answers 403 `lesson_locked` or
 SATMAKON's own and never committed: the mock makes a course up, or loads
 real files from `MOCK_CURRICULUM=<folder>` (with `logos/`) on your machine.
 
+The Foundation course (spec §41; `api/foundation.ts`): the new Foundation
+Math course, 36 lessons in 12 units (a university stop each), written in
+SATMAKON's private curriculum repository and served by the API while its
+`FOUNDATION_V2` is on; otherwise every call answers 404 and the app shows
+nothing of it (no card, no sidebar row, no error: `isAbsent`). Phase 2 is read
+only. Students: a card on Roadmaps (`screens/foundation/FoundationCard`), the
+map at `/foundation` (`FoundationMap`: months, stops with their lessons and
+checkpoint, month tests; checkpoints and tests "Coming later"; a free account
+opens 3 lessons, the rest `enrolled_only`) and the reader at
+`/foundation/lessons/:lessonId` (`FoundationLesson`: one part at a time under a
+sticky bar, Start, the steps, Summary, Practice; the part is `?step=` and the
+last one is kept as `mb.foundation.step.<person>.<lesson>` to offer going on;
+Practice lists only how many exercises each part has, never the exercises).
+Teachers: the sidebar's Curriculum (`/teach/foundation`, shown only while the
+course loads) and the teacher's lesson (`TeacherLesson`: timing, board,
+questions per step, everything open, the practice lists with answers; it
+prints). The blocks are `components/lesson/Blocks` (text, list, rule, figure,
+example line by line, try with hint and solution from the reveal endpoint,
+mistake; an unknown type draws nothing); `Parts` holds the head, goals, intro,
+words and summary. Maths there is **KaTeX** (`lib/lesson/tex.ts`,
+`components/lesson/Math`, loaded with the reader only; the SAT screens stay on
+MathJax): `\hla`/`\hlb` become `\htmlClass{hl-a|hl-b}` (KaTeX `trust` for
+`\htmlClass` alone) coloured by `--color-hl-a`/`--color-hl-b`; a formula on
+its own wraps before each `=` (`splitChain`, the curriculum's `split_chain`).
+Figures are SVG text shown as `<img>` data URLs on a white card, never as
+markup. The mock (`mock/foundation.cjs`) makes a course up, or serves a real
+course package from outside the repo with `MOCK_FOUNDATION_PACKAGE=<file>`
+(`MOCK_FOUNDATION=off` plays the switch off); never commit lesson content.
+
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same
 questions; the first finished work is the result (later tries are practice),

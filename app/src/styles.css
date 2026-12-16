@@ -85,6 +85,10 @@
      the white of the dark theme's ink). */
   --color-test-rule: #10131a;
   --color-test-dash: #10131a;
+  /* The Foundation lessons' two highlights (\hla, \hlb: the first term and
+     the second; the curriculum's figures use the same two colours). */
+  --color-hl-a: #2f5fd0;
+  --color-hl-b: #d9621a;
 
   --font-title: "Nunito Variable", "Nunito", system-ui, sans-serif;
   --font-sans: "Nunito Variable", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -178,6 +182,8 @@
     --color-engine-soft: #463a85;
     --color-test-rule: #7c5cff;
     --color-test-dash: #54487f;
+    --color-hl-a: #7ea6ff;
+    --color-hl-b: #ff9b5e;
   }
 }
 
@@ -232,6 +238,8 @@
   --color-engine-soft: #463a85;
   --color-test-rule: #7c5cff;
   --color-test-dash: #54487f;
+  --color-hl-a: #7ea6ff;
+  --color-hl-b: #ff9b5e;
 }
 
 :root[data-theme="light"] {
@@ -1125,4 +1133,51 @@ html[data-season="winter"]:not([data-season-fx="off"]) .mb-frost-light::after { 
   .remix-wash { animation: none; }
   .remix-wash::before { animation: none; opacity: .8; }
   .remix-wash::after { display: none; }
+}
+
+/* The Foundation lesson reader (components/lesson/*): KaTeX maths in the
+   lesson's text. A formula shown on its own is a chain of pieces that wraps
+   before each "=" on a narrow screen (.lx-chain, .lx-part); a piece still
+   wider than its column scrolls sideways inside its box, never the page. */
+.lx { font-size: 16px; line-height: 1.6; color: var(--color-ink); overflow-wrap: break-word; }
+.lx .katex { font-size: 1.1em; }
+.lx-paras > * + * { margin-top: 0.7em; }
+.lx-chain { display: block; line-height: 2.1; }
+.lx-chain.lx-center { text-align: center; }
+.lx-part { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; white-space: nowrap; vertical-align: middle; padding: 2px 0; }
+.lx-display { margin: 0.2em 0; }
+.lx-formula .katex { font-size: 1.2em; }
+.lx-problem > * + * { margin-top: 0.4em; }
+.hl-a { color: var(--color-hl-a); }
+.hl-b { color: var(--color-hl-b); }
+
+/* Printing (the teacher's lesson view): the page alone, without the frame,
+   in the light colours whatever the theme on screen. */
+@media print {
+  .mbs-layer { display: none !important; }
+  :root:root:root {
+    color-scheme: light;
+    --color-brand: #ffffff;
+    --color-surface: #ffffff;
+    --color-surface-2: #f4f5f7;
+    --color-line: #e6e8ec;
+    --color-line-strong: #c9ced8;
+    --color-ink: #10131a;
+    --color-ink-2: #5b6472;
+    --color-ink-3: #737c8b;
+    --color-title: #1a0b3d;
+    --color-primary: #3e008e;
+    --color-accent: #4b12a6;
+    --color-accent-tint: #efe7fb;
+    --color-good: #15803d;
+    --color-good-tint: #dcfce7;
+    --color-watch: #a16207;
+    --color-watch-tint: #fef3c7;
+    --color-bad: #b91c1c;
+    --color-bad-tint: #fee2e2;
+    --color-info: #1d4ed8;
+    --color-info-tint: #dbeafe;
+    --color-hl-a: #2f5fd0;
+    --color-hl-b: #d9621a;
+  }
 }
