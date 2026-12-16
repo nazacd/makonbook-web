@@ -232,9 +232,10 @@ export function useFoundationToday(enabled = true) {
 }
 
 /** A group's place in the course, its students × lessons, and its due dates (409 not_foundation_group for other groups). */
-export function useFoundationGroup(groupId: number) {
+export function useFoundationGroup(groupId: number, enabled = true) {
   return useQuery({
     queryKey: [...teacherKey, 'group', groupId],
+    enabled,
     retry: false,
     queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/foundation', { params: { path: { groupId } } })),
   });

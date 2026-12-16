@@ -82,10 +82,13 @@ export function GroupHub() {
   const [params, setParams] = useSearchParams();
   const group = useMe().data?.groups.find((g) => String(g.id) === id);
   // A Foundation group answers; any other answers 409 not_foundation_group (or 404 while the course is off).
-  const foundation = useFoundationGroup(Number(id));
+  // The API decides; a group plainly of another subject or level isn't asked.
+  const name = group ? parseClassName(group.name, group.discipline) : null;
+  const maybeFoundation = !!name && name.subject !== 'English' && (name.level == null || name.level === 'foundation');
+  const foundation = useFoundationGroup(Number(id), maybeFoundation);
   const tabs = TABS.filter((t) => t.value !== 'foundation' || foundation.isSuccess);
   const asked = params.get('tab');
-  const tab = (tabs.find((t) => t.value === asked)?.value ?? (asked === 'foundation' && foundation.isPending ? 'foundation' : 'students')) as Tab;
+  const tab = (tabs.find((t) => t.value === asked)?.value ?? (asked === 'foundation' && maybeFoundation && foundation.isPending ? 'foundation' : 'students')) as Tab;
   useTitle(group ? groupTitle(group) : 'Group');
   if (!group)
     return (
