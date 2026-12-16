@@ -6,6 +6,18 @@
 // turn" help comes from the reveal path, for those items only; a free
 // (registered) account opens the first 3 lessons.
 //
+// Practice (spec 41.6–41.13) follows the API's rules: lesson order (the
+// lesson before done, or the group's lesson; a free account strictly in
+// order), "your turn" checks, own-pace attempts (2 tries; form and
+// unreadable use none; final, then the answer), tests (saved as you go,
+// marked on submit, the pass mark, late after the time limit), retakes from
+// the lesson's free pool, extra practice, the lesson done (level check
+// passed and core homework final), the group's position ("Today: lesson
+// N"), due dates, and a teacher's read-only view of a student's work. The
+// demo teacher teaches the demo student's Foundation group (501); its
+// made-up classmates get made-up work. Marking is mock/foundation-marker.cjs
+// (made up, simple); MOCK_MARKER=off answers 503 marker_unavailable.
+//
 // The real course is SATMAKON's and never committed. To read it locally, point
 // MOCK_FOUNDATION_PACKAGE at a course package file (satmakon.package/1, made
 // by the curriculum repository's tools/export_course.py) outside this repo;
@@ -23,9 +35,29 @@ function madeUp() {
   const items = {};
   const sets = {
     'D1-01-S01': { id: 'D1-01-S01', book: 'Practice Book', chapter: 'D1-01', title: 'Brackets', title_ru: 'Скобки', from: 1, to: 40, instruction: 'Open the brackets.', instruction_ru: 'Раскройте скобки.', topic: 'brackets', sat_skill: 'Equivalent expressions' },
-    'D1-01-S02': { id: 'D1-01-S02', book: 'Practice Book', chapter: 'D1-01', title: 'Brackets', title_ru: 'Скобки', from: 41, to: 80, instruction: 'Simplify, then find the value for \\(a = 2\\).', instruction_ru: 'Упростите и найдите значение при a = 2.', topic: 'evaluate', sat_skill: 'Equivalent expressions' },
+    'D1-01-S02': { id: 'D1-01-S02', book: 'Practice Book', chapter: 'D1-01', title: 'Brackets', title_ru: 'Скобки', from: 101, to: 140, instruction: 'Simplify, then find the value for \\(a = 2\\).', instruction_ru: 'Упростите и найдите значение при a = 2.', topic: 'evaluate', sat_skill: 'Equivalent expressions' },
     'D1-02-S01': { id: 'D1-02-S01', book: 'Practice Book', chapter: 'D1-02', title: 'Equations', title_ru: 'Уравнения', from: 1, to: 40, instruction: 'Solve the equation.', instruction_ru: 'Решите уравнение.', topic: 'linear-equations', sat_skill: 'Linear equations in one variable' },
     'D1-02-S02': { id: 'D1-02-S02', book: 'Practice Book', chapter: 'D1-02', title: 'Points', title_ru: 'Точки', from: 41, to: 60, instruction: 'Read the coordinates of the point.', instruction_ru: 'Найдите координаты точки.', topic: 'coordinates', sat_skill: null },
+    // Made-up sets for the other answer fields (a set of numbers, a sign, yes or no, pairs, a line, values).
+    'D1-03-S01': { id: 'D1-03-S01', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 1, to: 10, instruction: 'Solve the inequality.', instruction_ru: 'Решите неравенство.', topic: 'inequalities', sat_skill: null },
+    'D1-03-S02': { id: 'D1-03-S02', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 11, to: 20, instruction: 'Compare the numbers: put \\(<\\), \\(>\\) or \\(=\\).', instruction_ru: 'Сравните числа.', topic: 'compare', sat_skill: null },
+    'D1-03-S03': { id: 'D1-03-S03', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 21, to: 30, instruction: 'Answer yes or no.', instruction_ru: 'Ответьте да или нет.', topic: 'roots', sat_skill: null },
+    'D1-03-S04': { id: 'D1-03-S04', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 31, to: 40, instruction: 'Solve the system.', instruction_ru: 'Решите систему.', topic: 'systems', sat_skill: null },
+    'D1-03-S05': { id: 'D1-03-S05', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 41, to: 50, instruction: 'Write the equation of the line.', instruction_ru: 'Напишите уравнение прямой.', topic: 'lines', sat_skill: null },
+    'D1-03-S06': { id: 'D1-03-S06', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 51, to: 60, instruction: 'Find every value of \\(a\\).', instruction_ru: 'Найдите все значения \\(a\\).', topic: 'parameters', sat_skill: null },
+  };
+  // Each set's answer form and fields (the package's `form` and `input`, made up the same way).
+  const FIELDS = {
+    'D1-01-S01': { form: 'expand', input: { parts: [{ kind: 'expression', vars: ['x'] }] } },
+    'D1-01-S02': { form: 'simplify', input: { parts: [{ kind: 'expression', label: 'Simplified', vars: ['a'] }, { kind: 'number', label: 'The value' }] } },
+    'D1-02-S01': { form: 'solutions', input: { parts: [{ kind: 'solutions', vars: ['x'] }] } },
+    'D1-02-S02': { form: 'free', input: { parts: [{ kind: 'points', vars: ['P'] }] } },
+    'D1-03-S01': { form: 'interval', input: { parts: [{ kind: 'interval', vars: ['x'] }] } },
+    'D1-03-S02': { form: 'free', input: { parts: [{ kind: 'sign' }] } },
+    'D1-03-S03': { form: 'free', input: { parts: [{ kind: 'yesno' }] } },
+    'D1-03-S04': { form: 'pairs', input: { parts: [{ kind: 'pairs', vars: ['x', 'y'] }] } },
+    'D1-03-S05': { form: 'line', input: { parts: [{ kind: 'line', vars: ['x', 'y'] }] } },
+    'D1-03-S06': { form: 'free', input: { parts: [{ kind: 'values', vars: ['a'] }] } },
   };
   const counters = {};
   const item = (set, problem, answer, extra = {}) => {
@@ -33,7 +65,8 @@ function madeUp() {
     counters[set] = (counters[set] || s.from - 1) + 1;
     const number = counters[set];
     const id = `${set.slice(0, 5)}-${String(number).padStart(4, '0')}`;
-    items[id] = { id, set, number, page: 10 + Math.floor(number / 8), difficulty: number % 3 === 0 ? 'hard' : number % 2 ? 'easy' : 'medium', check: 'auto', problem, answer, verified: 'computed', ...extra };
+    if (items[id]) throw new Error(`the made-up course has ${id} twice: widen ${set}'s numbers`);
+    items[id] = { id, set, number, page: 10 + Math.floor(number / 8), difficulty: number % 3 === 0 ? 'hard' : number % 2 ? 'easy' : 'medium', check: 'auto', problem, answer, verified: 'computed', ...FIELDS[set], ...extra };
     return id;
   };
   const open = (a, b) => item('D1-01-S01', `\\(${a}(x + ${b})\\)`, `\\(${a}x + ${a * b}\\)`);
@@ -59,7 +92,7 @@ function madeUp() {
     sat_skills: ['Equivalent expressions'], prerequisites: [], objectives: ['Students can open a bracket with a number in front of it.', 'Students can simplify an expression and then find its value.'],
     steps: [
       { title: 'Open a bracket: \\(a(b + c) = ab + ac\\)', sets: [{ id: 'D1-01-S01', from: 1, to: 20 }], examples: [ex1], try: try1 },
-      { title: 'Simplify, then find the value', sets: [{ id: 'D1-01-S02', from: 41, to: 60 }], examples: [ex2], try: try2 },
+      { title: 'Simplify, then find the value', sets: [{ id: 'D1-01-S02', from: 101, to: 120 }], examples: [ex2], try: try2 },
       { title: 'A minus in front of the bracket', sets: [{ id: 'D1-01-S01', from: 21, to: 40 }], examples: [ex3], try: try3 },
     ],
     content: {
@@ -160,7 +193,7 @@ function madeUp() {
     };
   };
   const eq = (k) => solve(k + 2, k + 1, (k + 2) * 3 + k + 1);
-  const pt = (k) => (k === 2 ? item('D1-02-S02', '', '', { text: 'Mark the point \\(Q(-2, 1)\\).', answer_figure: 'figures/D1-02-0042-answer.svg', check: 'teacher' }) : item('D1-02-S02', '', `\\(P(${2 + k}, ${2 + k})\\)`, { text: 'Name the coordinates of \\(P\\).', figure: 'figures/D1-02-0041.svg' }));
+  const pt = (k) => (k === 2 ? item('D1-02-S02', '', '', { text: 'Mark the point \\(Q(-2, 1)\\).', answer_figure: 'figures/D1-02-0042-answer.svg', check: 'teacher', form: undefined, input: { parts: [{ kind: 'self' }] } }) : item('D1-02-S02', '', `\\(P(${2 + k}, ${2 + k})\\)`, { text: 'Name the coordinates of \\(P\\).', figure: 'figures/D1-02-0041.svg' }));
   const lessons = [
     l1,
     small({ id: 'd-01-02', number: 2, unit: 'd-01', week: 1, title: 'Equations in one step', step: 'Solve an equation in one step', set: 'D1-02-S01', gen: eq, intro: 'Keep the balance', recall: 'd-01-01' }),
@@ -168,6 +201,28 @@ function madeUp() {
     small({ id: 'd-02-02', number: 4, unit: 'd-02', week: 2, title: 'Points on a grid', step: 'Read the coordinates of a point', set: 'D1-02-S02', gen: pt, intro: 'Find your seat', recall: null, figure: 'figures/D1-02-0041.svg' }),
   ];
   lessons.forEach((l) => l.steps.forEach((st, k) => [...st.examples, ...st.try].forEach((id) => Object.assign(items[id], { lesson: l.id, step: k + 1 }))));
+  // Every exercise of a lesson's practice links to the step that teaches its set (a wrong level check answer goes back there).
+  lessons.forEach((l) => {
+    const stepOf = (it) => {
+      const k = l.steps.findIndex((st) => st.sets.some((x) => x.id === it.set && it.number >= x.from && it.number <= x.to));
+      const any = l.steps.findIndex((st) => st.sets.some((x) => x.id === it.set));
+      return (k >= 0 ? k : any) + 1;
+    };
+    const pr = l.practice;
+    for (const id of [...pr.classwork, ...pr.homework_core, ...pr.homework_extra, ...pr.level_check.items]) if (items[id].step == null && stepOf(items[id]) > 0) Object.assign(items[id], { lesson: l.id, step: stepOf(items[id]) });
+  });
+  // Lesson 1's pool: more exercises of its sets, for a level check's retake and extra practice.
+  for (let k = 0; k < 6; k++) Object.assign(items[open(k + 3, k + 5)], { lesson: 'd-01-01' }), Object.assign(items[minus(k + 2, k + 4)], { lesson: 'd-01-01' });
+  for (let k = 0; k < 3; k++) items[item('D1-01-S02', `\\(${k + 2}(a + 2) - ${k + 1}a\\), \\(a = 2\\)`, `\\(a + ${2 * k + 4}\\); \\(${2 * k + 6}\\)`)].lesson = 'd-01-01';
+  // Lesson 3's class work also has the other answer fields (all made up; `accept` is the mock's own key, never sent).
+  lessons[2].practice.classwork.push(
+    item('D1-03-S01', '\\(2x > 6\\)', '\\(x > 3\\)', { accept: ['x>3', '(3;oo)', '(3,oo)'] }),
+    item('D1-03-S02', '\\(\\frac{2}{3}\\) and \\(\\frac{3}{4}\\)', '\\(<\\)', { accept: ['<'] }),
+    item('D1-03-S03', 'Is \\(x = 2\\) a root of \\(x^2 = 4\\)?', 'yes', { accept: ['yes'] }),
+    item('D1-03-S04', '\\(x + y = 5\\), \\(x - y = 1\\)', '\\((3; 2)\\)', { accept: ['(3;2)', '(3,2)', 'x=3,y=2', 'x=3;y=2'] }),
+    item('D1-03-S05', 'The line through \\((0; 1)\\) with slope \\(2\\).', '\\(y = 2x + 1\\)', { accept: ['y=2x+1', 'y=1+2x', '2x-y+1=0'] }),
+    item('D1-03-S06', '\\(a^2 = 9\\)', '\\(a = \\pm 3\\)', { accept: ['3;-3', '-3;3', '±3', 'a=±3', 'a=3;a=-3'] }),
+  );
   const checkpoint = (n) => ({ items: Array.from({ length: n }, (_, k) => open(k + 2, k + 3)), pass: 0.8 });
   return {
     schema: 'satmakon.package/1',
@@ -194,32 +249,27 @@ function course() {
   return pkg;
 }
 
-// --- The API's shapes and filtering ------------------------------------
+// --- The API's shapes, filtering and rules ------------------------------
+const marker = require('./foundation-marker.cjs');
+
+const DAY = 86400e3;
+const OWN_PACE = new Set(['warm_up', 'classwork', 'homework_core', 'homework_extra', 'extra_practice']);
+const KINDS = ['warm_up', 'classwork', 'homework_core', 'homework_extra', 'level_check', 'extra_practice', 'checkpoint', 'month_test'];
+const TRIES = 2;
 const percent = (pass) => Math.round(pass * 100);
 const free = (me) => me.kind === 'student' && me.status === 'registered';
-const opens = (me, n) => !(free(me) && n > FREE_LESSONS);
+const isoNow = () => new Date().toISOString();
+const schoolDay = (t = Date.now()) => new Date(t + 5 * 3600e3).toISOString().slice(0, 10);
+/** A checkpoint's or month test's time: 3 minutes an item, rounded up to 5 (at least 5). */
+const timeLimit = (n) => Math.max(5, Math.ceil((n * 3) / 5) * 5);
+const isFoundationGroup = (g) => /FOUND/i.test(g.discipline) && /MATH/i.test(g.discipline);
 
-function map(me) {
-  const p = course();
-  const byId = Object.fromEntries(p.lessons.map((l) => [l.id, l]));
-  return {
-    course: { id: COURSE_ID, subject: p.course.subject, level: p.course.level, title: p.course.title, weeks: p.course.weeks, lessons_per_week: p.course.lessons_per_week, lessons: p.course.lessons, units: p.course.units, books: p.course.books },
-    version: 1,
-    free_lessons: free(me) ? FREE_LESSONS : null,
-    countries: p.countries.map((c) => ({ id: c.id, name: c.name, code: CODES[c.id] || null, units: c.units })),
-    units: p.units.map((u) => ({
-      id: u.id, number: u.number, week: u.week, month: u.month, title: u.title, summary: u.summary, stop: u.stop,
-      lessons: u.lessons.map((id) => { const l = byId[id]; const ok = opens(me, l.number); return { id, number: l.number, title: l.title, minutes: l.minutes, state: ok ? 'open' : 'locked', lock: ok ? null : 'enrolled_only' }; }),
-      checkpoint: { questions: u.checkpoint.items.length, pass_percent: percent(u.checkpoint.pass) },
-    })),
-    tests: p.tests.map((t) => ({ id: t.id, month: t.month, after_lesson: t.after_lesson, questions: t.items.length, pass_percent: percent(t.pass) })),
-    macros: p.macros,
-  };
-}
-
-const STUDENT_FIELDS = ['id', 'set', 'number', 'page', 'difficulty', 'check', 'problem', 'text', 'text_ru', 'figure', 'lesson', 'step', 'excluded'];
+const STUDENT_FIELDS = ['id', 'set', 'number', 'page', 'difficulty', 'check', 'problem', 'text', 'text_ru', 'figure', 'lesson', 'step', 'excluded', 'form', 'input'];
 const ANSWER_FIELDS = ['answer', 'answer_figure', 'answer_corrected', 'verified'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+const isSelf = (it) => it.input?.parts?.length === 1 && it.input.parts[0].kind === 'self';
+/** An item the API can mark: it has fields (an old package without them answers 409 not_markable). */
+const markable = (it) => !!it?.input?.parts?.length;
 
 function figureRefs(x, out = []) {
   if (Array.isArray(x)) x.forEach((c) => figureRefs(c, out));
@@ -230,71 +280,631 @@ function figureRefs(x, out = []) {
   return out;
 }
 
-function lesson(me, lessonId, teacher) {
-  const p = course();
-  const idx = p.lessons.findIndex((l) => l.id === lessonId);
-  if (idx < 0) return { status: 404, code: 'not_found' };
-  const l = p.lessons[idx];
-  if (!opens(me, l.number)) return { status: 403, code: 'enrolled_only' };
-  const unit = p.units.find((u) => u.id === l.unit);
-  const { content, reveal, teacher: notes, ...plan } = l;
-  const examples = new Set(l.steps.flatMap((s) => s.examples));
-  const pr = l.practice;
-  const ids = [...new Set([...l.steps.flatMap((s) => [...s.examples, ...s.try]), ...pr.warm_up, ...pr.classwork, ...pr.homework_core, ...pr.homework_extra, ...pr.level_check.items])].sort();
-  const figures = figureRefs(content);
-  const items = {};
-  const setIds = new Set();
-  for (const id of ids) {
-    const it = p.items[id];
-    if (!it) continue;
-    const v = pick(it, STUDENT_FIELDS);
-    if (teacher || examples.has(id)) {
-      Object.assign(v, pick(it, ANSWER_FIELDS));
-      if (it.answer_figure) figures.push(it.answer_figure);
-    }
-    if (teacher && it.note) v.note = it.note;
-    if (it.figure) figures.push(it.figure);
-    setIds.add(it.set);
-    items[id] = v;
-  }
-  const body = {
-    version: 1, lesson: plan, unit: { id: unit.id, number: unit.number, title: unit.title, stop: unit.stop },
-    previous: idx > 0 ? p.lessons[idx - 1].id : null, next: idx + 1 < p.lessons.length ? p.lessons[idx + 1].id : null,
-    content, items,
-    sets: Object.fromEntries([...setIds].filter((s) => p.sets[s]).map((s) => [s, p.sets[s]])),
-    figures: Object.fromEntries([...new Set(figures)].filter((f) => p.figures[f]).map((f) => [f, p.figures[f]])),
-    macros: p.macros,
+// What the mock remembers (in memory, like the rest of the mock).
+const attempts = new Map(); // id -> attempt
+const answers = []; // every check, newest last
+const positions = new Map(); // group id -> anchor
+const dues = new Map(); // id -> due date
+let answerSeq = 1;
+let attemptSeq = 1;
+const uuid = () => `f0000000-0000-4000-8000-${String(attemptSeq++).padStart(12, '0')}`;
+
+module.exports = function foundation(ctx) {
+  const { people, roster, award, notify } = ctx;
+
+  const lessonList = () => course().lessons;
+  const lessonById = (id) => lessonList().find((l) => l.id === id);
+  const lessonByNumber = (n) => lessonList().find((l) => l.number === n);
+  const unitOf = (id) => course().units.find((u) => u.id === id);
+  const testOf = (id) => course().tests.find((t) => t.id === id);
+  const itemOf = (id) => course().items[id];
+  const groupById = (gid) => Object.values(people).flatMap((p) => p.groups || []).find((g) => g.id === gid);
+  const teaches = (me, gid) => me.kind === 'teacher' && me.groups.some((g) => g.id === gid);
+  /** A Foundation group's students now: the made-up classmates, and the demo students in it. */
+  const rosterOf = (gid) => {
+    const list = roster.map(([client_id, first_name, last_name]) => ({ client_id, first_name, last_name }));
+    for (const p of Object.values(people)) if (p.kind === 'student' && p.groups.some((g) => g.id === gid)) list.push({ client_id: p.id, first_name: p.first_name, last_name: p.last_name, login: p.login });
+    return list.sort((a, b) => a.last_name.localeCompare(b.last_name));
   };
-  if (teacher) Object.assign(body, { teacher: notes, reveal });
-  return { status: 200, body };
-}
 
-function revealOf(me, lessonId, itemId) {
-  const p = course();
-  const l = p.lessons.find((x) => x.id === lessonId);
-  if (!l) return { status: 404, code: 'not_found' };
-  if (!opens(me, l.number)) return { status: 403, code: 'enrolled_only' };
-  const help = (l.reveal || {})[itemId];
-  const it = p.items[itemId];
-  if (!help || !it) return { status: 404, code: 'not_found' };
-  return { status: 200, body: { item: itemId, hint: help.hint ?? null, solution: help.solution || [], ...pick(it, ANSWER_FIELDS), answer: it.answer ?? '', answer_figure_svg: it.answer_figure ? p.figures[it.answer_figure] ?? null : null } };
-}
-
-/** Answers the Foundation paths; false for any other. */
-module.exports = function route(url, req, res, me, { json, err }) {
-  if (!url.startsWith('/v1/me/foundation') && !url.startsWith('/v1/teacher/foundation')) return false;
-  if (req.method !== 'GET') return err(res, 405, 'method_not_allowed', 'GET'), true;
-  if (process.env.MOCK_FOUNDATION === 'off') return err(res, 404, 'not_found', 'not found'), true;
-  const send = (r) => (r.status === 200 ? json(res, 200, r.body) : err(res, r.status, r.code, r.code === 'enrolled_only' ? 'this lesson is open to enrolled students only' : 'not found'));
-  let m;
-  if ((m = url.match(/^\/v1\/teacher\/foundation\/lessons\/([^/]+)$/))) {
-    if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'only teachers see the teacher’s lesson'), true;
-    return send(lesson(me, decodeURIComponent(m[1]), true)), true;
+  // --- A group's place in the course ----------------------------------
+  function position(gid) {
+    let a = positions.get(gid);
+    if (!a) {
+      // The default anchor: lesson 1 a few days ago; one lesson held since (by attendance).
+      a = { lesson: 1, since: schoolDay(Date.now() - 3 * DAY), set_by: 'schedule', teacher_id: null, updated_at: new Date(Date.now() - 3 * DAY).toISOString(), held: 1 };
+      positions.set(gid, a);
+    }
+    const n = Math.min(lessonList().length, a.lesson + a.held);
+    const l = lessonByNumber(n);
+    return { lesson: n, lesson_id: l.id, title: l.title, anchor: { lesson: a.lesson, since: a.since, set_by: a.set_by, teacher_id: a.teacher_id, updated_at: a.updated_at }, held: a.held, counted: 'attendance', lesson_today: true };
   }
-  // The student paths keep out registered students without a phone, as the API's RequireContent.
-  if (me.kind === 'student' && me.status === 'registered' && !me.phone) return err(res, 403, 'phone_required', 'prove a phone number first'), true;
-  if (url === '/v1/me/foundation') return json(res, 200, map(me)), true;
-  if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)$/))) return send(lesson(me, decodeURIComponent(m[1]), false)), true;
-  if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/items\/([^/]+)\/reveal$/))) return send(revealOf(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]))), true;
-  return err(res, 404, 'not_found', 'not found'), true;
+  const groupsOf = (me) => (me.groups || []).filter(isFoundationGroup);
+
+  // --- A student's standing ------------------------------------------
+  const mine = (cid, place, kind) => [...attempts.values()].filter((a) => a.client_id === cid && (!place || a.place === place) && (!kind || a.kind === kind));
+  const finished = (list) => list.filter((a) => a.finished_at);
+  function lessonProgress(cid, l, gids) {
+    const pr = l.practice;
+    const practice = {};
+    for (const kind of ['warm_up', 'classwork', 'homework_core', 'homework_extra', 'level_check', 'extra_practice']) {
+      const list = mine(cid, l.id, kind);
+      const open = list.find((a) => !a.finished_at);
+      const last = open || finished(list).pop();
+      if (!last && kind === 'extra_practice') continue;
+      practice[kind] = last
+        ? { status: open ? 'in_progress' : 'done', attempt_id: last.id, final: last.items.filter((id) => last.state[id].final).length, total: last.items.length, correct: last.finished_at ? last.correct : null, percent: last.finished_at ? last.percent : null }
+        : { status: 'new', attempt_id: null, final: 0, total: (kind === 'level_check' ? pr.level_check.items : pr[kind] || []).length, correct: null, percent: null };
+    }
+    const lcs = finished(mine(cid, l.id, 'level_check'));
+    const core = new Set(pr.homework_core);
+    const finals = new Set(mine(cid, l.id, 'homework_core').flatMap((a) => a.items.filter((id) => a.state[id].final && core.has(id))));
+    const due = [...dues.values()].find((d) => gids.includes(d.group_id) && d.kind === 'homework_core' && d.place === l.id);
+    return {
+      level_check: { best: lcs.length ? Math.max(...lcs.map((a) => a.percent)) : null, passed: lcs.some((a) => a.passed), tries: lcs.length, pass_percent: percent(pr.level_check.pass) },
+      homework_core: { final: finals.size, total: core.size },
+      practice,
+      homework_due_at: due?.due_at ?? null,
+    };
+  }
+  const isDone = (p) => p.level_check.passed && p.homework_core.final >= p.homework_core.total;
+
+  /** Every lesson's state for a person: done, open or locked (enrolled_only, previous_lesson). */
+  function standing(me, cid = me.id, gidsIn) {
+    const teacher = me.kind === 'teacher';
+    const gids = gidsIn ?? groupsOf(me).map((g) => g.id);
+    const groupLesson = gids.length ? Math.max(...gids.map((g) => position(g).lesson)) : 0;
+    const out = new Map();
+    let prevDone = true;
+    for (const l of lessonList()) {
+      const progress = teacher ? null : lessonProgress(cid, l, gids);
+      const done = !teacher && isDone(progress);
+      let state = 'open';
+      let lock = null;
+      if (!teacher) {
+        if (free(me) && l.number > FREE_LESSONS) (state = 'locked'), (lock = 'enrolled_only');
+        else if (done) state = 'done';
+        else if (!(l.number === 1 || prevDone || (!free(me) && groupLesson >= l.number))) (state = 'locked'), (lock = 'previous_lesson');
+      }
+      out.set(l.id, { state, lock, progress, done });
+      prevDone = done;
+    }
+    return { lessons: out, groupLesson, gids, teacher };
+  }
+  const opened = (st, lessonId) => st.lessons.get(lessonId)?.state !== 'locked';
+
+  function checkProgress(st, cid, kind, place, afterLesson, pass) {
+    if (st.teacher) return null;
+    const list = mine(cid, place, kind);
+    const fin = finished(list);
+    const due = [...dues.values()].find((d) => st.gids.includes(d.group_id) && d.kind === kind && d.place === place);
+    return { open: opened(st, afterLesson), best: fin.length ? Math.max(...fin.map((a) => a.percent)) : null, passed: fin.some((a) => a.passed), tries: fin.length, attempt_id: list.find((a) => !a.finished_at)?.id ?? null, due_at: due?.due_at ?? null, pass };
+  }
+
+  function map(me) {
+    const p = course();
+    const byId = Object.fromEntries(p.lessons.map((l) => [l.id, l]));
+    const st = standing(me);
+    const check = (kind, place, items, pass, after) => {
+      const pr = checkProgress(st, me.id, kind, place, after, pass);
+      if (pr) delete pr.pass;
+      return { questions: items.length, pass_percent: percent(pass), time_limit_minutes: timeLimit(items.length), progress: pr };
+    };
+    return {
+      course: { id: COURSE_ID, subject: p.course.subject, level: p.course.level, title: p.course.title, weeks: p.course.weeks, lessons_per_week: p.course.lessons_per_week, lessons: p.course.lessons, units: p.course.units, books: p.course.books },
+      version: 1,
+      free_lessons: free(me) ? FREE_LESSONS : null,
+      group_lesson: st.teacher || !st.groupLesson ? null : st.groupLesson,
+      done_lessons: st.teacher ? null : [...st.lessons.values()].filter((x) => x.done).length,
+      countries: p.countries.map((c) => ({ id: c.id, name: c.name, code: CODES[c.id] || null, units: c.units })),
+      units: p.units.map((u) => ({
+        id: u.id, number: u.number, week: u.week, month: u.month, title: u.title, summary: u.summary, stop: u.stop,
+        lessons: u.lessons.map((id) => { const l = byId[id]; const s = st.lessons.get(id); return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress }; }),
+        checkpoint: check('checkpoint', u.id, u.checkpoint.items, u.checkpoint.pass, u.lessons[u.lessons.length - 1]),
+      })),
+      tests: p.tests.map((t) => ({ id: t.id, month: t.month, after_lesson: t.after_lesson, ...check('month_test', t.id, t.items, t.pass, t.after_lesson) })),
+      macros: p.macros,
+    };
+  }
+
+  function lessonOut(me, lessonId, teacher) {
+    const p = course();
+    const idx = p.lessons.findIndex((l) => l.id === lessonId);
+    if (idx < 0) return { status: 404, code: 'not_found' };
+    const l = p.lessons[idx];
+    const st = teacher ? null : standing(me);
+    const s = st?.lessons.get(l.id);
+    if (s?.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    const unit = p.units.find((u) => u.id === l.unit);
+    const { content, reveal, teacher: notes, ...plan } = l;
+    const examples = new Set(l.steps.flatMap((x) => x.examples));
+    const pr = l.practice;
+    const ids = [...new Set([...l.steps.flatMap((x) => [...x.examples, ...x.try]), ...pr.warm_up, ...pr.classwork, ...pr.homework_core, ...pr.homework_extra, ...pr.level_check.items])].sort();
+    const figures = figureRefs(content);
+    const items = {};
+    const setIds = new Set();
+    for (const id of ids) {
+      const it = p.items[id];
+      if (!it) continue;
+      const v = pick(it, STUDENT_FIELDS);
+      if (teacher || examples.has(id)) {
+        Object.assign(v, pick(it, ANSWER_FIELDS));
+        if (it.answer_figure) figures.push(it.answer_figure);
+      }
+      if (teacher && it.note) v.note = it.note;
+      if (it.figure) figures.push(it.figure);
+      setIds.add(it.set);
+      items[id] = v;
+    }
+    const body = {
+      version: 1, lesson: plan, unit: { id: unit.id, number: unit.number, title: unit.title, stop: unit.stop },
+      previous: idx > 0 ? p.lessons[idx - 1].id : null, next: idx + 1 < p.lessons.length ? p.lessons[idx + 1].id : null,
+      content, items,
+      sets: Object.fromEntries([...setIds].filter((x) => p.sets[x]).map((x) => [x, p.sets[x]])),
+      figures: Object.fromEntries([...new Set(figures)].filter((f) => p.figures[f]).map((f) => [f, p.figures[f]])),
+      macros: p.macros,
+      state: s?.state === 'done' ? 'done' : 'open',
+    };
+    if (teacher) Object.assign(body, { teacher: notes, reveal });
+    else Object.assign(body, { progress: s.progress, attempts: mine(me.id, l.id).filter((a) => !['checkpoint', 'month_test'].includes(a.kind)).map(brief) });
+    return { status: 200, body };
+  }
+
+  function revealOf(me, lessonId, itemId) {
+    const p = course();
+    const l = p.lessons.find((x) => x.id === lessonId);
+    if (!l) return { status: 404, code: 'not_found' };
+    const s = standing(me).lessons.get(l.id);
+    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    const help = (l.reveal || {})[itemId];
+    const it = p.items[itemId];
+    if (!help || !it) return { status: 404, code: 'not_found' };
+    return { status: 200, body: { item: itemId, hint: help.hint ?? null, solution: help.solution || [], ...pick(it, ANSWER_FIELDS), answer: it.answer ?? '', answer_figure_svg: it.answer_figure ? p.figures[it.answer_figure] ?? null : null } };
+  }
+
+  // --- Attempts --------------------------------------------------------
+  const blankState = () => ({ parts: [], tries: 0, result: null, final: false, marks: [], seconds: 0 });
+
+  function brief(a) {
+    return { id: a.id, kind: a.kind, place: a.place, started_at: a.started_at, finished_at: a.finished_at, final: a.items.filter((id) => a.state[id].final).length, items: a.items.length, correct: a.finished_at ? a.correct : null, total: a.finished_at ? a.total : null, percent: a.finished_at ? a.percent : null, passed: a.finished_at ? a.passed : null, late: a.late };
+  }
+
+  function view(a) {
+    const p = course();
+    const own = OWN_PACE.has(a.kind);
+    const figures = new Set();
+    const sets = new Set();
+    const items = a.items.map((id) => {
+      const it = p.items[id];
+      const x = a.state[id];
+      const iv = pick(it, STUDENT_FIELDS);
+      if ((own && (x.final || isSelf(it))) || (!own && a.finished_at)) {
+        Object.assign(iv, pick(it, ANSWER_FIELDS));
+        if (it.answer_figure) figures.add(it.answer_figure);
+      }
+      if (it.figure) figures.add(it.figure);
+      sets.add(it.set);
+      const tries_left = own && !x.final && !isSelf(it) ? TRIES - x.tries : !own && !a.finished_at ? 1 : 0;
+      return { item: iv, state: { parts: x.parts, tries: x.tries, tries_left, result: x.result, final: x.final, marks: x.marks, seconds: x.seconds } };
+    });
+    const due = a.due_id ? dues.get(a.due_id) : null;
+    return {
+      id: a.id, kind: a.kind, place: a.place, version: 1, own_pace: own, tries_per_item: own ? TRIES : 1,
+      pass_percent: a.pass != null ? percent(a.pass) : null, started_at: a.started_at,
+      time_limit_minutes: a.deadline_at ? Math.round((Date.parse(a.deadline_at) - Date.parse(a.started_at)) / 60000) : null,
+      deadline_at: a.deadline_at, finished_at: a.finished_at, late: a.late, due_at: due?.due_at ?? null,
+      result: a.finished_at ? { correct: a.correct, total: a.total, percent: a.percent, passed: a.passed } : null,
+      items,
+      sets: Object.fromEntries([...sets].filter((x) => p.sets[x]).map((x) => [x, p.sets[x]])),
+      figures: Object.fromEntries([...figures].filter((f) => p.figures[f]).map((f) => [f, p.figures[f]])),
+    };
+  }
+
+  /**
+   * Exercises a retake or extra practice may use: the lesson's free pool, the
+   * exercises of its sets the course names nowhere else (no practice list,
+   * worked example or "your turn" of any lesson, no checkpoint or month test).
+   */
+  function candidates(l) {
+    const p = course();
+    const reserved = new Set([
+      ...p.lessons.flatMap((x) => [...x.practice.warm_up, ...x.practice.classwork, ...x.practice.homework_core, ...x.practice.homework_extra, ...x.practice.level_check.items, ...x.steps.flatMap((st) => [...st.examples, ...st.try])]),
+      ...p.units.flatMap((u) => u.checkpoint.items),
+      ...p.tests.flatMap((t) => t.items),
+    ]);
+    return Object.values(p.items)
+      .filter((it) => it.lesson === l.id && !reserved.has(it.id) && !it.excluded && markable(it) && !isSelf(it))
+      .map((it) => it.id)
+      .sort();
+  }
+
+  function start(me, kind, place) {
+    if (me.kind !== 'student') return { status: 403, code: 'students_only' };
+    if (!KINDS.includes(kind)) return { status: 422, code: 'invalid_answer', fields: { kind: 'unknown kind' } };
+    const st = standing(me);
+    let items = [];
+    let pass = null;
+    let timed = false;
+    const lockOf = (lessonId) => {
+      const s = st.lessons.get(lessonId);
+      return { status: 403, code: s?.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    };
+    let lesson = null;
+    if (kind === 'checkpoint') {
+      const u = unitOf(place);
+      if (!u || !u.lessons.length) return { status: 404, code: 'not_found' };
+      if (!opened(st, u.lessons[u.lessons.length - 1])) return lockOf(u.lessons[u.lessons.length - 1]);
+      (items = u.checkpoint.items), (pass = u.checkpoint.pass), (timed = true);
+    } else if (kind === 'month_test') {
+      const t = testOf(place);
+      if (!t) return { status: 404, code: 'not_found' };
+      if (!opened(st, t.after_lesson)) return lockOf(t.after_lesson);
+      (items = t.items), (pass = t.pass), (timed = true);
+    } else {
+      lesson = lessonById(place);
+      if (!lesson) return { status: 404, code: 'not_found' };
+      if (!opened(st, place)) return lockOf(place);
+      const pr = lesson.practice;
+      items = { warm_up: pr.warm_up, classwork: pr.classwork, homework_core: pr.homework_core, homework_extra: pr.homework_extra, level_check: pr.level_check.items, extra_practice: [] }[kind];
+      if (kind === 'level_check') pass = pr.level_check.pass;
+    }
+    const open = mine(me.id, place, kind).find((a) => !a.finished_at);
+    if (open) return { status: 200, body: view(open) };
+    const seen = new Set(mine(me.id, place).flatMap((a) => a.items));
+    if (kind === 'level_check' && finished(mine(me.id, place, 'level_check')).length) {
+      // A retake: each exercise swapped for an unseen one of the same set and difficulty, when there is one.
+      const pool = candidates(lesson).filter((id) => !seen.has(id));
+      const taken = new Set();
+      items = items.map((id) => {
+        const it = itemOf(id);
+        const swap = pool.find((c) => !taken.has(c) && itemOf(c).set === it.set && itemOf(c).difficulty === it.difficulty) ?? pool.find((c) => !taken.has(c) && itemOf(c).set === it.set);
+        if (!swap) return id;
+        taken.add(swap);
+        return swap;
+      });
+    }
+    if (kind === 'extra_practice') {
+      const last = finished(mine(me.id, place, 'level_check')).pop();
+      const wrongSets = last ? [...new Set(last.items.filter((id) => last.state[id].result !== 'right').map((id) => itemOf(id).set))] : [];
+      if (!wrongSets.length) return { status: 409, code: 'no_extra_practice' };
+      const pool = candidates(lesson).filter((id) => !last.items.includes(id));
+      const ordered = [...pool.filter((id) => !seen.has(id)), ...pool.filter((id) => seen.has(id))];
+      for (const set of wrongSets) items.push(...ordered.filter((id) => itemOf(id).set === set).slice(0, 3));
+      items = items.slice(0, 10);
+      if (!items.length) return { status: 409, code: 'no_extra_practice' };
+    }
+    if (!items.length) return { status: 409, code: 'no_items' };
+    if (items.some((id) => !markable(itemOf(id)))) return { status: 409, code: 'not_markable' };
+    const due = [...dues.values()].find((d) => st.gids.includes(d.group_id) && d.kind === kind && d.place === place);
+    const now = Date.now();
+    const a = { id: uuid(), client_id: me.id, kind, place, items: [...items], state: Object.fromEntries(items.map((id) => [id, blankState()])), pass, started_at: new Date(now).toISOString(), deadline_at: timed ? new Date(now + timeLimit(items.length) * 60000).toISOString() : null, finished_at: null, late: false, correct: null, total: null, percent: null, passed: null, due_id: due?.id ?? null };
+    attempts.set(a.id, a);
+    return { status: 200, body: view(a) };
+  }
+
+  const markerDown = () => process.env.MOCK_MARKER === 'off';
+  const lessonOfAttempt = (a) => (['checkpoint', 'month_test'].includes(a.kind) ? null : a.place);
+
+  function logAnswer(a, cid, lessonId, itemId, kind, parts, result, marks) {
+    answers.push({ id: answerSeq++, client_id: cid, attempt_id: a?.id ?? null, lesson_id: lessonId, item_id: itemId, kind, parts, result, marks, fast: false, at: isoNow() });
+  }
+
+  function finish(a, login) {
+    a.finished_at = isoNow();
+    const counted = a.items.filter((id) => !isSelf(itemOf(id)));
+    a.total = counted.length;
+    a.correct = counted.filter((id) => a.state[id].result === 'right').length;
+    a.percent = a.total ? Math.round((100 * a.correct) / a.total) : 0;
+    if (!OWN_PACE.has(a.kind)) a.passed = a.correct >= (a.pass ?? 0) * a.total - 1e-9;
+    if (a.deadline_at && Date.parse(a.finished_at) > Date.parse(a.deadline_at)) a.late = true;
+    if (login && award) {
+      const first = finished(mine(a.client_id, a.place, a.kind)).length === 1;
+      if (first) award(login, { source_key: `foundation:${a.kind}:${a.place}`, title: 'Foundation practice', amount: (a.kind === 'month_test' ? 30 : 15) + a.correct + (a.kind === 'level_check' && a.passed ? 20 : 0), metrics: { right_answers: a.correct, finished: 1 } });
+    }
+  }
+
+  function check(me, a, itemId, body) {
+    if (!OWN_PACE.has(a.kind)) return { status: 409, code: 'not_own_pace' };
+    if (a.finished_at) return { status: 409, code: 'attempt_finished' };
+    if (!a.items.includes(itemId)) return { status: 404, code: 'not_found' };
+    const it = itemOf(itemId);
+    const x = a.state[itemId];
+    if (x.final) return { status: 409, code: 'item_final' };
+    if (isSelf(it)) return { status: 409, code: 'self_item' };
+    const bad = badParts(it, body.parts);
+    if (bad) return bad;
+    if (markerDown()) return { status: 503, code: 'marker_unavailable' };
+    const m = marker.mark(it, body.parts);
+    Object.assign(x, { parts: body.parts, result: m.result, marks: m.parts });
+    if (m.result === 'wrong') x.tries++;
+    if (m.result === 'right' || x.tries >= TRIES) x.final = true;
+    logAnswer(a, me.id, lessonOfAttempt(a), itemId, a.kind, body.parts, m.result, m.parts);
+    if (a.items.every((id) => a.state[id].final)) finish(a, me.login);
+    return { status: 200, body: view(a) };
+  }
+
+  function selfCheck(me, a, itemId, body) {
+    if (!OWN_PACE.has(a.kind)) return { status: 409, code: 'not_own_pace' };
+    if (a.finished_at) return { status: 409, code: 'attempt_finished' };
+    if (!a.items.includes(itemId)) return { status: 404, code: 'not_found' };
+    if (!isSelf(itemOf(itemId))) return { status: 409, code: 'not_self_item' };
+    const x = a.state[itemId];
+    if (x.final) return { status: 409, code: 'item_final' };
+    if (typeof body.right !== 'boolean') return { status: 422, code: 'invalid_answer', fields: { right: 'say true or false' } };
+    Object.assign(x, { result: body.right ? 'right' : 'wrong', final: true });
+    logAnswer(a, me.id, lessonOfAttempt(a), itemId, 'self', [], x.result, []);
+    if (a.items.every((id) => a.state[id].final)) finish(a, me.login);
+    return { status: 200, body: view(a) };
+  }
+
+  function badParts(it, parts, blank = false) {
+    const want = it.input?.parts?.length ?? 0;
+    if (!Array.isArray(parts) || parts.length !== want) return { status: 422, code: 'invalid_answer', fields: { parts: `give ${want} part(s)` } };
+    for (const [i, p] of parts.entries()) {
+      if (typeof p !== 'string' || p.length > 200) return { status: 422, code: 'invalid_answer', fields: { [`parts.${i}`]: 'at most 200 characters' } };
+      if (!blank && !p.trim()) return { status: 422, code: 'invalid_answer', fields: { [`parts.${i}`]: 'type an answer' } };
+    }
+    return null;
+  }
+
+  function save(a, body) {
+    if (OWN_PACE.has(a.kind)) return { status: 409, code: 'not_a_test' };
+    if (a.finished_at) return { status: 409, code: 'attempt_finished' };
+    for (const [id, parts] of Object.entries(body.answers || {})) {
+      if (!a.items.includes(id)) return { status: 422, code: 'invalid_answer', fields: { [`answers.${id}`]: 'not in this test' } };
+      if (parts.length) {
+        const bad = badParts(itemOf(id), parts, true);
+        if (bad) return bad;
+      }
+      a.state[id].parts = parts;
+    }
+    for (const [id, s] of Object.entries(body.seconds || {})) {
+      if (!a.items.includes(id) || !Number.isInteger(s) || s < 0 || s > 21600) return { status: 422, code: 'invalid_answer', fields: { [`seconds.${id}`]: '0 to 21600' } };
+      a.state[id].seconds = s;
+    }
+    return null;
+  }
+
+  function submit(me, a, body) {
+    if (OWN_PACE.has(a.kind)) return { status: 409, code: 'not_a_test' };
+    if (a.finished_at) return { status: 200, body: view(a) };
+    const bad = save(a, body || {});
+    if (bad) return bad;
+    if (markerDown()) return { status: 503, code: 'marker_unavailable' };
+    for (const id of a.items) {
+      const x = a.state[id];
+      const it = itemOf(id);
+      if (isSelf(it)) Object.assign(x, { result: 'blank', final: true });
+      else if (!x.parts.length || x.parts.every((p) => !p.trim())) Object.assign(x, { result: 'blank', marks: [], final: true });
+      else {
+        const m = marker.mark(it, x.parts);
+        Object.assign(x, { result: m.result, marks: m.parts, final: true });
+      }
+      logAnswer(a, me.id, lessonOfAttempt(a), id, a.kind, x.parts, x.result, x.marks);
+    }
+    finish(a, me.login);
+    return { status: 200, body: view(a) };
+  }
+
+  function tryCheck(me, lessonId, itemId, body) {
+    const l = lessonById(lessonId);
+    if (!l) return { status: 404, code: 'not_found' };
+    const s = standing(me).lessons.get(l.id);
+    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    if (!l.steps.some((x) => x.try.includes(itemId))) return { status: 404, code: 'not_found' };
+    const it = itemOf(itemId);
+    if (!markable(it)) return { status: 409, code: 'not_markable' };
+    if (isSelf(it)) return { status: 409, code: 'self_item' };
+    const bad = badParts(it, body.parts);
+    if (bad) return bad;
+    if (markerDown()) return { status: 503, code: 'marker_unavailable' };
+    const m = marker.mark(it, body.parts);
+    if (me.kind === 'student') logAnswer(null, me.id, lessonId, itemId, 'try', body.parts, m.result, m.parts);
+    return { status: 200, body: { item: itemId, result: m.result, parts: m.parts } };
+  }
+
+  // --- Made-up classmates' work, so a teacher's table has something in it --
+  let matesMade = false;
+  function makeMates() {
+    if (matesMade) return;
+    matesMade = true;
+    const ls = lessonList();
+    roster.forEach(([cid], i) => {
+      const doneCount = [2, 1, 1, 0, 0][i] ?? 0;
+      const fill = (a, rightIf) => {
+        for (const [k, id] of a.items.entries()) {
+          const it = itemOf(id);
+          if (isSelf(it)) Object.assign(a.state[id], { result: 'right', final: true });
+          else {
+            const right = rightIf(k);
+            const parts = right ? marker.answerParts(it.answer_corrected || it.answer || '', it.input?.parts?.length ?? 1) : (it.input?.parts ?? [{}]).map(() => '0');
+            const m = marker.mark(it, parts);
+            Object.assign(a.state[id], { parts, result: m.result, marks: m.parts, tries: m.result === 'right' || !OWN_PACE.has(a.kind) ? 0 : 2, final: true, seconds: 40 + ((k * 17 + i * 11) % 90) });
+            answers.push({ id: answerSeq++, client_id: cid, attempt_id: a.id, lesson_id: a.place, item_id: id, kind: a.kind, parts, result: m.result, marks: m.parts, fast: false, at: a.started_at });
+          }
+        }
+      };
+      const make = (kind, l, rightIf, daysAgo) => {
+        const items = kind === 'level_check' ? l.practice.level_check.items : l.practice[kind];
+        if (!items.length) return;
+        const t = Date.now() - daysAgo * DAY;
+        const a = { id: uuid(), client_id: cid, kind, place: l.id, items: [...items], state: Object.fromEntries(items.map((id) => [id, blankState()])), pass: kind === 'level_check' ? l.practice.level_check.pass : null, started_at: new Date(t - 1800e3).toISOString(), deadline_at: null, finished_at: null, late: false, correct: null, total: null, percent: null, passed: null, due_id: null };
+        fill(a, rightIf);
+        attempts.set(a.id, a);
+        finish(a, null);
+        a.finished_at = new Date(t).toISOString();
+      };
+      ls.slice(0, doneCount).forEach((l, k) => {
+        make('homework_core', l, () => true, 6 - k * 2);
+        make('level_check', l, () => true, 5 - k * 2);
+      });
+      const next = ls[doneCount];
+      if (next && i % 2 === 1) {
+        make('classwork', next, (k) => k % 2 === 0, 1);
+        make('level_check', next, (k) => k === 0, 1);
+      }
+    });
+  }
+
+  // --- Teachers --------------------------------------------------------
+  function dueOut(d) {
+    const p = course();
+    const kindTitle = d.kind === 'homework_core' ? `Lesson ${lessonById(d.place)?.number} homework: ${lessonById(d.place)?.title}` : d.kind === 'checkpoint' ? `Stop ${unitOf(d.place)?.number} checkpoint` : `Month ${testOf(d.place)?.month} test`;
+    const students = rosterOf(d.group_id).map((s) => {
+      const fin = finished(mine(s.client_id, d.place, d.kind)).filter((a) => Date.parse(a.started_at) >= Date.parse(d.created_at) - DAY * 30)[0];
+      return { client_id: s.client_id, finished_at: fin?.finished_at ?? null, on_time: !!fin && Date.parse(fin.finished_at) <= Date.parse(d.due_at) };
+    });
+    void p;
+    return { id: d.id, kind: d.kind, place: d.place, title: kindTitle, due_at: d.due_at, teacher_id: d.teacher_id, done: students.filter((s) => s.finished_at).length, on_time: students.filter((s) => s.on_time).length, students };
+  }
+
+  function groupOut(gid) {
+    makeMates();
+    const p = course();
+    const students = rosterOf(gid).map((s) => {
+      const person = s.login ? people[s.login] : { kind: 'student', status: 'enrolled', id: s.client_id, groups: [groupById(gid)] };
+      const st = standing(person, s.client_id, [gid]);
+      const cell = (kind, place) => {
+        const fin = finished(mine(s.client_id, place, kind));
+        return { best: fin.length ? Math.max(...fin.map((a) => a.percent)) : null, passed: fin.some((a) => a.passed), tries: fin.length };
+      };
+      return {
+        client_id: s.client_id, first_name: s.first_name, last_name: s.last_name,
+        done_lessons: [...st.lessons.values()].filter((x) => x.done).length,
+        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock === 'previous_lesson' ? 'previous_lesson' : null, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
+        checkpoints: Object.fromEntries(p.units.map((u) => [u.id, cell('checkpoint', u.id)])),
+        tests: Object.fromEntries(p.tests.map((t) => [t.id, cell('month_test', t.id)])),
+      };
+    });
+    const g = groupById(gid);
+    return {
+      group: { id: gid, name: g.name }, version: 1, position: position(gid),
+      lessons: p.lessons.map((l) => ({ id: l.id, number: l.number, title: l.title, unit: l.unit, level_check_pass_percent: percent(l.practice.level_check.pass), homework_core: l.practice.homework_core.length })),
+      units: p.units.map((u) => ({ id: u.id, number: u.number, title: u.title, lessons: u.lessons, pass_percent: percent(u.checkpoint.pass) })),
+      tests: p.tests.map((t) => ({ id: t.id, month: t.month, after_lesson: t.after_lesson, pass_percent: percent(t.pass) })),
+      students,
+      due_dates: [...dues.values()].filter((d) => d.group_id === gid).sort((a, b) => a.due_at.localeCompare(b.due_at)).map(dueOut),
+    };
+  }
+
+  function studentWork(gid, cid) {
+    makeMates();
+    const s = rosterOf(gid).find((x) => x.client_id === cid);
+    if (!s) return { status: 404, code: 'not_found' };
+    const p = course();
+    const list = mine(cid).sort((a, b) => a.started_at.localeCompare(b.started_at));
+    const logged = answers.filter((x) => x.client_id === cid).slice(-500).reverse();
+    const ids = new Set([...list.flatMap((a) => a.items), ...logged.map((x) => x.item_id)]);
+    const items = {};
+    const sets = new Set();
+    const figures = new Set();
+    for (const id of ids) {
+      const it = p.items[id];
+      if (!it) continue;
+      items[id] = { ...pick(it, STUDENT_FIELDS), ...pick(it, ANSWER_FIELDS), ...(it.note ? { note: it.note } : {}) };
+      sets.add(it.set);
+      if (it.figure) figures.add(it.figure);
+      if (it.answer_figure) figures.add(it.answer_figure);
+    }
+    return {
+      status: 200,
+      body: {
+        student: { client_id: cid, first_name: s.first_name, last_name: s.last_name },
+        attempts: list.map((a) => ({ ...brief(a), version: 1, deadline_at: a.deadline_at, item_ids: a.items, states: Object.fromEntries(a.items.map((id) => { const x = a.state[id]; return [id, { ...x, tries_left: 0 }]; })) })),
+        answers: logged.map(({ client_id: _c, ...x }) => x),
+        items,
+        sets: Object.fromEntries([...sets].filter((x) => p.sets[x]).map((x) => [x, p.sets[x]])),
+        figures: Object.fromEntries([...figures].filter((f) => p.figures[f]).map((f) => [f, p.figures[f]])),
+      },
+    };
+  }
+
+  /** Answers the Foundation paths; false for any other. */
+  return function route(url, req, res, me, { json, err, body = {} }) {
+    const isTeacherGroup = /^\/v1\/teacher\/groups\/\d+\/foundation/.test(url);
+    if (!url.startsWith('/v1/me/foundation') && !url.startsWith('/v1/teacher/foundation') && !isTeacherGroup) return false;
+    if (process.env.MOCK_FOUNDATION === 'off') return err(res, 404, 'not_found', 'not found'), true;
+    const WORDS = { enrolled_only: 'this lesson is open to enrolled students only', lesson_locked: 'finish the lesson before, or wait for your group to reach it', marker_unavailable: 'marking is not available; try again later', not_found: 'not found' };
+    // An error with the fields that are wrong (the mock's err() takes headers, not fields).
+    const fail = (status, code, message, fields) => {
+      if (!fields) return err(res, status, code, message);
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { code, message, request_id: 'req_demo', fields } }));
+    };
+    const send = (r) => (r.status === 200 ? json(res, 200, r.body) : fail(r.status, r.code, WORDS[r.code] || r.code.replace(/_/g, ' '), r.fields));
+    const method = req.method;
+    let m;
+
+    // Teachers.
+    if ((m = url.match(/^\/v1\/teacher\/foundation\/lessons\/([^/]+)$/)) && method === 'GET') {
+      if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'only teachers see the teacher’s lesson'), true;
+      return send(lessonOut(me, decodeURIComponent(m[1]), true)), true;
+    }
+    if (url === '/v1/teacher/foundation/today' && method === 'GET') {
+      if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher'), true;
+      return json(res, 200, { date: schoolDay(), groups: groupsOf(me).map((g) => ({ group: { id: g.id, name: g.name }, position: position(g.id) })) }), true;
+    }
+    if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/foundation(\/position|\/students\/(\d+)|\/due-dates(?:\/([^/]+))?)?$/))) {
+      const gid = Number(m[1]);
+      if (!groupById(gid)) return err(res, 404, 'not_found', 'no such group'), true;
+      if (!teaches(me, gid)) return err(res, 403, 'forbidden', 'not your group'), true;
+      if (!isFoundationGroup(groupById(gid))) return err(res, 409, 'not_foundation_group', 'this group studies another course'), true;
+      const sub = m[2] || '';
+      if (!sub && method === 'GET') return json(res, 200, groupOut(gid)), true;
+      if (sub === '/position' && method === 'PUT') {
+        const n = body.lesson;
+        if (!Number.isInteger(n) || !lessonByNumber(n)) return fail(422, 'invalid_answer', 'not a lesson of the course', { lesson: 'not a lesson number of the course' }), true;
+        positions.set(gid, { lesson: n, since: schoolDay(), set_by: 'teacher', teacher_id: me.id, updated_at: isoNow(), held: 0 });
+        return json(res, 200, position(gid)), true;
+      }
+      if (m[3] && method === 'GET') return send(studentWork(gid, Number(m[3]))), true;
+      if (sub === '/due-dates' && method === 'POST') {
+        const ok = { homework_core: (x) => lessonById(x), checkpoint: (x) => unitOf(x), month_test: (x) => testOf(x) }[body.kind];
+        if (!ok) return fail(422, 'invalid_answer', 'unknown kind', { kind: 'homework_core, checkpoint or month_test' }), true;
+        if (!ok(body.place)) return fail(422, 'invalid_answer', 'no such place', { place: 'not in the course' }), true;
+        if (!body.due_at || !(Date.parse(body.due_at) > Date.now())) return fail(422, 'invalid_answer', 'the due date must be in the future', { due_at: 'must be in the future' }), true;
+        let d = [...dues.values()].find((x) => x.group_id === gid && x.kind === body.kind && x.place === body.place);
+        if (!d) (d = { id: `d0000000-0000-4000-8000-${String(dues.size + 1).padStart(12, '0')}`, group_id: gid, kind: body.kind, place: body.place, created_at: isoNow() }), dues.set(d.id, d);
+        Object.assign(d, { due_at: new Date(body.due_at).toISOString(), teacher_id: me.id });
+        const out = dueOut(d);
+        for (const s of rosterOf(gid)) if (s.login && notify) notify(s.login, { kind: 'assignment', title: `Due: ${out.title}`, body: `${groupById(gid).name}. Due ${new Date(Date.parse(d.due_at) + 5 * 3600e3).toUTCString().slice(5, 22)}`, link: '/foundation' });
+        return json(res, 200, out), true;
+      }
+      if (m[4] && method === 'DELETE') {
+        const d = dues.get(m[4]);
+        if (!d || d.group_id !== gid) return err(res, 404, 'not_found', 'no such due date'), true;
+        dues.delete(d.id);
+        return json(res, 204), true;
+      }
+      return err(res, 405, 'method_not_allowed', method), true;
+    }
+
+    // Students. The student paths keep out registered students without a phone, as the API's RequireContent.
+    if (me.kind === 'student' && me.status === 'registered' && !me.phone) return err(res, 403, 'phone_required', 'prove a phone number first'), true;
+    if (url === '/v1/me/foundation' && method === 'GET') return json(res, 200, map(me)), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)$/)) && method === 'GET') return send(lessonOut(me, decodeURIComponent(m[1]), false)), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/items\/([^/]+)\/reveal$/)) && method === 'GET') return send(revealOf(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]))), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/items\/([^/]+)\/check$/)) && method === 'POST') return send(tryCheck(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]), body)), true;
+    if (url === '/v1/me/foundation/preview' && method === 'POST') {
+      const kinds = ['number', 'expression', 'solutions', 'interval', 'pairs', 'values', 'line', 'points', 'sign', 'yesno'];
+      if (!kinds.includes(body.kind) || typeof body.text !== 'string' || body.text.length > 200) return fail(422, 'invalid_answer', 'unknown kind or too long', { kind: 'unknown' }), true;
+      if (markerDown()) return err(res, 503, 'marker_unavailable', 'marking is not available'), true;
+      return json(res, 200, marker.read(body.kind, body.text)), true;
+    }
+    if (url === '/v1/me/foundation/attempts' && method === 'POST') return send(start(me, body.kind, body.place)), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/attempts\/([^/]+)(\/items\/([^/]+)\/(check|self)|\/answers|\/submit)?$/))) {
+      if (me.kind !== 'student') return err(res, 403, 'students_only', 'only students practise'), true;
+      const a = attempts.get(m[1]);
+      if (!a || a.client_id !== me.id) return err(res, 404, 'not_found', 'no such attempt'), true;
+      if (!m[2] && method === 'GET') return json(res, 200, view(a)), true;
+      if (m[4] === 'check' && method === 'POST') return send(check(me, a, decodeURIComponent(m[3]), body)), true;
+      if (m[4] === 'self' && method === 'POST') return send(selfCheck(me, a, decodeURIComponent(m[3]), body)), true;
+      if (m[2] === '/answers' && method === 'PUT') {
+        const bad = save(a, body);
+        return send(bad || { status: 200, body: view(a) }), true;
+      }
+      if (m[2] === '/submit' && method === 'POST') return send(submit(me, a, body)), true;
+    }
+    return err(res, 404, 'not_found', 'not found'), true;
+  };
 };
