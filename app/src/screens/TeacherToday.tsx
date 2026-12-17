@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { useOpenSession, useTeacherLessons, type TeacherLesson } from '@/api/attendance';
 import { describeError } from '@/api/errors';
+import { useFoundationToday, type Position } from '@/api/foundation';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/Notice';
@@ -12,6 +13,7 @@ import { useNow } from '@/lib/clock';
 import { parseClassName, roomNumber, teacherTitle } from '@/lib/groups';
 import { addDays, formatDate, schoolClock, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
+import { TodayLesson } from '@/screens/foundation/TeacherFoundation';
 
 // The server keeps lesson days from 7 days back to 14 ahead.
 const MIN_OFFSET = -7;
@@ -48,6 +50,9 @@ export function TeacherToday() {
   const lessons = useTeacherLessons(date, offset === 0);
   const open = useOpenSession();
   const relative = relativeDay(offset);
+  // Foundation groups with a lesson today, and the lesson they are on (spec 41.9). Nothing while the course is off.
+  const foundation = useFoundationToday(offset === 0);
+  const positions = new Map<number, Position>(offset === 0 && foundation.isSuccess ? foundation.data.groups.map((g) => [g.group.id, g.position]) : []);
 
   function start(lesson: TeacherLesson) {
     setStartError(null);
@@ -107,6 +112,7 @@ export function TeacherToday() {
                 starting={open.isPending && open.variables?.group_id === lesson.group_id}
                 error={startError?.groupId === lesson.group_id ? startError.message : null}
                 onStart={() => start(lesson)}
+                foundation={positions.get(lesson.group_id) ?? null}
               />
             </li>
           ))}
@@ -136,7 +142,7 @@ function NowMarker({ now }: { now: number }) {
 
 const DOT: Record<Phase, string> = { open: 'bg-accent', startable: 'bg-accent', finished: 'bg-fill-good', missed: 'bg-watch', upcoming: 'bg-line-strong', disabled: 'bg-line-strong' };
 
-function Stop({ lesson, phase, last, starting, error, onStart }: { lesson: TeacherLesson; phase: Phase; last: boolean; starting: boolean; error: string | null; onStart: () => void }) {
+function Stop({ lesson, phase, last, starting, error, onStart, foundation }: { lesson: TeacherLesson; phase: Phase; last: boolean; starting: boolean; error: string | null; onStart: () => void; foundation: Position | null }) {
   const name = parseClassName(lesson.group_name, lesson.discipline);
   const title = teacherTitle(name);
   const status: Partial<Record<Phase, { text: string; tone: string }>> = {
@@ -149,7 +155,7 @@ function Stop({ lesson, phase, last, starting, error, onStart }: { lesson: Teach
   const s = status[phase];
   const sessionLink = lesson.session ? `/attendance/${lesson.session.id}` : null;
   const body = (
-    <div className={`flex flex-1 flex-col gap-1.5 ${last ? '' : 'pb-8'}`}>
+    <div className={`flex flex-1 flex-col gap-1.5 ${last || foundation ? '' : 'pb-8'}`}>
       <p className="t-title3 text-ink">{title}</p>
       <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
         <Meta icon={Users} text={String(lesson.students)} label={`${lesson.students} ${lesson.students === 1 ? 'student' : 'students'}`} />
@@ -179,16 +185,24 @@ function Stop({ lesson, phase, last, starting, error, onStart }: { lesson: Teach
         <span className={`mt-1.5 size-[11px] rounded-full ${DOT[phase]}`} />
         {!last && <span className="mt-1 w-[1.5px] flex-1 bg-line" />}
       </div>
-      {phase === 'finished' && sessionLink ? (
-        <Link to={sessionLink} className="flex flex-1 pl-2.5 active:opacity-60" aria-label={`${title}, done. Shows the marks; you can correct them for 24 hours`}>
-          {body}
-          <span className="pt-1">
-            <Icon as={ChevronRight} size={18} className="text-ink-3" />
-          </span>
-        </Link>
-      ) : (
-        <div className="flex flex-1 pl-2.5">{body}</div>
-      )}
+      <div className={`flex min-w-0 flex-1 flex-col ${foundation && !last ? 'pb-8' : ''}`}>
+        {phase === 'finished' && sessionLink ? (
+          <Link to={sessionLink} className="flex flex-1 pl-2.5 active:opacity-60" aria-label={`${title}, done. Shows the marks; you can correct them for 24 hours`}>
+            {body}
+            <span className="pt-1">
+              <Icon as={ChevronRight} size={18} className="text-ink-3" />
+            </span>
+          </Link>
+        ) : (
+          <div className="flex flex-1 pl-2.5">{body}</div>
+        )}
+        {/* The Foundation lesson sits under the stop, outside its link: it has its own link and buttons. */}
+        {foundation && (
+          <div className="mt-2.5 pl-2.5">
+            <TodayLesson groupId={lesson.group_id} position={foundation} compact />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -17,7 +17,8 @@ const people = {
     ] },
   'temp.student': { kind: 'student', id: 1002, first_name: 'Temur', last_name: 'Rashidov', username: null, must_change_password: true, groups: [] },
   'demo.teacher': { kind: 'teacher', id: 77, first_name: 'Nodira', last_name: 'Aliyeva', username: 'demo.teacher', must_change_password: false,
-    groups: [{ id: 502, name: 'MS NODIRA PRE SAT ENGLISH 14:00 MWF', discipline: 'PRE SAT ENGLISH', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['mon', 'wed', 'fri'], '14:00', '15:30', '7', ['NODIRA ALIYEVA'])] },
+    groups: [{ id: 501, name: 'MR SARVAR FOUND MATH 17:00 TTS', discipline: 'FOUNDATION MATH', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['tue', 'thu', 'sat'], '17:00', '18:30', 'ROOM 11', ['SARVAR KARIMOV', 'NODIRA ALIYEVA'])] },
+      { id: 502, name: 'MS NODIRA PRE SAT ENGLISH 14:00 MWF', discipline: 'PRE SAT ENGLISH', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['mon', 'wed', 'fri'], '14:00', '15:30', '7', ['NODIRA ALIYEVA'])] },
       { id: 504, name: 'MS NODIRA IV ALI VALIYEV 12:00 TT', discipline: 'PRE SAT ENGLISH', learning_type: 'INDIVIDUAL', office: 'NOVZA', session: null, schedule: [sched(['tue', 'thu'], '12:00', '13:00', '4', ['NODIRA ALIYEVA'])] },
       { id: 505, name: 'MS NODIRA DEMO OPEN ALL DAY', discipline: 'SAT PRACTICE', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], '00:00', '23:59', '1', ['NODIRA ALIYEVA'])] }] },
 };
@@ -171,6 +172,7 @@ function lessonsFor(date) {
   return [
     { group_id: 502, group_name: 'MS NODIRA PRE SAT ENGLISH 14:00 MWF', discipline: 'PRE SAT ENGLISH', office: 'NOVZA', classroom: '7', begin_time: '14:00', end_time: '15:30', starts_at: `${date}T14:00:00+05:00`, ends_at: `${date}T15:30:00+05:00`, students: 5, attendance_enabled: true, learning_type: 'GROUP', session: [...sessions.values()].filter((x) => x.group_id === 502 && x.date === date).map((x) => ({ id: x.id, status: x.status }))[0] || null },
     { group_id: 505, group_name: 'MS NODIRA DEMO OPEN ALL DAY', discipline: 'SAT PRACTICE', office: 'NOVZA', classroom: '1', begin_time: '00:00', end_time: '23:59', starts_at: `${date}T00:00:00+05:00`, ends_at: `${date}T23:59:00+05:00`, students: 5, attendance_enabled: true, learning_type: 'GROUP', session: [...sessions.values()].filter((x) => x.group_id === 505 && x.date === date).map((x) => ({ id: x.id, status: x.status }))[0] || null },
+    { group_id: 501, group_name: 'MR SARVAR FOUND MATH 17:00 TTS', discipline: 'FOUNDATION MATH', office: 'NOVZA', classroom: 'ROOM 11', begin_time: '17:00', end_time: '18:30', starts_at: `${date}T17:00:00+05:00`, ends_at: `${date}T18:30:00+05:00`, students: 6, attendance_enabled: true, learning_type: 'GROUP', session: [...sessions.values()].filter((x) => x.group_id === 501 && x.date === date).map((x) => ({ id: x.id, status: x.status }))[0] || null },
     { group_id: 504, group_name: 'MS NODIRA IV ALI VALIYEV 12:00 TT', discipline: 'PRE SAT ENGLISH', office: 'NOVZA', classroom: '4', begin_time: '12:00', end_time: '13:00', starts_at: `${date}T12:00:00+05:00`, ends_at: `${date}T13:00:00+05:00`, students: 1, attendance_enabled: false, learning_type: 'INDIVIDUAL', session: null },
   ];
 }
@@ -271,7 +273,7 @@ const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
-const foundationApi = require('./foundation.cjs'); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE
+const foundationApi = require('./foundation.cjs')({ people, roster, award: gamification.award, notify: (...a) => shared.notify?.(...a) }); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE; practice marked by mock/foundation-marker.cjs
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
@@ -402,7 +404,7 @@ http.createServer(async (req, res) => {
     if (roomApi.route(url, req, res, json, err, login, body, gamification.figuresOf(login))) return;
   }
   if (universitiesApi.route(url, req, res, json, err, me)) return;
-  if (foundationApi(url, req, res, me, { json, err })) return;
+  if (foundationApi(url, req, res, me, { json, err, body })) return;
   // Onboarding and roadmaps.
   if (url === '/v1/me/onboarding' && req.method === 'GET') { const o = onboardings.get(me.login); return o ? json(res, 200, o) : err(res, 404, 'not_found', 'no onboarding yet'); }
   if (url === '/v1/me/onboarding' && req.method === 'POST') {

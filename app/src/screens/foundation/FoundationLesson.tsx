@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpenCheck, ClipboardCheck, Dumbbell, Flame, History, Lock, NotebookPen, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, History, Lock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
@@ -10,16 +10,18 @@ import { Rich, MathProvider } from '@/components/lesson/Math';
 import { Goals, Intro, LessonHead, Section, Summary, Vocabulary } from '@/components/lesson/Parts';
 import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
-import { Pill } from '@/components/ui';
 import { usePerson } from '@/lib/practice/hooks';
 import { useTitle } from '@/lib/title';
 
+import { LessonPractice } from './LessonPractice';
+
 // "/foundation/lessons/:lessonId": a Foundation lesson for a student, one
 // step at a time (spec 41.5). A sticky bar of the parts: Start (goals, why
-// it matters, words), each step, the summary, and practice (Phase 3 makes
-// practice work; its exercises are not shown before then, so the level check
-// stays unseen). The part open is in the address (?step=2), and the last one
-// is kept in this browser per lesson, so coming back offers to go on there.
+// it matters, words), each step ("your turn" exercises are checked here),
+// the summary, and practice (LessonPractice: warm-up, class work, the level
+// check, homework; each opens in FoundationRun). The part open is in the
+// address (?step=2), and the last one is kept in this browser per lesson, so
+// coming back offers to go on there.
 
 type Part = 'start' | 'summary' | 'practice' | `${number}`;
 
@@ -68,12 +70,14 @@ function LessonError({ err }: { err: unknown }) {
   const text =
     code === 'enrolled_only'
       ? 'This lesson opens for SATMAKON students. Free accounts read the first lessons of the course.'
-      : status === 404
+      : code === 'lesson_locked'
+        ? 'This lesson is locked. Finish the lesson before, or wait for your class to reach it.'
+        : status === 404
         ? 'This lesson isn’t here. It may have moved in the course.'
         : describeError(err);
   return (
     <div className="flex flex-col gap-3">
-      <Notice tone={code === 'enrolled_only' || status === 404 ? 'info' : 'error'} message={text} />
+      <Notice tone={code === 'enrolled_only' || code === 'lesson_locked' || status === 404 ? 'info' : 'error'} message={text} />
       <Link to="/foundation" className="t-subhead font-bold text-accent hover:underline">
         Back to the course
       </Link>
@@ -147,6 +151,11 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
       {part === 'start' && (
         <div className="flex flex-col gap-3.5">
           <LessonHead d={d} map={map}>
+            {d.state === 'done' && (
+              <p className="t-subhead mt-4 flex items-center gap-2 rounded-control bg-good-tint px-3.5 py-2.5 text-ink">
+                <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden="true" /> You have done this lesson.
+              </p>
+            )}
             {saved && offer && (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-accent-tint px-3.5 py-2.5">
                 <History size={17} className="shrink-0 text-accent" aria-hidden="true" />
@@ -178,7 +187,7 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
         </div>
       )}
 
-      {part === 'practice' && <Practice d={d} />}
+      {part === 'practice' && <LessonPractice d={d} />}
 
       <Footer prev={at > 0 ? parts[at - 1]! : null} next={at < parts.length - 1 ? parts[at + 1]! : null} label={label} go={go} nextLesson={part === 'summary' || part === 'practice' ? <NextLesson d={d} map={map} /> : null} />
     </div>
@@ -217,7 +226,7 @@ function NextLesson({ d, map }: { d: LessonDetail; map: FoundationMap | undefine
       <span className="min-w-0 flex-1">
         <span className="t-micro block text-ink-3">Next lesson{entry ? `, lesson ${entry.number}` : ''}</span>
         <span className="t-headline block truncate text-ink">{entry?.title ?? 'The next lesson'}</span>
-        {locked && <span className="t-footnote block text-ink-2">Opens for SATMAKON students</span>}
+        {locked && <span className="t-footnote block text-ink-2">{entry?.lock === 'enrolled_only' ? 'Opens for SATMAKON students' : 'Opens when this lesson is done, or when your class reaches it'}</span>}
       </span>
     </>
   );
@@ -227,37 +236,5 @@ function NextLesson({ d, map }: { d: LessonDetail; map: FoundationMap | undefine
     <Link to={`/foundation/lessons/${d.next}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3.5 transition-colors hover:bg-surface-2">
       {body}
     </Link>
-  );
-}
-
-/** Practice, shown as what is coming: how many exercises each part has, never the exercises themselves. */
-function Practice({ d }: { d: LessonDetail }) {
-  const p = d.lesson.practice;
-  const pass = Math.round(p.level_check.pass * 100);
-  const rows = [
-    { icon: Flame, title: 'Warm-up', detail: `${p.warm_up.length} questions from earlier lessons`, n: p.warm_up.length },
-    { icon: Dumbbell, title: 'Class work', detail: `${p.classwork.length} exercises, from easy to hard`, n: p.classwork.length },
-    { icon: ClipboardCheck, title: 'Level check', detail: `${p.level_check.items.length} questions, ${pass}% to pass`, n: p.level_check.items.length },
-    { icon: BookOpenCheck, title: 'Homework', detail: `${p.homework_core.length} exercises`, n: p.homework_core.length },
-    { icon: Plus, title: 'Extra homework', detail: `${p.homework_extra.length} harder exercises, if you want more`, n: p.homework_extra.length },
-  ].filter((r) => r.n > 0);
-  return (
-    <Section icon={NotebookPen} eyebrow="Practice" title="Practise what you learnt">
-      <p className="t-subhead mb-3.5 text-ink-2">Soon you’ll answer these in the app and see at once what’s right. A wrong answer in the level check will take you back to its step.</p>
-      <ul className="flex flex-col gap-2.5">
-        {rows.map((r) => (
-          <li key={r.title} className="flex items-center gap-3 rounded-control border border-line p-3.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
-              <r.icon size={18} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="t-headline block text-ink">{r.title}</span>
-              <span className="t-footnote block text-ink-2">{r.detail}</span>
-            </span>
-            <Pill tone="neutral">Opens soon</Pill>
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }

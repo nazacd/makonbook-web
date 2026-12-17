@@ -29,6 +29,7 @@ export function Navigator({
   onGo,
   onClose,
   footer,
+  review = true,
 }: {
   items: NavItem[];
   /** The question on screen, from 1. */
@@ -40,6 +41,8 @@ export function Navigator({
   onGo: (n: number) => void;
   onClose: () => void;
   footer: ReactNode;
+  /** Marks for review exist in this set (the Foundation course's runs have none): show their key. */
+  review?: boolean;
 }) {
   const dialog = useDialog<HTMLDivElement>(onClose);
   const scroller = useRef<HTMLDivElement>(null);
@@ -71,7 +74,7 @@ export function Navigator({
         <span aria-hidden="true" className="absolute -bottom-2 left-1/2 size-4 -translate-x-1/2 rotate-45 border-b border-r border-line bg-paper" />
         <div className="flex items-center gap-2 px-4 pt-4">
           <div className="min-w-0 flex-1">
-            <h2 className="t-headline text-ink">Questions</h2>
+            <h2 className="t-headline text-ink">{review ? 'Questions' : 'Exercises'}</h2>
             <p className="t-caption font-medium text-ink-2">
               {done} of {items.length} answered
             </p>
@@ -94,9 +97,11 @@ export function Navigator({
           ) : (
             <Key look={LOOK.answered}>Answered</Key>
           )}
-          <span className="flex items-center gap-1.5">
-            <Bookmark size={13} strokeWidth={2} fill="currentColor" aria-hidden="true" className="text-fill-watch" /> For review
-          </span>
+          {review && (
+            <span className="flex items-center gap-1.5">
+              <Bookmark size={13} strokeWidth={2} fill="currentColor" aria-hidden="true" className="text-fill-watch" /> For review
+            </span>
+          )}
         </p>
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
           {groups.map((g) => (

@@ -76,6 +76,8 @@ const FoundationMap = page(() => import('@/screens/foundation/FoundationMap'), '
 const FoundationLesson = page(() => import('@/screens/foundation/FoundationLesson'), 'FoundationLesson');
 const TeacherCurriculum = page(() => import('@/screens/foundation/TeacherCurriculum'), 'TeacherCurriculum');
 const TeacherFoundationLesson = page(() => import('@/screens/foundation/TeacherLesson'), 'TeacherLesson');
+const FoundationRun = page(() => import('@/screens/foundation/FoundationRun'), 'FoundationRun');
+const FoundationStudentWork = page(() => import('@/screens/foundation/StudentWork'), 'StudentWork');
 const AssessmentRun = page(() => import('@/screens/roadmap/AssessmentRun'), 'AssessmentRun');
 const GoogleCallback = page(() => import('@/screens/GoogleCallback'), 'GoogleCallback');
 const TelegramCallback = page(() => import('@/screens/TelegramCallback'), 'TelegramCallback');
@@ -140,6 +142,7 @@ export function App() {
                   <Route path="/dream" element={<DreamUniversity />} />
                   <Route path="/library/:id" element={<LibraryReader />} />
                   <Route path="/assessments/:id" element={<AssessmentRun />} />
+                  <Route path="/foundation/attempts/:id" element={<FoundationRun />} />
                   <Route path="/practice/run/:code" element={<PracticeRun />} />
                   <Route path="/words/study" element={<Study />} />
                   <Route path="/words/play/pairs" element={<Pairs />} />
@@ -223,6 +226,7 @@ export function App() {
                   <Route path="/foundation/lessons/:lessonId" element={<FoundationLesson />} />
                   <Route path="/teach/foundation" element={<TeacherCurriculum />} />
                   <Route path="/teach/foundation/lessons/:lessonId" element={<TeacherFoundationLesson />} />
+                  <Route path="/groups/:id/foundation/students/:clientId" element={<FoundationStudentWork />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/profile/username" element={<Username />} />
                   <Route path="/profile/password" element={<Password />} />

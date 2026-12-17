@@ -2,12 +2,13 @@ import { Check, ChevronsDown, Lightbulb, ListOrdered, Maximize2, PencilLine, X }
 import { createContext, use, useState, type ReactNode } from 'react';
 
 import { describeError } from '@/api/errors';
-import { useReveal, type Block, type ExampleLine, type FoundationItem, type LessonDetail, type SolutionLine } from '@/api/foundation';
+import { checkTry, isMarkerDown, useReveal, type Block, type ExampleLine, type FoundationItem, type LessonDetail, type SolutionLine, type TryResult } from '@/api/foundation';
 import { Spinner } from '@/components/Button';
 import { Pill } from '@/components/ui';
 import { useDialog } from '@/lib/dialog';
 import { inlineOnly } from '@/lib/lesson/tex';
 
+import { AnswerInput, blankParts, fieldsOf, filled, isSelfItem, MarkNote } from './AnswerInput';
 import { Chain, Paras, Rich } from './Math';
 
 // The blocks of a lesson's step (the curriculum's docs/lesson-format.md):
@@ -196,8 +197,10 @@ export function Task({ id, compact = false }: { id: string; compact?: boolean })
   );
 }
 
-export function Problem({ it }: { it: FoundationItem }) {
-  const { d } = useLessonCtx();
+/** An exercise's words, maths and figure. Outside a lesson (a practice run), pass the figures it came with. */
+export function Problem({ it, figures }: { it: FoundationItem; figures?: Record<string, string> }) {
+  const ctx = use(Ctx);
+  const figs = figures ?? ctx?.d.figures ?? {};
   return (
     <div className="lx-problem min-w-0">
       {it.text && (
@@ -210,7 +213,7 @@ export function Problem({ it }: { it: FoundationItem }) {
           <Rich text={it.problem} big />
         </p>
       )}
-      {it.figure && <SvgFigure svg={d.figures[it.figure]} alt="The exercise's figure" className="mt-2 max-w-[460px]" />}
+      {it.figure && <SvgFigure svg={figs[it.figure]} alt="The exercise's figure" className="mt-2 max-w-[460px]" />}
     </div>
   );
 }
@@ -361,7 +364,7 @@ function TryBlock({ b }: { b: Extract<Block, { type: 'try' }> }) {
       </div>
       {!teacher && (
         <p className="t-footnote flex items-center gap-2 text-ink-3 print:hidden">
-          <PencilLine size={14} className="shrink-0" aria-hidden="true" /> Work on paper for now. Soon you can type your answer here and the app checks it.
+          <PencilLine size={14} className="shrink-0" aria-hidden="true" /> Work on paper, then type your answer and press Check. Nothing here counts: try as many times as you like.
         </p>
       )}
     </Card>
@@ -385,6 +388,7 @@ function TryItem({ id, first }: { id: string; first: boolean }) {
     <div className={`flex flex-col gap-2.5 ${first ? '' : 'pt-4'} ${first ? 'pb-4' : ''}`}>
       <p className="t-footnote text-ink-3">{source}</p>
       <Task id={id} />
+      {!teacher && <TryAnswer lessonId={lessonId} it={it} />}
       {!teacher && (
         <div className="flex flex-wrap gap-2 print:hidden">
           <button type="button" onClick={() => toggle('hint')} aria-expanded={open.hint} className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-bold transition-colors ${open.hint ? 'border-watch/50 bg-watch-tint text-ink' : 'border-line-strong bg-surface text-ink hover:bg-surface-2'}`}>
@@ -426,6 +430,46 @@ function TryItem({ id, first }: { id: string; first: boolean }) {
           </AnswerBox>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Your turn": the answer field and Check, as many times as the student
+ * likes; nothing counts. A drawing or an explanation is compared with the
+ * solution instead.
+ */
+function TryAnswer({ lessonId, it }: { lessonId: string; it: FoundationItem }) {
+  const fields = fieldsOf(it);
+  const [parts, setParts] = useState(() => blankParts(it));
+  const [mark, setMark] = useState<TryResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (fields.length === 0) return null;
+  if (isSelfItem(it)) return <p className="t-footnote text-ink-2 print:hidden">Do this one on paper, then compare it with the solution.</p>;
+  const check = async () => {
+    if (!filled(parts) || checking) return;
+    setChecking(true);
+    setError(null);
+    try {
+      setMark(await checkTry(lessonId, it.id, parts));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2.5 rounded-control border border-line bg-surface px-3.5 py-3 print:hidden">
+      <AnswerInput parts={fields} form={it.form} value={parts} onChange={setParts} onEnter={() => void check()} name={`Your answer to exercise ${it.number}`} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => void check()} disabled={!filled(parts) || checking} className="lift inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-5 text-[14px] font-bold text-surface disabled:opacity-45">
+          {checking ? <Spinner className="size-4" /> : <Check size={16} strokeWidth={2.6} aria-hidden="true" />} Check
+        </button>
+        {!filled(parts) && <span className="t-footnote text-ink-3">{fields.length > 1 ? 'Fill in both fields to check.' : 'Type an answer to check it.'}</span>}
+      </div>
+      {error ? <p className="t-subhead rounded-control bg-watch-tint px-3.5 py-2.5 text-ink" role="alert">{isMarkerDown(error) ? 'Checking is not available right now. Try again in a minute.' : describeError(error)}</p> : null}
+      {mark && !error && <MarkNote result={mark.result} marks={mark.parts} parts={fields} mode="try" />}
     </div>
   );
 }

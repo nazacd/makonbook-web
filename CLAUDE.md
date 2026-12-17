@@ -195,20 +195,48 @@ The Foundation course (spec §41; `api/foundation.ts`): the new Foundation
 Math course, 36 lessons in 12 units (a university stop each), written in
 SATMAKON's private curriculum repository and served by the API while its
 `FOUNDATION_V2` is on; otherwise every call answers 404 and the app shows
-nothing of it (no card, no sidebar row, no error: `isAbsent`). Phase 2 is read
-only. Students: a card on Roadmaps (`screens/foundation/FoundationCard`), the
-map at `/foundation` (`FoundationMap`: months, stops with their lessons and
-checkpoint, month tests; checkpoints and tests "Coming later"; a free account
-opens 3 lessons, the rest `enrolled_only`) and the reader at
+nothing of it (no card, no sidebar row, no error: `isAbsent`). Students: a
+card on Roadmaps (`screens/foundation/FoundationCard`), the map at
+`/foundation` (`FoundationMap`: months, stops with their lessons and
+checkpoint, month tests; a lesson is done, open or locked: `previous_lesson`
+until the lesson before is done or the class reaches it, "Your class is on
+lesson N" from `group_lesson`; a free account opens 3 lessons, the rest
+`enrolled_only`; checkpoints and month tests start when the lesson they follow
+is open, timed, practice only) and the reader at
 `/foundation/lessons/:lessonId` (`FoundationLesson`: one part at a time under a
 sticky bar, Start, the steps, Summary, Practice; the part is `?step=` and the
 last one is kept as `mb.foundation.step.<person>.<lesson>` to offer going on;
-Practice lists only how many exercises each part has, never the exercises).
+`403 lesson_locked` says to finish the lesson before). Answers are typed in
+the curriculum's line syntax (its `docs/marking.md`) into
+`components/lesson/AnswerInput` (one field per `item.input.parts`, maths keys
+and the words "No solution", "All real numbers", "Infinitely many" by `kind`,
+`<` `>` `=` and yes/no as buttons, help by kind and `item.form`, a live preview
+from `POST …/preview` a moment after typing stops, quiet on 429/503 and paused
+for Retry-After after a 429 because previews share the marking limit with the
+checks); **the browser never marks**. "Your turn" in a step is checked any
+number of times (`checkTry`, `MarkNote`: right, not in the asked form, wrong,
+can't be read). Practice (`LessonPractice`: warm-up, class work, level check,
+more practice after a failed one, homework core and extra, with their status
+and due date) runs full screen at `/foundation/attempts/:id`
+(`FoundationRun`): own pace (two tries, form and unreadable use none, then the
+book's answer; `self` items are compared and "I got it"/"Not yet"; a summary)
+or a test (answers and seconds saved as you go, the countdown of
+`deadline_at` that never blocks a late hand-in, a confirm when blanks are
+left, then the result with each answer, "Back to step N" and More practice for
+a level check). Every call on an attempt answers the whole attempt, which
+replaces the cached one; `503 marker_unavailable` keeps what was typed.
 Teachers: the sidebar's Curriculum (`/teach/foundation`, shown only while the
-course loads) and the teacher's lesson (`TeacherLesson`: timing, board,
+course loads), the teacher's lesson (`TeacherLesson`: timing, board,
 questions per step, everything open, the practice lists with answers; it
-prints). The blocks are `components/lesson/Blocks` (text, list, rule, figure,
-example line by line, try with hint and solution from the reveal endpoint,
+prints), "Today: lesson N" with a one-tap change on Today
+(`TeacherFoundation`'s `TodayLesson`, `PUT …/foundation/position`), the
+group's Foundation tab (shown when `GET /v1/teacher/groups/{id}/foundation`
+answers: the lesson, students × lessons with checkpoints and month tests, the
+first column sticky and the table scrolling inside itself, due dates) and a
+student's work, read only, at `/groups/:id/foundation/students/:clientId`
+(`StudentWork`; no button there changes a student's work). The blocks are
+`components/lesson/Blocks` (text, list, rule, figure,
+example line by line, try with the answer field and hint and solution from the reveal endpoint,
 mistake; an unknown type draws nothing); `Parts` holds the head, goals, intro,
 words and summary. Maths there is **KaTeX** (`lib/lesson/tex.ts`,
 `components/lesson/Math`, loaded with the reader only; the SAT screens stay on
@@ -216,9 +244,13 @@ MathJax): `\hla`/`\hlb` become `\htmlClass{hl-a|hl-b}` (KaTeX `trust` for
 `\htmlClass` alone) coloured by `--color-hl-a`/`--color-hl-b`; a formula on
 its own wraps before each `=` (`splitChain`, the curriculum's `split_chain`).
 Figures are SVG text shown as `<img>` data URLs on a white card, never as
-markup. The mock (`mock/foundation.cjs`) makes a course up, or serves a real
-course package from outside the repo with `MOCK_FOUNDATION_PACKAGE=<file>`
-(`MOCK_FOUNDATION=off` plays the switch off); never commit lesson content.
+markup. The mock (`mock/foundation.cjs`) makes a course up with made-up
+practice (every answer kind), keeps attempts, positions and due dates in
+memory, marks with a small made-up reader (`mock/foundation-marker.cjs`; the
+real marker is the curriculum's), or serves a real course package from
+outside the repo with `MOCK_FOUNDATION_PACKAGE=<file>` (`MOCK_FOUNDATION=off`
+plays the switch off, `MOCK_MARKER=off` the marker down); never commit lesson
+content.
 
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same

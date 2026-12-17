@@ -20,9 +20,12 @@ import { useGroupPractice } from '@/lib/practice/summary';
 import { useTitle } from '@/lib/title';
 import { GroupPractice } from '@/screens/TeacherPractice';
 import { GroupVocab } from '@/screens/TeacherWords';
+import { GroupFoundationTab } from '@/screens/foundation/TeacherFoundation';
+import { useFoundationGroup } from '@/api/foundation';
 
-// The teacher's groups, and each group's hub: its students, assignments,
-// roadmap progress, mock tests, vocabulary and problem questions.
+// The teacher's groups, and each group's hub: its students, the Foundation
+// course (for a Foundation group), assignments, roadmap progress, mock
+// tests, vocabulary and problem questions.
 
 export function TeacherGroups() {
   useTitle('Groups');
@@ -62,9 +65,11 @@ export function TeacherGroups() {
   );
 }
 
-type Tab = 'students' | 'assignments' | 'roadmap' | 'tests' | 'vocab' | 'parked';
+type Tab = 'students' | 'foundation' | 'assignments' | 'roadmap' | 'tests' | 'vocab' | 'parked';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'students', label: 'Students' },
+  // Only for a group of the Foundation course (spec 41): shown once the API says it is one.
+  { value: 'foundation', label: 'Foundation' },
   { value: 'assignments', label: 'Assignments' },
   { value: 'roadmap', label: 'Roadmap' },
   { value: 'tests', label: 'Mock tests' },
@@ -76,7 +81,14 @@ export function GroupHub() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const group = useMe().data?.groups.find((g) => String(g.id) === id);
-  const tab = (TABS.find((t) => t.value === params.get('tab'))?.value ?? 'students') as Tab;
+  // A Foundation group answers; any other answers 409 not_foundation_group (or 404 while the course is off).
+  // The API decides; a group plainly of another subject or level isn't asked.
+  const name = group ? parseClassName(group.name, group.discipline) : null;
+  const maybeFoundation = !!name && name.subject !== 'English' && (name.level == null || name.level === 'foundation');
+  const foundation = useFoundationGroup(Number(id), maybeFoundation);
+  const tabs = TABS.filter((t) => t.value !== 'foundation' || foundation.isSuccess);
+  const asked = params.get('tab');
+  const tab = (tabs.find((t) => t.value === asked)?.value ?? (asked === 'foundation' && maybeFoundation && foundation.isPending ? 'foundation' : 'students')) as Tab;
   useTitle(group ? groupTitle(group) : 'Group');
   if (!group)
     return (
@@ -104,9 +116,10 @@ export function GroupHub() {
         </Link>
       </header>
       <div className="mb-5 max-w-full overflow-x-auto no-scrollbar">
-        <Segmented label="Group sections" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={TABS} />
+        <Segmented label="Group sections" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={tabs} />
       </div>
       {tab === 'students' && <Students groupId={group.id} />}
+      {tab === 'foundation' && <GroupFoundationTab groupId={group.id} />}
       {tab === 'assignments' && <GroupAssignments groupId={group.id} />}
       {tab === 'roadmap' && <RoadmapProgress groupId={group.id} />}
       {tab === 'tests' && <GroupPractice groupId={String(group.id)} />}
