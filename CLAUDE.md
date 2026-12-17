@@ -166,7 +166,10 @@ choice on its own, for changing it later and for enrolled students; it saves
 the goals as they are with the new `university_id`. The dashboard's Your SAT
 card and the top of every roadmap map show the dream university), `RoadmapMap`
 (`/roadmaps/:id`: a night map scrolled bottom to top, laid out by
-`journey.ts`; `Medallion` draws a stop from `stop.logo_url`, else the
+`journey.ts` and drawn by `JourneyMap` (`Journey`: countries, walls with a
+gate, the dotted path, the goal, lessons done at the top, Continue at the
+bottom; `StopNode`, `TestNode`), which the Foundation course's map shares;
+`Medallion` draws a stop from `stop.logo_url`, else the
 university's initials; `flags.tsx` wraps flag-icons), `RoadmapUnit` (a stop's
 lessons on a timeline), `RoadmapLesson` (objectives, notes, worked examples,
 common mistakes, then the level check and the homework sets: a level check
@@ -195,10 +198,23 @@ The Foundation course (spec §41; `api/foundation.ts`): the new Foundation
 Math course, 36 lessons in 12 units (a university stop each), written in
 SATMAKON's private curriculum repository and served by the API while its
 `FOUNDATION_V2` is on; otherwise every call answers 404 and the app shows
-nothing of it (no card, no sidebar row, no error: `isAbsent`). Students: a
-card on Roadmaps (`screens/foundation/FoundationCard`), the map at
-`/foundation` (`FoundationMap`: months, stops with their lessons and
-checkpoint, month tests; a lesson is done, open or locked: `previous_lesson`
+nothing of it (no card, no sidebar row, no error: `isAbsent`). It **replaces
+the old `math-foundation` roadmap** (spec 41.5): while it is live the API
+leaves that roadmap out of every list and answers 404 for its pages (the
+phone too), and `GET /v1/me/foundation` says whether the course is the
+student's (`yours`: a Foundation group, or Foundation Math chosen in
+onboarding; `group_name`). Students: its card on Roadmaps and the
+dashboard's Roadmap widget in the old card's look (`screens/roadmap/courses.ts`:
+`useCourses`, `summarize`), the old roadmap's pages redirect to `/foundation`
+(`OldFoundationGate`), onboarding lands there; the map at
+`/foundation` (`FoundationMap`, in the roadmaps' `JourneyMap` layout: the
+route's countries, the stops with their logos, number and checkpoint badge,
+each month's test on the path after its last stop, a modal to start it, "Your
+class is on lesson N" and the free limit as chips, Continue to the next open
+lesson; teachers see it without progress), a stop at
+`/foundation/stops/:unitId` (`FoundationStop`, laid out like `RoadmapUnit`:
+its lessons on a timeline, its checkpoint and month test as `route.tsx`'s
+`TestRow`); a lesson is done, open or locked: `previous_lesson`
 until the lesson before is done or the class reaches it, "Your class is on
 lesson N" from `group_lesson`; a free account opens 3 lessons, the rest
 `enrolled_only`; checkpoints and month tests start when the lesson they follow
@@ -226,13 +242,16 @@ left, then the result with each answer, "Back to step N" and More practice for
 a level check). Every call on an attempt answers the whole attempt, which
 replaces the cached one; `503 marker_unavailable` keeps what was typed.
 Teachers: the sidebar's Curriculum (`/teach/foundation`, shown only while the
-course loads), the teacher's lesson (`TeacherLesson`: timing, board,
+course loads, with a link to the students' map), the teacher's lesson (`TeacherLesson`: timing, board,
 questions per step, everything open, the practice lists with answers; it
 prints), "Today: lesson N" with a one-tap change on Today
 (`TeacherFoundation`'s `TodayLesson`, `PUT …/foundation/position`), the
 group's Foundation tab (shown when `GET /v1/teacher/groups/{id}/foundation`
 answers: the lesson, students × lessons with checkpoints and month tests, the
-first column sticky and the table scrolling inside itself, due dates) and a
+first column sticky and the table scrolling inside itself, due dates; a
+Foundation group's Students tab counts the course's lessons and its old
+Roadmap tab is gone; New assignment no longer offers the old course and
+points such a group to its Foundation tab) and a
 student's work, read only, at `/groups/:id/foundation/students/:clientId`
 (`StudentWork`; no button there changes a student's work). The blocks are
 `components/lesson/Blocks` (text, list, rule, figure,

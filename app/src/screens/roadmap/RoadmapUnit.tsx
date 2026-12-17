@@ -9,12 +9,21 @@ import { Pill, Progress } from '@/components/ui';
 import { useTitle } from '@/lib/title';
 
 import { Flag } from './flags';
-import { Medallion } from './RoadmapMap';
+import { Medallion } from './JourneyMap';
+import { OldFoundationGate } from './OldFoundation';
 
 // A stop on the journey (a unit): its university and the lessons there, in
 // order, each with its level check and homework progress.
 export function RoadmapUnit() {
   const { id = '', unitId = '' } = useParams();
+  return (
+    <OldFoundationGate id={id}>
+      <UnitPage id={id} unitId={unitId} />
+    </OldFoundationGate>
+  );
+}
+
+function UnitPage({ id, unitId }: { id: string; unitId: string }) {
   const roadmap = useRoadmap(id);
   const r = roadmap.data;
   const unit = r?.units.find((u) => u.id === unitId);

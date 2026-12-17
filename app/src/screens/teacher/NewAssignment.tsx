@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { drawQuestions, useCreateAssignment, useTeacherCurriculum, useTeacherTaxonomy, type AssignmentKind, type AssignmentQuestion, type CurriculumCourse, type DrawInput, type ImageLinks, type Mix } from '@/api/assignments';
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
+import { OLD_FOUNDATION_ID, useFoundationMap } from '@/api/foundation';
 import { useMe } from '@/api/queries';
 import type { Group } from '@/api/types';
 import { fromLocalInput, KIND_COLOR, toLocalInput } from '@/components/assignments/format';
@@ -60,6 +61,8 @@ export function NewAssignment() {
   const [params] = useSearchParams();
   const groups = useMe().data?.groups ?? [];
   const curriculum = useTeacherCurriculum();
+  // While the new Foundation course is on, the old Foundation roadmap's lessons aren't offered (spec 41.5).
+  const foundationOn = useFoundationMap().isSuccess;
   const catalog = useCatalog();
   const create = useCreateAssignment();
   const [startedAt] = useState(() => Date.now());
@@ -89,7 +92,7 @@ export function NewAssignment() {
   const img = useRichImages(links);
 
   // The course picked, else the group's own, else the first.
-  const courses = curriculum.data ?? [];
+  const courses = (curriculum.data ?? []).filter((x) => !(foundationOn && x.id === OLD_FOUNDATION_ID));
   const groupCourse = courseOf(group);
   const course = pickedCourse ?? courses.find((x) => x.id === groupCourse)?.id ?? courses[0]?.id ?? null;
   const c = courses.find((x) => x.id === course);
@@ -241,6 +244,15 @@ export function NewAssignment() {
                 { value: 'custom', label: 'Pick skills' },
               ]}
             />
+          )}
+          {fromLesson && foundationOn && groupCourse === OLD_FOUNDATION_ID && group && (
+            <p className="t-subhead rounded-control bg-accent-tint px-3.5 py-3 text-ink">
+              This group studies the new Foundation Math course: its homework, checkpoints and month tests have due dates in the group’s{' '}
+              <Link to={`/groups/${group.id}?tab=foundation`} className="font-bold text-accent hover:underline">
+                Foundation tab
+              </Link>
+              . A lesson of another course can still be set here.
+            </p>
           )}
           {fromLesson ? (
             <LessonPicker courses={courses} loading={curriculum.isPending} error={curriculum.error} course={course} setCourse={(x) => (setCourse(x), setLessonId(null))} lessonId={lessonId} setLessonId={(x) => (setLessonId(x), setSetIndex(0))} groupCourse={groupCourse} />

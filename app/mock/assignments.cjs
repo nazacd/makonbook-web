@@ -7,7 +7,7 @@ const DAY = 86400e3;
 const iso = (t) => new Date(t).toISOString();
 
 module.exports = function assignments(ctx) {
-  const { people, roster, assessments, attempts, packages, courses, prog, findLesson, json, err, answerLog } = ctx;
+  const { people, roster, assessments, attempts, packages, courses, prog, findLesson, json, err, answerLog, hiddenCourse } = ctx;
 
   // A small made-up bank per subject: skills and difficulties to draw from.
   const SKILLS = {
@@ -207,7 +207,7 @@ module.exports = function assignments(ctx) {
   function groupRoadmap(gid) {
     const g = groupById(gid); const d = g.discipline.toUpperCase();
     const subj = /MATH/.test(d) ? 'math' : /ENG/.test(d) ? 'english' : null; const lvl = /FOUND/.test(d) ? 'foundation' : /PRE ?-?SAT/.test(d) ? 'pre-sat' : /ADV/.test(d) ? 'advanced' : subj ? 'foundation' : null;
-    const id = subj && lvl ? `${subj}-${lvl}` : null; const c = id && courses[id];
+    const id = subj && lvl ? `${subj}-${lvl}` : null; const c = id && !hiddenCourse(id) && courses[id];
     if (!c) return { courses: [], students: rosterOf(gid).map((s) => ({ client_id: s.client_id, first_name: s.first_name, last_name: s.last_name, courses: {} })) };
     const lessons = c.countries.flatMap((k) => k.units).map((uid) => c.units.find((u) => u.id === uid)).flatMap((u) => u.lessons.map((l) => ({ id: l.id, title: l.title, unit_id: u.id, unit_title: u.title, university: u.stop.university, homework_sets: l.homework.length, l })));
     const students = rosterOf(gid).map((s) => {
@@ -364,7 +364,7 @@ module.exports = function assignments(ctx) {
     }
     if (url === '/v1/teacher/questions') { const subject = q.get('subject'); const skill = (q.get('skill') || '').toLowerCase(); const diff = q.get('difficulty'); const text = (q.get('q') || '').toLowerCase(); const found = (bank[subject] || []).filter((x) => (!skill || x.skill.toLowerCase() === skill) && (!diff || x.difficulty === diff) && (!text || `${x.passage || ''} ${x.stem}`.toLowerCase().includes(text))); return json(res, 200, { total: found.length, questions: found.slice(0, 30).map((x) => ({ id: x.id, type: x.type, domain: x.domain, skill: x.skill, difficulty: x.difficulty, preview: `${x.passage ? x.passage + ' ' : ''}${x.stem}`.replace(/\\\(|\\\)|\*/g, '').slice(0, 140) })) }); }
     if (url === '/v1/teacher/taxonomy') { const subjects = {}; for (const s of ['math', 'english']) { const doms = new Map(); for (const [d, sk] of SKILLS[s]) { const qs = bank[s].filter((x) => x.skill === sk); const l = doms.get(d) || []; l.push({ skill: sk, easy: qs.filter((x) => x.difficulty === 'easy').length, medium: qs.filter((x) => x.difficulty === 'medium').length, hard: qs.filter((x) => x.difficulty === 'hard').length, total: qs.length }); doms.set(d, l); } subjects[s] = [...doms].map(([domain, skills]) => ({ domain, skills })); } return json(res, 200, { subjects }); }
-    if (url === '/v1/teacher/curriculum') { const order = ['math-foundation', 'math-pre-sat', 'math-advanced', 'english-foundation', 'english-pre-sat', 'english-advanced']; return json(res, 200, { courses: order.filter((id) => courses[id]).map((id) => { const c = courses[id]; return { id, subject: c.subject, level: c.level, title: `${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]} ${c.subject === 'math' ? 'Math' : 'English'}`, units: c.units.map((u) => ({ id: u.id, title: u.title, university: u.stop.university, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, skills: l.skills, level_check: l.level_check, homework: l.homework.map((h, i) => ({ index: i, title: h.title, difficulty: h.difficulty, questions: h.questions, skills: h.skills })) })) })) }; }) }); }
+    if (url === '/v1/teacher/curriculum') { const order = ['math-foundation', 'math-pre-sat', 'math-advanced', 'english-foundation', 'english-pre-sat', 'english-advanced']; return json(res, 200, { courses: order.filter((id) => courses[id] && !hiddenCourse(id)).map((id) => { const c = courses[id]; return { id, subject: c.subject, level: c.level, title: `${{ foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' }[c.level]} ${c.subject === 'math' ? 'Math' : 'English'}`, units: c.units.map((u) => ({ id: u.id, title: u.title, university: u.stop.university, lessons: u.lessons.map((l) => ({ id: l.id, title: l.title, skills: l.skills, level_check: l.level_check, homework: l.homework.map((h, i) => ({ index: i, title: h.title, difficulty: h.difficulty, questions: h.questions, skills: h.skills })) })) })) }; }) }); }
     if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/roadmap$/))) { const gid = Number(m[1]); if (!teaches(me, gid)) return err(res, 403, 'forbidden', 'not your group'); return json(res, 200, groupRoadmap(gid)); }
     return err(res, 404, 'not_found', 'no such route');
   };

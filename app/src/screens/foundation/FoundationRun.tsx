@@ -36,7 +36,7 @@ const errorText = (e: unknown) => (isMarkerDown(e) ? MARKER_DOWN : describeError
 function placeOf(a: Attempt, map: FoundationMap | undefined) {
   if (a.kind === 'checkpoint') {
     const u = map?.units.find((x) => x.id === a.place);
-    return { title: u ? `Stop ${u.number} checkpoint` : 'Stop checkpoint', sub: u?.stop.university ?? '', back: '/foundation', backLabel: 'Back to the course' };
+    return { title: u ? `Stop ${u.number} checkpoint` : 'Stop checkpoint', sub: u?.stop.university ?? '', back: u ? `/foundation/stops/${u.id}` : '/foundation', backLabel: u ? 'Back to the stop' : 'Back to the course' };
   }
   if (a.kind === 'month_test') {
     const t = map?.tests.find((x) => x.id === a.place);

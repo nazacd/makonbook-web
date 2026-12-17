@@ -21,7 +21,7 @@ import { useTitle } from '@/lib/title';
 import { GroupPractice } from '@/screens/TeacherPractice';
 import { GroupVocab } from '@/screens/TeacherWords';
 import { GroupFoundationTab } from '@/screens/foundation/TeacherFoundation';
-import { useFoundationGroup } from '@/api/foundation';
+import { OLD_FOUNDATION_ID, useFoundationGroup, type GroupFoundation } from '@/api/foundation';
 
 // The teacher's groups, and each group's hub: its students, the Foundation
 // course (for a Foundation group), assignments, roadmap progress, mock
@@ -86,7 +86,11 @@ export function GroupHub() {
   const name = group ? parseClassName(group.name, group.discipline) : null;
   const maybeFoundation = !!name && name.subject !== 'English' && (name.level == null || name.level === 'foundation');
   const foundation = useFoundationGroup(Number(id), maybeFoundation);
-  const tabs = TABS.filter((t) => t.value !== 'foundation' || foundation.isSuccess);
+  // A Foundation group follows the new course: the old Foundation roadmap's progress isn't shown (spec 41.5).
+  const replaced = foundation.isSuccess;
+  const roadmap = useGroupRoadmap(Number(id));
+  const oldOnly = replaced && !!roadmap.data && roadmap.data.courses.every((c) => c.id === OLD_FOUNDATION_ID);
+  const tabs = TABS.filter((t) => (t.value !== 'foundation' || replaced) && (t.value !== 'roadmap' || !oldOnly));
   const asked = params.get('tab');
   const tab = (tabs.find((t) => t.value === asked)?.value ?? (asked === 'foundation' && maybeFoundation && foundation.isPending ? 'foundation' : 'students')) as Tab;
   useTitle(group ? groupTitle(group) : 'Group');
@@ -118,10 +122,10 @@ export function GroupHub() {
       <div className="mb-5 max-w-full overflow-x-auto no-scrollbar">
         <Segmented label="Group sections" value={tab} onChange={(t) => setParams({ tab: t }, { replace: true })} options={tabs} />
       </div>
-      {tab === 'students' && <Students groupId={group.id} />}
+      {tab === 'students' && <Students groupId={group.id} foundation={replaced ? foundation.data : null} />}
       {tab === 'foundation' && <GroupFoundationTab groupId={group.id} />}
       {tab === 'assignments' && <GroupAssignments groupId={group.id} />}
-      {tab === 'roadmap' && <RoadmapProgress groupId={group.id} />}
+      {tab === 'roadmap' && <RoadmapProgress groupId={group.id} hideOldFoundation={replaced} />}
       {tab === 'tests' && <GroupPractice groupId={String(group.id)} />}
       {tab === 'vocab' && <GroupVocab groupId={String(group.id)} />}
       {tab === 'parked' && (
@@ -133,15 +137,20 @@ export function GroupHub() {
   );
 }
 
-// Every student at a glance: the latest mock, and how far along the roadmap.
-function Students({ groupId }: { groupId: number }) {
+// Every student at a glance: the latest mock, and how far along the roadmap
+// (a Foundation group's: the new course's lessons done).
+function Students({ groupId, foundation }: { groupId: number; foundation: GroupFoundation | null }) {
   const practice = useGroupPractice(String(groupId));
   const roadmap = useGroupRoadmap(groupId);
   if (practice.isPending) return <Skeleton height={240} radius={16} />;
   if (practice.isError) return <Notice tone="error" message={describeError(practice.error)} />;
   const students = practice.data ?? [];
   if (students.length === 0) return <EmptyState icon={Users} title="No students yet" message="Students show up here once the office adds them to this group." />;
-  const progress = new Map((roadmap.data?.students ?? []).map((s) => [s.client_id, Object.values(s.courses)[0]]));
+  const progress = new Map<number, { lessons_done: number; lessons_total: number } | undefined>(
+    foundation
+      ? foundation.students.map((s) => [s.client_id, { lessons_done: s.done_lessons, lessons_total: foundation.lessons.length }])
+      : (roadmap.data?.students ?? []).map((s) => [s.client_id, Object.values(s.courses)[0]]),
+  );
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
       {students.map((s) => {
@@ -160,7 +169,7 @@ function Students({ groupId }: { groupId: number }) {
             </span>
             <span className="w-44">
               <span className="t-caption flex justify-between font-normal text-ink-3">
-                <span>Roadmap</span>
+                <span>{foundation ? 'Foundation' : 'Roadmap'}</span>
                 {p && (
                   <span className="tabular">
                     {p.lessons_done}/{p.lessons_total}
@@ -193,12 +202,13 @@ function GroupAssignments({ groupId }: { groupId: number }) {
 }
 
 // Students × lessons: who passed what, and where each one stands now.
-function RoadmapProgress({ groupId }: { groupId: number }) {
+function RoadmapProgress({ groupId, hideOldFoundation }: { groupId: number; hideOldFoundation: boolean }) {
   const q = useGroupRoadmap(groupId);
   const [courseIdx, setCourseIdx] = useState(0);
   if (q.isPending) return <Skeleton height={300} radius={16} />;
   if (q.isError) return <Notice tone="error" message={describeError(q.error)} />;
-  const data: GroupRoadmap = q.data;
+  // The old Foundation roadmap gives way to the group's Foundation tab.
+  const data: GroupRoadmap = hideOldFoundation ? { ...q.data, courses: q.data.courses.filter((c) => c.id !== OLD_FOUNDATION_ID) } : q.data;
   if (data.courses.length === 0) return <EmptyState icon={Users} title="No roadmap for this group" message="Its discipline doesn’t name a curriculum course, or the course isn’t loaded yet." />;
   const course = data.courses[Math.min(courseIdx, data.courses.length - 1)]!;
   // Units as column groups.

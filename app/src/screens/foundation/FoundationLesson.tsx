@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { lessonsById, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail } from '@/api/foundation';
+import { lessonOnMap, lessonsById, plainText, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail } from '@/api/foundation';
 import { Blocks, LessonProvider } from '@/components/lesson/Blocks';
 import { Rich, MathProvider } from '@/components/lesson/Math';
 import { Goals, Intro, LessonHead, Section, Summary, Vocabulary } from '@/components/lesson/Parts';
@@ -39,11 +39,13 @@ export function FoundationLesson() {
   const { lessonId = '' } = useParams();
   const lesson = useFoundationLesson(lessonId);
   const map = useFoundationMap();
+  // Back goes to the lesson's stop, as a roadmap lesson goes back to its unit.
+  const stop = lessonOnMap(map.data, lessonId);
   useTitle(lesson.data?.lesson.title ?? 'Lesson');
   return (
     <div className="mx-auto w-full max-w-[860px]">
-      <Link to="/foundation" className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" /> {map.data?.course.title ?? 'Foundation Math'}
+      <Link to={stop ? `/foundation/stops/${stop.unit.id}` : '/foundation'} className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+        <ArrowLeft size={16} aria-hidden="true" /> {stop ? plainText(stop.unit.title) : (map.data?.course.title ?? 'Foundation Math')}
       </Link>
       {lesson.isPending ? (
         <div className="flex flex-col gap-3">

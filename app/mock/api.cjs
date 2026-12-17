@@ -217,12 +217,20 @@ if (process.env.MOCK_CURRICULUM) {
   const dir = path.join(process.env.MOCK_CURRICULUM, 'logos');
   if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) { const m = f.match(/^(.+)\.(svg|png|webp)$/); if (m) logos.set(m[1], { type: m[2] === 'svg' ? 'image/svg+xml' : `image/${m[2]}`, data: fs.readFileSync(path.join(dir, f)) }); }
 }
+// Made-up logos for three of the made-up Foundation course's universities (mock/foundation.cjs): plain shapes and letters.
+const madeUpLogo = (fill, letters) => ({ type: 'image/svg+xml', data: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 4 L56 14 V34 C56 48 44 57 32 61 C20 57 8 48 8 34 V14 Z" fill="${fill}"/><text x="32" y="40" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="700" fill="#fff">${letters}</text></svg>`) });
+for (const [name, fill, letters] of [['Lakeside Institute of Numbers', '#1f5f99', 'LIN'], ['Steppe College of Science', '#b0761a', 'SCS'], ['Han River Institute of Mathematics', '#7a2a6e', 'HR']]) if (!logos.has(slug(name))) logos.set(slug(name), madeUpLogo(fill, letters));
 const LEVEL_LABEL = { foundation: 'Foundation', 'pre-sat': 'Pre-SAT', advanced: 'Advanced' };
 const progress = new Map(); // login -> Map(lessonId -> { best, passed, hw: Set })
 const onboardings = new Map(); // login -> answers
 const assessments = new Map(); // id -> { ...assessment, owner, key }
 const prog = (login, lid) => { if (!progress.has(login)) progress.set(login, new Map()); const m = progress.get(login); if (!m.has(lid)) m.set(lid, { best: null, passed: false, hw: new Set() }); return m.get(lid); };
-function roadmapIds(p) {
+// While the new Foundation course is on, the old math-foundation roadmap is hidden as the API hides it (spec 41.5):
+// not listed, not opened, left out of teachers' views; MOCK_FOUNDATION=off shows it as before.
+const hiddenCourse = (id) => id === 'math-foundation' && process.env.MOCK_FOUNDATION !== 'off';
+const roadmapIds = (p) => pickedIds(p).filter((id) => !hiddenCourse(id));
+/** The courses the person follows, the hidden one too (the Foundation course's `yours`). */
+function pickedIds(p) {
   if (p.kind !== 'student') return [];
   if (p.status === 'registered') { const o = onboardings.get(p.login); if (!o) return []; const lv = (sec, subj) => { const placed = o.placement?.[subj]; if (['foundation', 'pre-sat', 'advanced'].includes(placed)) return placed; const c = o.current; const v = !c ? null : c.total != null ? c.total / 2 : c[sec]; return v == null || v < 500 ? 'foundation' : v < 700 ? 'pre-sat' : 'advanced'; }; // the Level Check's placement first, else the section score (a total halved, unrounded): spec D35, 22.3
     return [...(o.focus !== 'english' ? [`math-${lv('math', 'math')}`] : []), ...(o.focus !== 'math' ? [`english-${lv('rw', 'english')}`] : [])]; }
@@ -265,7 +273,7 @@ const roomApi = require('./room.cjs');
 let ratingApi = () => false; // mock/rating.cjs, once people and the roster exist
 vocabSocial.init((l) => reviews.get(l) || []);
 const answerLog = new Map(); // login -> [{ question_id, assessment_id, correct, seconds, at }] (spec 22.8)
-const shared = { people, roster, assessments, attempts, packages, courses, prog, findLesson, assessmentOut, json, err, answerLog };
+const shared = { people, roster, assessments, attempts, packages, courses, prog, findLesson, assessmentOut, json, err, answerLog, hiddenCourse };
 ratingApi = require('./rating.cjs')({ people, roster });
 const assignmentsApi = require('./assignments.cjs')(shared);
 competitionsApi = require('./competitions.cjs')(shared);
@@ -273,7 +281,7 @@ const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
-const foundationApi = require('./foundation.cjs')({ people, roster, award: gamification.award, notify: (...a) => shared.notify?.(...a) }); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE; practice marked by mock/foundation-marker.cjs
+const foundationApi = require('./foundation.cjs')({ people, roster, award: gamification.award, notify: (...a) => shared.notify?.(...a), logoUrl, picked: pickedIds }); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE; practice marked by mock/foundation-marker.cjs
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);

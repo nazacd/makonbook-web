@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/States';
 import { Pill } from '@/components/ui';
 import { useTitle } from '@/lib/title';
 
+import { OldFoundationGate } from './OldFoundation';
+
 // A lesson: what you'll be able to do, the notes, worked examples, the
 // mistakes people make, then the level check (70 % to pass) and the
 // homework. The lesson is done once both are; the next one opens.
@@ -19,6 +21,14 @@ const NO_IMAGES = {};
 
 export function RoadmapLesson() {
   const { id = '', lessonId = '' } = useParams();
+  return (
+    <OldFoundationGate id={id}>
+      <LessonPage id={id} lessonId={lessonId} />
+    </OldFoundationGate>
+  );
+}
+
+function LessonPage({ id, lessonId }: { id: string; lessonId: string }) {
   const roadmap = useRoadmap(id);
   const lesson = useLesson(id, lessonId);
   useTitle(lesson.data?.lesson.title ?? 'Lesson');

@@ -3,22 +3,24 @@ import { Link } from 'react-router';
 
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import { useRoadmaps, type RoadmapSummary } from '@/api/roadmaps';
 import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
 import { PageHeader, Pill, Progress } from '@/components/ui';
 import { useTitle } from '@/lib/title';
-import { FoundationCard } from '@/screens/foundation/FoundationCard';
 
+import { summarize, useCourses, type CourseSummary } from './courses';
 import { Flagless } from './flags';
 
 // "/roadmaps": the student's journeys, one card per course. A free account
 // that hasn't done onboarding is offered it first; it builds their roadmap.
+// The new Foundation Math course takes the old Foundation roadmap's card
+// while it is on (courses.ts).
 export function Roadmaps() {
   useTitle('Roadmaps');
   const me = useMe().data;
   const needsOnboarding = me?.status === 'registered' && me.onboarded === false;
-  const list = useRoadmaps(!needsOnboarding);
+  const list = useCourses(!needsOnboarding);
+  const courses = list.data ?? [];
 
   if (needsOnboarding) return <Unlock />;
   return (
@@ -27,9 +29,8 @@ export function Roadmaps() {
         icon={Signpost}
         title="Your roadmaps"
         subtitle="Pick a course and continue the journey."
-        actions={list.data && list.data.length > 0 ? <Pill tone="primary">{list.data.length === 1 ? '1 roadmap' : `${list.data.length} roadmaps`}</Pill> : undefined}
+        actions={courses.length > 0 ? <Pill tone="primary">{courses.length === 1 ? '1 roadmap' : `${courses.length} roadmaps`}</Pill> : undefined}
       />
-      {me?.kind !== 'teacher' && <FoundationCard />}
       {list.isPending ? (
         <div className="grid gap-3.5 md:grid-cols-2">
           <Skeleton height={176} radius={16} />
@@ -37,7 +38,7 @@ export function Roadmaps() {
         </div>
       ) : list.isError ? (
         <Notice tone="error" message={describeError(list.error)} />
-      ) : list.data.length === 0 ? (
+      ) : courses.length === 0 ? (
         <div className="rounded-card border border-line bg-surface p-8 text-center">
           <Flagless />
           <p className="t-headline mt-3 text-ink">No roadmap yet</p>
@@ -47,12 +48,12 @@ export function Roadmaps() {
         </div>
       ) : (
         <div className="grid gap-3.5 md:grid-cols-2">
-          {list.data.map((r) => (
-            <RoadmapCard key={r.id} r={r} />
+          {courses.map((c) => (
+            <CourseCard key={c.id} c={summarize(c)} />
           ))}
         </div>
       )}
-      {me?.status === 'registered' && list.data && list.data.length > 0 && (
+      {me?.status === 'registered' && courses.length > 0 && (
         <p className="t-footnote mt-4 text-ink-3">
           Want a different level or subject?{' '}
           <Link to="/onboarding" className="font-bold text-accent hover:underline">
@@ -65,45 +66,45 @@ export function Roadmaps() {
   );
 }
 
-function RoadmapCard({ r }: { r: RoadmapSummary }) {
-  const pct = r.lessons_total ? Math.round((100 * r.lessons_done) / r.lessons_total) : 0;
+function CourseCard({ c }: { c: CourseSummary }) {
+  const pct = c.total ? Math.round((100 * c.done) / c.total) : 0;
   return (
-    <Link to={`/roadmaps/${r.id}`} className="group rounded-card border border-line bg-surface p-[18px] transition-colors hover:bg-surface-2">
+    <Link to={c.to} className="group min-w-0 rounded-card border border-line bg-surface p-[18px] transition-colors hover:bg-surface-2">
       <div className="flex items-start gap-3">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-accent-tint text-primary">
           <Signpost size={21} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="t-headline truncate text-ink">{r.title}</p>
-          <p className="t-footnote truncate text-ink-2">{r.group_name ?? 'Your personal roadmap'}</p>
+          <p className="t-headline truncate text-ink">{c.title}</p>
+          <p className="t-footnote truncate text-ink-2">{c.group ?? 'Your personal roadmap'}</p>
         </div>
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-tint text-primary transition-transform group-hover:translate-x-0.5">
           <ArrowRight size={17} aria-hidden="true" />
         </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <Pill tone="primary">{r.subject === 'math' ? 'Math' : 'English'}</Pill>
-        {r.free_units != null && <Pill tone="neutral">Free: first {r.free_units} stops</Pill>}
+        <Pill tone="primary">{c.subject === 'math' ? 'Math' : 'English'}</Pill>
+        {c.free && <Pill tone="neutral">{c.free}</Pill>}
       </div>
       <p className="t-footnote mt-3 flex items-center gap-1.5 text-ink-2">
-        {r.current ? (
+        {c.current ? (
           <>
             <MapPin size={14} className="shrink-0 text-primary" aria-hidden="true" />
-            Current stop: <span className="truncate font-semibold text-primary">{r.current.unit_title}</span>
+            Current stop: <span className="truncate font-semibold text-primary">{c.current.unit}</span>
           </>
         ) : (
           <>
-            <Check size={14} className="shrink-0 text-good" aria-hidden="true" /> {r.lessons_done === r.lessons_total ? 'Journey complete' : 'Enrol to continue the journey'}
+            <Check size={14} className="shrink-0 text-good" aria-hidden="true" /> {c.done === c.total ? 'Journey complete' : 'Enrol to continue the journey'}
           </>
         )}
       </p>
       <div className="mt-3 flex items-center justify-between text-[12.5px] text-ink-2">
         <span>
-          {r.lessons_done}/{r.lessons_total} lessons
+          {c.done}/{c.total} lessons
         </span>
         <span className="font-semibold">{pct}%</span>
       </div>
-      <Progress value={pct} className="mt-1.5" />
+      <Progress value={pct / 100} className="mt-1.5" />
     </Link>
   );
 }
@@ -137,9 +138,6 @@ function Unlock() {
       <Link to="/onboarding" className="lift mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-bold text-on-primary hover:bg-primary-hover">
         Start <ArrowRight size={17} aria-hidden="true" />
       </Link>
-      <div className="mt-6">
-        <FoundationCard />
-      </div>
     </div>
   );
 }

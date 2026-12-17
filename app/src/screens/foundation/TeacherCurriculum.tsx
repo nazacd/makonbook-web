@@ -1,4 +1,4 @@
-import { BookMarked, ChevronRight, Clock } from 'lucide-react';
+import { BookMarked, ChevronRight, Clock, Map as MapIcon } from 'lucide-react';
 import { Link, Navigate } from 'react-router';
 
 import { describeError } from '@/api/errors';
@@ -23,7 +23,18 @@ export function TeacherCurriculum() {
   const months = c ? [...new Set(c.units.map((u) => u.month))].sort((a, b) => a - b) : [];
   return (
     <div className="mx-auto w-full max-w-[1040px]">
-      <PageHeader icon={BookMarked} title="Curriculum" subtitle={c ? `${c.course.title}: every lesson with its timing, questions and answers.` : 'The lessons you teach, with their timing, questions and answers.'} />
+      <PageHeader
+        icon={BookMarked}
+        title="Curriculum"
+        subtitle={c ? `${c.course.title}: every lesson with its timing, questions and answers.` : 'The lessons you teach, with their timing, questions and answers.'}
+        actions={
+          c ? (
+            <Link to="/foundation" className="lift inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-[14px] font-bold text-ink hover:bg-surface-2">
+              <MapIcon size={16} aria-hidden="true" /> The students’ map
+            </Link>
+          ) : undefined
+        }
+      />
       {map.isPending ? (
         <div className="grid gap-3.5 md:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (

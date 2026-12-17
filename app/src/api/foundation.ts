@@ -66,6 +66,8 @@ export type StudentWork = Schemas['FoundationStudentWork'];
 
 /** The course's id in the API (the old roadmap is `math-foundation`). */
 export const FOUNDATION_ID = 'math-foundation-v2';
+/** The old Foundation Math roadmap, which the course replaces while it is on (spec 41.5). */
+export const OLD_FOUNDATION_ID = 'math-foundation';
 
 const key = ['foundation'] as const;
 
@@ -87,6 +89,11 @@ export function useFoundationMap(enabled = true) {
     retry: false,
     queryFn: () => call(api.GET('/v1/me/foundation')),
   });
+}
+
+/** The map fetched afresh (after onboarding, whose choice may make the course the student's: `yours`). */
+export function fetchFoundationMap(qc: QueryClient) {
+  return qc.fetchQuery({ queryKey: key, staleTime: 0, retry: false, queryFn: () => call(api.GET('/v1/me/foundation')) });
 }
 
 /** A lesson as a student reads it. */
@@ -135,6 +142,20 @@ export function lessonOnMap(map: FoundationMap | undefined, lessonId: string) {
     }
   }
   return null;
+}
+
+/**
+ * Where a student stands in the course: lessons done of the total, the next
+ * lesson to open (the first open one not done) with its unit, and whether
+ * every lesson is done. A teacher (no progress) has no next lesson.
+ */
+export function courseStanding(map: FoundationMap) {
+  const lessons = map.units.flatMap((u, unitIndex) => u.lessons.map((l) => ({ lesson: l, unit: u, unitIndex })));
+  const total = lessons.length;
+  const done = map.done_lessons ?? lessons.filter((x) => x.lesson.state === 'done').length;
+  const next = map.done_lessons == null ? null : (lessons.find((x) => x.lesson.state === 'open') ?? null);
+  const country = next ? Math.max(0, map.countries.findIndex((c) => c.units.includes(next.unit.id))) : 0;
+  return { total, done, next: next ? { ...next, country } : null, complete: map.done_lessons != null && total > 0 && done >= total };
 }
 
 /** Every lesson of the map by id (number and title), for links between lessons. */

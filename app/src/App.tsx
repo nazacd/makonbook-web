@@ -73,6 +73,7 @@ const RoadmapMap = page(() => import('@/screens/roadmap/RoadmapMap'), 'RoadmapMa
 const RoadmapUnit = page(() => import('@/screens/roadmap/RoadmapUnit'), 'RoadmapUnit');
 const RoadmapLesson = page(() => import('@/screens/roadmap/RoadmapLesson'), 'RoadmapLesson');
 const FoundationMap = page(() => import('@/screens/foundation/FoundationMap'), 'FoundationMap');
+const FoundationStop = page(() => import('@/screens/foundation/FoundationStop'), 'FoundationStop');
 const FoundationLesson = page(() => import('@/screens/foundation/FoundationLesson'), 'FoundationLesson');
 const TeacherCurriculum = page(() => import('@/screens/foundation/TeacherCurriculum'), 'TeacherCurriculum');
 const TeacherFoundationLesson = page(() => import('@/screens/foundation/TeacherLesson'), 'TeacherLesson');
@@ -221,8 +222,9 @@ export function App() {
                   <Route path="/roadmaps/:id" element={<RoadmapMap />} />
                   <Route path="/roadmaps/:id/units/:unitId" element={<RoadmapUnit />} />
                   <Route path="/roadmaps/:id/lessons/:lessonId" element={<RoadmapLesson />} />
-                  {/* The Foundation course (spec 41): the map and the reader; the teacher's list and lesson view. */}
+                  {/* The Foundation course (spec 41): the map, a stop and the reader; the teacher's list and lesson view. */}
                   <Route path="/foundation" element={<FoundationMap />} />
+                  <Route path="/foundation/stops/:unitId" element={<FoundationStop />} />
                   <Route path="/foundation/lessons/:lessonId" element={<FoundationLesson />} />
                   <Route path="/teach/foundation" element={<TeacherCurriculum />} />
                   <Route path="/teach/foundation/lessons/:lessonId" element={<TeacherFoundationLesson />} />
