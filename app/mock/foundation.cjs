@@ -469,6 +469,12 @@ module.exports = function foundation(ctx) {
     return { id: a.id, kind: a.kind, place: a.place, started_at: a.started_at, finished_at: a.finished_at, final: a.items.filter((id) => a.state[id].final).length, items: a.items.length, correct: a.finished_at ? a.correct : null, total: a.finished_at ? a.total : null, percent: a.finished_at ? a.percent : null, passed: a.finished_at ? a.passed : null, late: a.late };
   }
 
+  function takeXp(a) {
+    const n = a.xpJustAwarded ?? 0;
+    a.xpJustAwarded = 0;
+    return n;
+  }
+
   function view(a) {
     const p = course();
     const own = OWN_PACE.has(a.kind);
@@ -494,6 +500,7 @@ module.exports = function foundation(ctx) {
       time_limit_minutes: a.deadline_at ? Math.round((Date.parse(a.deadline_at) - Date.parse(a.started_at)) / 60000) : null,
       deadline_at: a.deadline_at, finished_at: a.finished_at, late: a.late, due_at: due?.due_at ?? null,
       result: a.finished_at ? { correct: a.correct, total: a.total, percent: a.percent, passed: a.passed } : null,
+      xp_awarded: takeXp(a),
       items,
       sets: Object.fromEntries([...sets].filter((x) => p.sets[x]).map((x) => [x, p.sets[x]])),
       figures: Object.fromEntries([...figures].filter((f) => p.figures[f]).map((f) => [f, p.figures[f]])),
@@ -599,7 +606,10 @@ module.exports = function foundation(ctx) {
     if (a.deadline_at && Date.parse(a.finished_at) > Date.parse(a.deadline_at)) a.late = true;
     if (login && award) {
       const first = finished(mine(a.client_id, a.place, a.kind)).length === 1;
-      if (first) award(login, { source_key: `foundation:${a.kind}:${a.place}`, title: 'Foundation practice', amount: (a.kind === 'month_test' ? 30 : 15) + a.correct + (a.kind === 'level_check' && a.passed ? 20 : 0), metrics: { right_answers: a.correct, finished: 1 } });
+      const amount = (a.kind === 'month_test' ? 30 : 15) + a.correct + (a.kind === 'level_check' && a.passed ? 20 : 0);
+      if (first) award(login, { source_key: `foundation:${a.kind}:${a.place}`, title: 'Foundation practice', amount, metrics: { right_answers: a.correct, finished: 1 } });
+      // As the API: only the response of the request that finished the attempt says the XP it earned.
+      a.xpJustAwarded = first ? amount : 0;
     }
   }
 

@@ -364,6 +364,16 @@ function SelfCheck({ a, x, busy, onSay }: { a: Attempt; x: AttemptItem; busy: bo
   );
 }
 
+/** The XP the request that finished the attempt earned (the API sends it only in that response). */
+function XpEarned({ a, className = '' }: { a: Attempt; className?: string }) {
+  if (!a.xp_awarded) return null;
+  return (
+    <p className={`t-subhead inline-flex items-center gap-1.5 font-semibold text-good ${className}`}>
+      <Trophy size={16} aria-hidden="true" /> +{a.xp_awarded} XP
+    </p>
+  );
+}
+
 function OwnSummary({ a, where, onBack, onOpen }: { a: Attempt; where: Where; onBack: () => void; onOpen: (n: number) => void }) {
   const counted = a.items.filter((x) => !isSelfItem(x.item));
   const right = counted.filter((x) => x.state.result === 'right' && x.state.final).length;
@@ -383,6 +393,7 @@ function OwnSummary({ a, where, onBack, onOpen }: { a: Attempt; where: Where; on
               <span className="t-title3 text-ink-2"> of {a.result?.total ?? counted.length} right</span>
             </p>
             {a.result && <Pill tone={a.result.percent >= 80 ? 'good' : a.result.percent >= 50 ? 'watch' : 'neutral'}>{a.result.percent}%</Pill>}
+            <XpEarned a={a} />
             {!a.finished_at && (
               <p className="t-subhead text-ink-2">
                 {done} of {a.items.length} done so far
@@ -680,6 +691,7 @@ function Results({ a, where }: { a: Attempt; where: Where }) {
                 </p>
                 {r.passed != null && <p className="t-subhead text-ink-2">{r.passed ? `Passed. You needed ${a.pass_percent}%.` : `Not passed yet. You need ${a.pass_percent}% to pass.`}</p>}
                 {a.late && <p className="t-subhead text-ink-2">Handed in after the time limit, and marked all the same.</p>}
+                <XpEarned a={a} className="mt-2" />
               </div>
             </div>
           )}

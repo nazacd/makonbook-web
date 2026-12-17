@@ -29,7 +29,7 @@ export type CheckProgress = Schemas['FoundationCheckProgress'];
  * TestView embeds CheckView: the time limit and the student's progress), but
  * the OpenAPI file doesn't declare them yet, so they are optional here.
  */
-export type FoundationTest = Schemas['FoundationTest'] & { time_limit_minutes?: number; progress?: CheckProgress | null };
+export type FoundationTest = Schemas['FoundationTest'];
 export type FoundationCountry = Schemas['FoundationCountry'];
 export type FoundationStop = Schemas['FoundationStop'];
 export type LessonDetail = Schemas['FoundationLessonDetail'];
