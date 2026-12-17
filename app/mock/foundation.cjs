@@ -1,5 +1,5 @@
-// The Foundation course (spec 41) for the mock: a made-up course of two units
-// and four lessons (every block type, a made-up figure, a two-part example, a
+// The Foundation course (spec 41) for the mock: a made-up course of six units
+// in four countries, twelve lessons and three month tests (every block type, a made-up figure, a two-part example, a
 // mistake with "from", \hla/\hlb, the teacher's part), served at the API's
 // paths with the API's filtering (internal/foundation/service.go): students
 // get no teacher notes and no answers but those of worked examples; "your
@@ -45,6 +45,8 @@ function madeUp() {
     'D1-03-S04': { id: 'D1-03-S04', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 31, to: 40, instruction: 'Solve the system.', instruction_ru: 'Решите систему.', topic: 'systems', sat_skill: null },
     'D1-03-S05': { id: 'D1-03-S05', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 41, to: 50, instruction: 'Write the equation of the line.', instruction_ru: 'Напишите уравнение прямой.', topic: 'lines', sat_skill: null },
     'D1-03-S06': { id: 'D1-03-S06', book: 'Practice Book', chapter: 'D1-03', title: 'Mixed', title_ru: 'Разное', from: 51, to: 60, instruction: 'Find every value of \\(a\\).', instruction_ru: 'Найдите все значения \\(a\\).', topic: 'parameters', sat_skill: null },
+    // The later stops' lessons (made up, like the rest).
+    'D1-04-S01': { id: 'D1-04-S01', book: 'Practice Book', chapter: 'D1-04', title: 'More equations', title_ru: 'Ещё уравнения', from: 1, to: 400, instruction: 'Solve the equation.', instruction_ru: 'Решите уравнение.', topic: 'linear-equations', sat_skill: 'Linear equations in one variable' },
   };
   // Each set's answer form and fields (the package's `form` and `input`, made up the same way).
   const FIELDS = {
@@ -58,6 +60,7 @@ function madeUp() {
     'D1-03-S04': { form: 'pairs', input: { parts: [{ kind: 'pairs', vars: ['x', 'y'] }] } },
     'D1-03-S05': { form: 'line', input: { parts: [{ kind: 'line', vars: ['x', 'y'] }] } },
     'D1-03-S06': { form: 'free', input: { parts: [{ kind: 'values', vars: ['a'] }] } },
+    'D1-04-S01': { form: 'solutions', input: { parts: [{ kind: 'solutions', vars: ['x'] }] } },
   };
   const counters = {};
   const item = (set, problem, answer, extra = {}) => {
@@ -199,6 +202,17 @@ function madeUp() {
     small({ id: 'd-01-02', number: 2, unit: 'd-01', week: 1, title: 'Equations in one step', step: 'Solve an equation in one step', set: 'D1-02-S01', gen: eq, intro: 'Keep the balance', recall: 'd-01-01' }),
     small({ id: 'd-02-01', number: 3, unit: 'd-02', week: 2, title: 'Equations in two steps', step: 'Solve an equation in two steps', set: 'D1-02-S01', gen: (k) => eq(k + 10), intro: 'Undo, then undo again', recall: 'd-01-02' }),
     small({ id: 'd-02-02', number: 4, unit: 'd-02', week: 2, title: 'Points on a grid', step: 'Read the coordinates of a point', set: 'D1-02-S02', gen: pt, intro: 'Find your seat', recall: null, figure: 'figures/D1-02-0041.svg' }),
+    // Four more stops of two lessons each, so the map has its countries, walls and three month tests.
+    ...[
+      ['d-03', 'Equations with a bracket', 'Equations with letters on both sides'],
+      ['d-04', 'Bigger numbers', 'Checking an answer'],
+      ['d-05', 'Equations from words', 'Two equations, one answer'],
+      ['d-06', 'Mixed equations', 'The last review'],
+    ].flatMap(([unit, a, b], u) =>
+      [a, b].map((title, k) =>
+        small({ id: `${unit}-0${k + 1}`, number: 5 + 2 * u + k, unit, week: 3 + u, title, step: 'Solve the equation', set: 'D1-04-S01', gen: (j) => item('D1-04-S01', `\\(${j + 2 + u}x + ${k + 1} = ${(j + 2 + u) * (u + 2) + k + 1}\\)`, `\\(x = ${u + 2}\\)`), intro: 'Keep going', recall: null }),
+      ),
+    ),
   ];
   lessons.forEach((l) => l.steps.forEach((st, k) => [...st.examples, ...st.try].forEach((id) => Object.assign(items[id], { lesson: l.id, step: k + 1 }))));
   // Every exercise of a lesson's practice links to the step that teaches its set (a wrong level check answer goes back there).
@@ -226,13 +240,27 @@ function madeUp() {
   const checkpoint = (n) => ({ items: Array.from({ length: n }, (_, k) => open(k + 2, k + 3)), pass: 0.8 });
   return {
     schema: 'satmakon.package/1',
-    course: { id: 'm-f', subject: 'math', level: 'foundation', title: 'Foundation Math', weeks: 2, lessons_per_week: 2, books: ['Practice Book'], lessons: 4, units: 2, minutes: 255, exercises: Object.keys(items).length },
-    countries: [{ id: 'uzbekistan', name: 'Uzbekistan', units: ['d-01'] }, { id: 'kazakhstan', name: 'Kazakhstan', units: ['d-02'] }],
+    course: { id: 'm-f', subject: 'math', level: 'foundation', title: 'Foundation Math', weeks: 6, lessons_per_week: 2, books: ['Practice Book'], lessons: lessons.length, units: 6, minutes: lessons.reduce((n, l) => n + l.minutes, 0), exercises: Object.keys(items).length },
+    // Made-up universities in real countries (the flags); three of them have a made-up logo (mock/api.cjs).
+    countries: [
+      { id: 'uzbekistan', name: 'Uzbekistan', units: ['d-01', 'd-02'] },
+      { id: 'kazakhstan', name: 'Kazakhstan', units: ['d-03'] },
+      { id: 'south-korea', name: 'South Korea', units: ['d-04', 'd-05'] },
+      { id: 'japan', name: 'Japan', units: ['d-06'] },
+    ],
     units: [
       { id: 'd-01', number: 1, week: 1, month: 1, book: 'Practice Book', title: 'Brackets and equations', summary: 'Open brackets, simplify, and solve an equation in one step.', stop: { university: 'Lakeside Institute of Numbers', city: 'Samarkand', country: 'Uzbekistan' }, lessons: ['d-01-01', 'd-01-02'], checkpoint: checkpoint(5) },
-      { id: 'd-02', number: 2, week: 2, month: 2, book: 'Practice Book', title: 'Equations and the grid', summary: 'Two-step equations, then points on a grid.', stop: { university: 'Steppe College of Science', city: 'Astana', country: 'Kazakhstan' }, lessons: ['d-02-01', 'd-02-02'], checkpoint: checkpoint(4) },
+      { id: 'd-02', number: 2, week: 2, month: 1, book: 'Practice Book', title: 'Equations and the grid', summary: 'Two-step equations, then points on a grid.', stop: { university: 'Silk Road Polytechnic', city: 'Bukhara', country: 'Uzbekistan' }, lessons: ['d-02-01', 'd-02-02'], checkpoint: checkpoint(4) },
+      { id: 'd-03', number: 3, week: 3, month: 2, book: 'Practice Book', title: 'Brackets in equations', summary: 'Equations with a bracket, and letters on both sides.', stop: { university: 'Steppe College of Science', city: 'Astana', country: 'Kazakhstan' }, lessons: ['d-03-01', 'd-03-02'], checkpoint: checkpoint(4) },
+      { id: 'd-04', number: 4, week: 4, month: 2, book: 'Practice Book', title: 'Bigger numbers', summary: 'The same steps with bigger numbers, and checking the answer.', stop: { university: 'Han River Institute of Mathematics', city: 'Seoul', country: 'South Korea' }, lessons: ['d-04-01', 'd-04-02'], checkpoint: checkpoint(4) },
+      { id: 'd-05', number: 5, week: 5, month: 3, book: 'Practice Book', title: 'Equations from words', summary: 'Write the equation from a short story, then solve it.', stop: { university: 'Pine Hill University', city: 'Busan', country: 'South Korea' }, lessons: ['d-05-01', 'd-05-02'], checkpoint: checkpoint(4) },
+      { id: 'd-06', number: 6, week: 6, month: 3, book: 'Practice Book', title: 'Mixed equations', summary: 'Everything so far, mixed.', stop: { university: 'Cherry Valley College', city: 'Kyoto', country: 'Japan' }, lessons: ['d-06-01', 'd-06-02'], checkpoint: checkpoint(4) },
     ],
-    tests: [{ id: 't-1', month: 1, book: 'Practice Book', after_lesson: 'd-01-02', items: checkpoint(6).items, pass: 0.75 }, { id: 't-2', month: 2, book: 'Practice Book', after_lesson: 'd-02-02', items: checkpoint(6).items, pass: 0.75 }],
+    tests: [
+      { id: 't-1', month: 1, book: 'Practice Book', after_lesson: 'd-02-02', items: checkpoint(6).items, pass: 0.75 },
+      { id: 't-2', month: 2, book: 'Practice Book', after_lesson: 'd-04-02', items: checkpoint(6).items, pass: 0.75 },
+      { id: 't-3', month: 3, book: 'Practice Book', after_lesson: 'd-06-02', items: checkpoint(6).items, pass: 0.75 },
+    ],
     lessons, sets, items, figures,
     macros: { '\\hla': '\\textcolor{2f5fd0}{#1}', '\\hlb': '\\textcolor{d9621a}{#1}' },
   };
@@ -291,6 +319,8 @@ const uuid = () => `f0000000-0000-4000-8000-${String(attemptSeq++).padStart(12, 
 
 module.exports = function foundation(ctx) {
   const { people, roster, award, notify } = ctx;
+  const logoUrl = ctx.logoUrl || (() => null);
+  const picked = ctx.picked || (() => []);
 
   const lessonList = () => course().lessons;
   const lessonById = (id) => lessonList().find((l) => l.id === id);
@@ -396,9 +426,12 @@ module.exports = function foundation(ctx) {
       free_lessons: free(me) ? FREE_LESSONS : null,
       group_lesson: st.teacher || !st.groupLesson ? null : st.groupLesson,
       done_lessons: st.teacher ? null : [...st.lessons.values()].filter((x) => x.done).length,
+      // The course is the student's own, as the old roadmap was: a Foundation group, or Foundation Math chosen in onboarding.
+      yours: !st.teacher && picked(me).includes('math-foundation'),
+      group_name: st.teacher ? null : (groupsOf(me)[0]?.name ?? null),
       countries: p.countries.map((c) => ({ id: c.id, name: c.name, code: CODES[c.id] || null, units: c.units })),
       units: p.units.map((u) => ({
-        id: u.id, number: u.number, week: u.week, month: u.month, title: u.title, summary: u.summary, stop: u.stop,
+        id: u.id, number: u.number, week: u.week, month: u.month, title: u.title, summary: u.summary, stop: { ...u.stop, logo_url: logoUrl(u.stop.university) },
         lessons: u.lessons.map((id) => { const l = byId[id]; const s = st.lessons.get(id); return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress }; }),
         checkpoint: check('checkpoint', u.id, u.checkpoint.items, u.checkpoint.pass, u.lessons[u.lessons.length - 1]),
       })),

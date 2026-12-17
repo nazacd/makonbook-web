@@ -1,299 +1,184 @@
-import { ArrowLeft, CalendarClock, Check, ChevronRight, ClipboardCheck, Clock, Flag as FlagIcon, Lock, Trophy, Users } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, ClipboardCheck, Eye, Lock as LockIcon, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { describeError } from '@/api/errors';
-import { isAbsent, lessonsById, useFoundationMap, useStartAttempt, type CheckProgress, type FoundationLessonEntry, type FoundationMap as Course, type FoundationTest, type FoundationUnit } from '@/api/foundation';
-import { dueLong } from '@/components/assignments/format';
-import { Spinner } from '@/components/Button';
+import { courseStanding, isAbsent, lessonsById, plainText, useFoundationMap, type FoundationMap as Course, type FoundationTest, type FoundationUnit } from '@/api/foundation';
 import { Notice } from '@/components/Notice';
-import { LockedModal } from '@/components/shell/LockedModal';
 import { Skeleton } from '@/components/States';
-import { Modal, Pill, Progress } from '@/components/ui';
+import { Modal } from '@/components/ui';
 import { useTitle } from '@/lib/title';
-import { Flag } from '@/screens/roadmap/flags';
-import { Medallion } from '@/screens/roadmap/RoadmapMap';
+import type { MapCountry } from '@/screens/roadmap/journey';
+import { Journey, MapChip, StopNode, TestNode } from '@/screens/roadmap/JourneyMap';
 
-// "/foundation": the Foundation Math course as a route (spec 41). Three
-// months; each month its university stops (a unit each, in a country of the
-// route) with their three lessons and the stop's checkpoint; a month test
-// after each month. A lesson is done, open or locked: locked until the
-// lesson before is done or the student's class reaches it in class
-// (`previous_lesson`), or, for a free account past its first lessons, until
-// they enrol (`enrolled_only`). Checkpoints and month tests open with the
-// lesson they follow, are timed, and are practice only.
+import { checkState, LockNotice, TestRow, testDetail, testsAfter, unitLock, unitState, type Lock } from './route';
+
+// "/foundation": the Foundation Math course (spec 41) on the roadmaps' map
+// (JourneyMap): the route's countries with their walls and gates, the 12
+// university stops on the dotted path, and each month's test on the path
+// after its last stop. A stop opens its page (`FoundationStop`: its lessons
+// and checkpoint); a stop a free account can't enter says so. A lesson is
+// done, open or locked: `previous_lesson` until the lesson before is done or
+// the class reaches it, `enrolled_only` for a free account past its first
+// lessons. Continue goes to the next open lesson. Teachers see the same map
+// without progress.
 
 export function FoundationMap() {
   useTitle('Foundation Math');
   const map = useFoundationMap();
-  return (
-    <div className="mx-auto w-full max-w-[900px]">
-      <Link to="/roadmaps" className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" /> Roadmaps
-      </Link>
-      {map.isPending ? (
-        <div className="flex flex-col gap-3">
-          <Skeleton height={130} radius={16} />
-          <Skeleton height={320} radius={16} />
-          <Skeleton height={320} radius={16} />
-        </div>
-      ) : map.isError ? (
+  if (map.isPending) return <Skeleton height={640} radius={20} />;
+  if (map.isError)
+    return (
+      <div className="mx-auto w-full max-w-[900px]">
+        <Link to="/roadmaps" className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+          <ArrowLeft size={16} aria-hidden="true" /> Roadmaps
+        </Link>
         <Notice tone={isAbsent(map.error) ? 'info' : 'error'} message={isAbsent(map.error) ? 'This course isn’t open yet. It will appear here when it is.' : describeError(map.error)} />
-      ) : (
-        <Route course={map.data} />
-      )}
-    </div>
-  );
+      </div>
+    );
+  return <CourseJourney course={map.data} />;
 }
 
-type Lock = 'enrolled_only' | 'previous_lesson';
+/** A place on the map: a stop, or a month test after its stop. */
+type Item = { unit: FoundationUnit; test: FoundationTest | null };
 
-function Route({ course }: { course: Course }) {
+function CourseJourney({ course }: { course: Course }) {
+  const navigate = useNavigate();
+  const teacher = course.done_lessons == null;
   const [locked, setLocked] = useState<Lock | null>(null);
-  const months = [...new Set(course.units.map((u) => u.month))].sort((a, b) => a - b);
-  const lessons = course.units.reduce((n, u) => n + u.lessons.length, 0);
+  const [test, setTest] = useState<FoundationTest | null>(null);
+  const st = courseStanding(course);
+  const lessons = lessonsById(course);
+
+  // Each country's stops, and a month test after the stop whose lesson it follows.
+  const countries = useMemo<MapCountry<Item>[]>(() => {
+    const units = new Map(course.units.map((u) => [u.id, u]));
+    const placed = new Set<string>();
+    const out: MapCountry<Item>[] = course.countries.map((c) => {
+      const list = c.units.map((id) => units.get(id)).filter((u): u is FoundationUnit => !!u);
+      return {
+        name: c.name,
+        code: c.code,
+        locked: list[0]?.lessons[0]?.lock === 'enrolled_only',
+        nodes: list.flatMap((u) => [
+          { key: u.id, kind: 'stop' as const, item: { unit: u, test: null } },
+          ...testsAfter(course, u).map((t) => {
+            placed.add(t.id);
+            return { key: `test-${t.id}`, kind: 'test' as const, item: { unit: u, test: t } };
+          }),
+        ]),
+      };
+    });
+    // A test whose lesson isn't on the route goes at the end.
+    const last = out[out.length - 1];
+    const lastUnit = course.units[course.units.length - 1];
+    if (last && lastUnit) for (const t of course.tests) if (!placed.has(t.id)) last.nodes.push({ key: `test-${t.id}`, kind: 'test', item: { unit: lastUnit, test: t } });
+    return out;
+  }, [course]);
+
+  const currentKey = st.next?.unit.id ?? null;
+  const lastDone = [...course.units].reverse().find((u) => unitState(u) === 'done') ?? null;
+  const groupLesson = course.group_lesson != null ? [...lessons.values()].find((l) => l.number === course.group_lesson) : undefined;
+
+  const openStop = (u: FoundationUnit) => {
+    if (unitLock(u) === 'enrolled_only') setLocked('enrolled_only');
+    else void navigate(`/foundation/stops/${u.id}`);
+  };
+
+  const chips =
+    groupLesson || course.free_lessons != null || teacher ? (
+      <>
+        {groupLesson && (
+          <MapChip icon={<Users size={13} aria-hidden="true" />}>
+            Your class is on lesson {groupLesson.number}: {plainText(groupLesson.title)}
+          </MapChip>
+        )}
+        {course.free_lessons != null && <MapChip icon={<LockIcon size={12} aria-hidden="true" />}>Free: first {course.free_lessons} lessons</MapChip>}
+        {teacher && <MapChip icon={<Eye size={13} aria-hidden="true" />}>Teacher’s view: every lesson is open</MapChip>}
+      </>
+    ) : undefined;
+
   return (
     <>
-      <header className="rounded-card border border-line bg-surface p-4 md:p-6">
-        <div className="flex items-start gap-3.5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-primary text-on-primary">
-            <FlagIcon size={23} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.02em] text-title md:text-[30px] md:leading-9">{course.course.title}</h1>
-            <p className="t-subhead mt-0.5 text-ink-2">
-              {lessons} lessons, {course.units.length} university stops, {months.length} months
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Countries of the route">
-          {course.countries.map((c) => (
-            <span key={c.id} className="t-caption inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 py-1 pl-1 pr-2.5 text-ink-2">
-              <Flag code={c.code} size={18} className="!ring-0" />
-              {c.name}
-            </span>
-          ))}
-        </div>
-        {course.done_lessons != null && (
-          <div className="mt-4 max-w-md">
-            <p className="t-footnote flex justify-between text-ink-2">
-              <span>Lessons done</span>
-              <span className="tabular">
-                {course.done_lessons} of {lessons}
-              </span>
-            </p>
-            <Progress className="mt-1" value={lessons ? course.done_lessons / lessons : 0} tone="good" />
-          </div>
-        )}
-        {course.group_lesson != null && (
-          <p className="t-subhead mt-3 flex items-center gap-2 text-ink">
-            <Users size={16} className="shrink-0 text-accent" aria-hidden="true" />
-            <span>
-              Your class is on lesson {course.group_lesson}
-              {lessonsById(course).size ? `: ${[...lessonsById(course).values()].find((l) => l.number === course.group_lesson)?.title ?? ''}` : ''}.
-            </span>
-          </p>
-        )}
-        {course.free_lessons != null && (
-          <p className="t-subhead mt-4 rounded-control bg-accent-tint px-3.5 py-2.5 text-ink">
-            Your free account opens the first {course.free_lessons} lessons. The rest of the course opens for SATMAKON students.
-          </p>
-        )}
-      </header>
-
-      {months.map((m) => (
-        <Month key={m} month={m} course={course} onLocked={setLocked} />
-      ))}
-
-      {locked === 'enrolled_only' && <LockedModal title="This lesson is locked" message="Free accounts read the first lessons of the course. Enrol at SATMAKON to open every lesson, with practice, level checks and tests." onClose={() => setLocked(null)} />}
-      {locked === 'previous_lesson' && (
-        <Modal title="Not open yet" onClose={() => setLocked(null)} width={440}>
-          <p className="t-subhead text-ink-2">Finish the lesson before, or wait for your class to reach it.</p>
+      <Journey
+        title={course.course.title}
+        tag={course.group_name}
+        back={{ to: teacher ? '/teach/foundation' : '/roadmaps', label: teacher ? 'Back to the curriculum' : 'Back to roadmaps' }}
+        progress={teacher ? null : { done: st.done, total: st.total }}
+        total={st.total}
+        chips={chips}
+        countries={countries}
+        currentKey={currentKey}
+        reachedKey={currentKey ?? lastDone?.id ?? null}
+        complete={st.complete}
+        goals={!teacher}
+        next={
+          st.next
+            ? {
+                university: st.next.unit.stop.university,
+                logo: st.next.unit.stop.logo_url,
+                country: st.next.country,
+                title: plainText(st.next.lesson.title),
+                subtitle: `Lesson ${st.next.lesson.number} of ${st.total}, ${st.next.unit.stop.university}`,
+                to: `/foundation/lessons/${st.next.lesson.id}`,
+              }
+            : null
+        }
+        renderPlace={(p, current) => {
+          const { unit: u, test: t } = p.item;
+          if (t) {
+            const state = checkState(t.progress);
+            const after = lessons.get(t.after_lesson)?.number;
+            const opens = after ? `Opens with lesson ${after}` : 'Locked';
+            const detail = t.progress == null ? `${t.questions} questions` : t.progress.best != null ? `Best ${t.progress.best}%` : state === 'locked' ? opens : `${t.questions} questions, ${t.time_limit_minutes} min`;
+            return (
+              <TestNode
+                x={p.x}
+                y={p.y}
+                title={`Month ${t.month} test`}
+                detail={detail}
+                state={state}
+                label={`Month ${t.month} test, ${t.questions} questions. ${state === 'done' ? `Passed, best ${t.progress?.best ?? 0}%` : state === 'locked' ? opens : 'Open'}`}
+                onOpen={() => setTest(t)}
+              />
+            );
+          }
+          const state = unitState(u);
+          const done = u.lessons.filter((l) => l.state === 'done').length;
+          const cp = u.checkpoint.progress;
+          const status = state === 'done' ? 'Done' : state === 'open' ? (teacher ? `${u.lessons.length} lessons` : `${done} of ${u.lessons.length} lessons done`) : unitLock(u) === 'enrolled_only' ? 'For SATMAKON students' : 'Locked';
+          const checkpoint = cp?.passed ? '. Checkpoint passed' : cp?.best != null ? `. Checkpoint best ${cp.best}%` : '';
+          return (
+            <StopNode
+              x={p.x}
+              y={p.y}
+              number={u.number}
+              title={plainText(u.title)}
+              university={u.stop.university}
+              logo={u.stop.logo_url}
+              state={state}
+              country={p.country}
+              current={current}
+              label={`Stop ${u.number}: ${plainText(u.title)}, ${u.stop.university}. ${status}${checkpoint}`}
+              badge={
+                cp && (cp.passed || cp.best != null) ? (
+                  <span className={`absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full border-2 border-[#0d1b33] ${cp.passed ? 'bg-[#22c55e] text-white' : 'bg-[#f6c343] text-[#1a1300]'}`} aria-hidden="true">
+                    <ClipboardCheck size={12} strokeWidth={2.5} />
+                  </span>
+                ) : undefined
+              }
+              onOpen={() => openStop(u)}
+            />
+          );
+        }}
+      />
+      {locked && <LockNotice lock={locked} onClose={() => setLocked(null)} />}
+      {test && (
+        <Modal title={`Month ${test.month}`} subtitle="A test of the month’s lessons: timed, practice only" onClose={() => setTest(null)} width={480}>
+          <TestRow kind="month_test" place={test.id} title={`Month ${test.month} test`} detail={testDetail(test)} progress={test.progress} after={lessons.get(test.after_lesson)?.number} />
+          {teacher && <p className="t-footnote mt-3 text-ink-2">Students take it once lesson {lessons.get(test.after_lesson)?.number ?? ''} is open. Set its due date in a group’s Foundation tab.</p>}
         </Modal>
       )}
     </>
-  );
-}
-
-function Month({ month, course, onLocked }: { month: number; course: Course; onLocked: (lock: Lock) => void }) {
-  const units = course.units.filter((u) => u.month === month);
-  const tests = course.tests.filter((t) => t.month === month);
-  // A month test stands after the stop whose lesson it follows (else at the month's end).
-  const after = (u: FoundationUnit) => tests.filter((t) => u.lessons.some((l) => l.id === t.after_lesson));
-  const placed = new Set(units.flatMap((u) => after(u).map((t) => t.id)));
-  return (
-    <section className="mt-6" aria-labelledby={`month-${month}`}>
-      <h2 id={`month-${month}`} className="t-title3 mb-3 px-1 text-ink">
-        Month {month}
-      </h2>
-      <ol className="relative flex flex-col gap-3 pl-7 before:absolute before:bottom-8 before:left-[13px] before:top-8 before:w-0.5 before:rounded-full before:bg-line-strong">
-        {units.map((u) => (
-          <li key={u.id} className="contents">
-            <Stop u={u} course={course} onLocked={onLocked} />
-            {after(u).map((t) => (
-              <MonthTest key={t.id} t={t} course={course} />
-            ))}
-          </li>
-        ))}
-        {tests
-          .filter((t) => !placed.has(t.id))
-          .map((t) => (
-            <li key={t.id} className="contents">
-              <MonthTest t={t} course={course} />
-            </li>
-          ))}
-      </ol>
-    </section>
-  );
-}
-
-function Stop({ u, course, onLocked }: { u: FoundationUnit; course: Course; onLocked: (lock: Lock) => void }) {
-  const countryIndex = Math.max(0, course.countries.findIndex((c) => c.units.includes(u.id)));
-  const country = course.countries[countryIndex];
-  const open = u.lessons.some((l) => l.state !== 'locked');
-  const stop = u.stop;
-  return (
-    <div className="relative rounded-card border border-line bg-surface p-4 md:p-5">
-      <span className={`absolute -left-[22px] top-7 flex size-4 items-center justify-center rounded-full border-2 border-brand ${open ? 'bg-primary' : 'bg-line-strong'}`} aria-hidden="true" />
-      <div className="flex items-start gap-3.5">
-        <Medallion name={stop.university} size={54} state={open ? 'open' : 'locked'} country={countryIndex} />
-        <div className="min-w-0 flex-1">
-          <p className="t-micro text-ink-3">Stop {u.number}</p>
-          <p className="t-headline text-ink">{stop.university}</p>
-          <p className="t-footnote mt-0.5 flex flex-wrap items-center gap-1.5 text-ink-2">
-            {country && <Flag code={country.code} size={15} className="!ring-0" />}
-            {stop.city === stop.country ? stop.city : `${stop.city}, ${stop.country}`}
-          </p>
-        </div>
-      </div>
-      <p className="t-callout mt-3 font-bold text-ink">{u.title}</p>
-      <p className="t-subhead mt-0.5 text-ink-2">{u.summary}</p>
-      <ul className="mt-3 flex flex-col gap-1.5">
-        {u.lessons.map((l) => (
-          <li key={l.id}>
-            <LessonRow l={l} onLocked={onLocked} />
-          </li>
-        ))}
-        <li>
-          <TestRow
-            kind="checkpoint"
-            place={u.id}
-            title="Stop checkpoint"
-            detail={`${u.checkpoint.questions} questions, ${u.checkpoint.time_limit_minutes} minutes, ${u.checkpoint.pass_percent}% to pass`}
-            progress={u.checkpoint.progress}
-            after={u.lessons[u.lessons.length - 1]?.number}
-            icon="checkpoint"
-          />
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-function LessonRow({ l, onLocked }: { l: FoundationLessonEntry; onLocked: (lock: Lock) => void }) {
-  const locked = l.state === 'locked';
-  const done = l.state === 'done';
-  const p = l.progress;
-  // Where the student stands in an open lesson: the level check's best and the homework.
-  const bits: string[] = [];
-  if (p && !done && !locked) {
-    if (p.level_check.passed) bits.push('Level check passed');
-    else if (p.level_check.best != null) bits.push(`Level check ${p.level_check.best}%`);
-    if (p.homework_core.final > 0) bits.push(`Homework ${p.homework_core.final} of ${p.homework_core.total}`);
-  }
-  const lockText = l.lock === 'enrolled_only' ? ', for SATMAKON students' : locked ? ', after the lesson before' : '';
-  const body = (
-    <>
-      <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold ${locked ? 'bg-surface-2 text-ink-3' : done ? 'bg-fill-good text-white' : 'bg-accent-tint text-accent'}`}>{locked ? <Lock size={14} aria-label="Locked" /> : done ? <Check size={15} strokeWidth={3} aria-label="Done" /> : l.number}</span>
-      <span className="min-w-0 flex-1">
-        <span className={`t-subhead block font-bold ${locked ? 'text-ink-2' : 'text-ink'}`}>
-          <span className="sr-only">Lesson {l.number}: </span>
-          {l.title}
-        </span>
-        <span className="t-footnote flex flex-wrap items-center gap-x-1 text-ink-3">
-          <Clock size={12} aria-hidden="true" />
-          <span>
-            {l.minutes} min{lockText}
-            {done && <span className="font-semibold text-good">, done</span>}
-            {bits.length > 0 && <span className="text-ink-2">, {bits.join(', ')}</span>}
-          </span>
-        </span>
-        {p?.homework_due_at && !done && !locked && (
-          <span className="t-footnote flex items-center gap-1 text-ink-2">
-            <CalendarClock size={12} aria-hidden="true" /> Homework due {dueLong(p.homework_due_at)}
-          </span>
-        )}
-      </span>
-      {!locked && <ChevronRight size={17} className="shrink-0 text-ink-3" aria-hidden="true" />}
-    </>
-  );
-  const cls = 'flex w-full items-center gap-3 rounded-control px-3 py-2.5 text-left transition-colors hover:bg-surface-2';
-  return locked ? (
-    <button type="button" onClick={() => onLocked(l.lock === 'enrolled_only' ? 'enrolled_only' : 'previous_lesson')} className={cls}>
-      {body}
-    </button>
-  ) : (
-    <Link to={`/foundation/lessons/${l.id}`} className={cls}>
-      {body}
-    </Link>
-  );
-}
-
-/**
- * A stop's checkpoint or a month test: timed, practice only. It opens with
- * the lesson it follows; then Start (or Continue an open one), with the best
- * score so far.
- */
-function TestRow({ kind, place, title, detail, progress, after, icon }: { kind: 'checkpoint' | 'month_test'; place: string; title: string; detail: string; progress: CheckProgress | null | undefined; after: number | undefined; icon: 'checkpoint' | 'test' }) {
-  const navigate = useNavigate();
-  const start = useStartAttempt();
-  const open = !!progress?.open;
-  const Icon = icon === 'checkpoint' ? ClipboardCheck : Trophy;
-  const go = () => (progress?.attempt_id ? void navigate(`/foundation/attempts/${progress.attempt_id}`) : start.mutate({ kind, place }, { onSuccess: (a) => void navigate(`/foundation/attempts/${a.id}`) }));
-  return (
-    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border px-3 py-2.5 ${open ? 'border-line bg-surface' : 'border-dashed border-line-strong'}`}>
-      <span className={`flex shrink-0 items-center justify-center ${icon === 'checkpoint' ? 'size-8 rounded-full' : 'size-10 rounded-[12px]'} ${open ? (icon === 'checkpoint' ? 'bg-accent-tint text-accent' : 'bg-watch-tint text-watch') : 'bg-surface-2 text-ink-2'}`}>
-        <Icon size={icon === 'checkpoint' ? 16 : 19} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1 basis-44">
-        <span className={`block font-bold text-ink ${icon === 'checkpoint' ? 't-subhead' : 't-headline'}`}>{title}</span>
-        <span className="t-footnote block text-ink-2">{detail}</span>
-        {progress?.due_at && (
-          <span className="t-footnote flex items-center gap-1 text-ink-2">
-            <CalendarClock size={12} aria-hidden="true" /> Due {dueLong(progress.due_at)}
-          </span>
-        )}
-      </span>
-      <span className="flex items-center gap-2">
-        {progress?.best != null && <Pill tone={progress.passed ? 'good' : 'watch'}>Best {progress.best}%</Pill>}
-        {progress == null ? (
-          <Pill tone="neutral">Practice only</Pill>
-        ) : open ? (
-          <button type="button" onClick={go} disabled={start.isPending} className="lift inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13.5px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
-            {start.isPending && <Spinner className="size-3.5" />}
-            {progress.attempt_id ? 'Continue' : progress.tries > 0 ? 'Try again' : 'Start'}
-          </button>
-        ) : (
-          <Pill tone="neutral">
-            <Lock size={11} aria-hidden="true" /> {after ? `Opens with lesson ${after}` : 'Locked'}
-          </Pill>
-        )}
-      </span>
-      {start.error ? (
-        <p role="alert" className="t-footnote w-full text-bad">
-          {describeError(start.error)}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function MonthTest({ t, course }: { t: FoundationTest; course: Course }) {
-  const after = lessonsById(course).get(t.after_lesson)?.number;
-  return (
-    <div className="relative [&>div]:rounded-card [&>div]:bg-surface-2 [&>div]:p-3.5">
-      <span className="absolute -left-[22px] top-1/2 flex size-4 -translate-y-1/2 rounded-full border-2 border-brand bg-amber" aria-hidden="true" />
-      <TestRow kind="month_test" place={t.id} title={`Month ${t.month} test`} detail={`${t.questions} questions${t.time_limit_minutes ? `, ${t.time_limit_minutes} minutes` : ''}, ${t.pass_percent}% to pass. Practice only.`} progress={t.progress} after={after} icon="test" />
-    </div>
   );
 }

@@ -28,12 +28,12 @@ import { isDue, KIND, useMyAssignments, type StudentAssignment } from '@/api/ass
 import { useGamification, xp, type Gamification } from '@/api/gamification';
 import { useGoals, type Goals } from '@/api/learning';
 import { useLibrary, type Book } from '@/api/library';
-import { useRoadmaps } from '@/api/roadmaps';
 import { useMe, useMyAttendance } from '@/api/queries';
 import type { Profile } from '@/api/types';
 import { satRange } from '@/api/universities';
 import { examPath } from '@/components/assignments/AssignmentCard';
 import { UniversityBadge } from '@/components/onboarding/Crest';
+import { summarize, useCourses } from '@/screens/roadmap/courses';
 import { Flag } from '@/screens/roadmap/flags';
 import { dueRelative, dueShort } from '@/components/assignments/format';
 import { CustomiseMenu, HiddenRow, useHiddenWidgets } from '@/components/dashboard/Customise';
@@ -547,13 +547,14 @@ function ThisWeek({ answered, activity, g }: { answered: Answered[]; activity: A
   );
 }
 
-// The current roadmap: progress, where you are, and Continue (the reference's Roadmap widget).
+// The current roadmap: progress, where you are, and Continue (the reference's
+// Roadmap widget). The new Foundation course stands in for the old one (courses.ts).
 function RoadmapWidget() {
-  const list = useRoadmaps();
+  const list = useCourses();
   const [k, setK] = useState(0);
-  const all = list.data ?? [];
+  const all = (list.data ?? []).map(summarize);
   const r = all[Math.min(k, all.length - 1)];
-  const pct = r && r.lessons_total ? Math.round((100 * r.lessons_done) / r.lessons_total) : 0;
+  const pct = r && r.total ? Math.round((100 * r.done) / r.total) : 0;
   const ring = 2 * Math.PI * 22;
   return (
     <Widget accent={A.roadmap}>
@@ -592,18 +593,18 @@ function RoadmapWidget() {
             </div>
             <div className="min-w-0">
               <p className="t-headline truncate text-ink">{r.title}</p>
-              <p className="t-caption truncate text-ink-2">{r.current ? `${r.current.unit_title} at ${r.current.university}` : r.lessons_done === r.lessons_total ? 'Journey complete' : 'Enrol to continue'}</p>
+              <p className="t-caption truncate text-ink-2">{r.current ? `${r.current.unit} at ${r.current.university}` : r.done === r.total ? 'Journey complete' : 'Enrol to continue'}</p>
             </div>
           </div>
           <p className="t-caption mt-3 flex flex-wrap gap-x-3 text-ink-2">
             <span>
-              {r.units_done} stops done, {r.units_total - r.units_done} to go
+              {r.stopsDone} stops done, {r.stops - r.stopsDone} to go
             </span>
             <span>
-              Lessons {r.lessons_done}/{r.lessons_total}
+              Lessons {r.done}/{r.total}
             </span>
           </p>
-          <Link to={r.current ? `/roadmaps/${r.id}/lessons/${r.current.lesson_id}` : `/roadmaps/${r.id}`} className="t-subhead mt-2 inline-flex items-center gap-1 font-bold text-accent hover:underline">
+          <Link to={r.current ? r.current.to : r.to} className="t-subhead mt-2 inline-flex items-center gap-1 font-bold text-accent hover:underline">
             {r.current ? 'Continue' : 'Open the map'} <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </>

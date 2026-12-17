@@ -1,8 +1,10 @@
 import { ArrowLeft, ArrowRight, BookOpenText, CalendarDays, Calculator, Check, Compass, GraduationCap, Layers, Minus, Moon, Plus, Sprout, Telescope } from 'lucide-react';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, useNavigate } from 'react-router';
 
 import { describeError } from '@/api/errors';
+import { fetchFoundationMap } from '@/api/foundation';
 import { useMe } from '@/api/queries';
 import { LEVEL_LABEL, useSaveOnboarding, type Level, type Onboarding as Answers } from '@/api/roadmaps';
 import { satMinimum, satRange, suggestedTarget, useUniversities, type University } from '@/api/universities';
@@ -72,6 +74,7 @@ export function Onboarding() {
   const me = useMe().data;
   const now = useNow();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const save = useSaveOnboarding();
   const universities = useUniversities();
   const [step, setStep] = useState(0);
@@ -170,7 +173,17 @@ export function Onboarding() {
         schedule: { days, minutes },
         ...(dream ? { university_id: dream.id } : {}),
       },
-      { onSuccess: (r) => void navigate(r.roadmaps.length === 1 ? `/roadmaps/${r.roadmaps[0]!.id}` : '/roadmaps', { replace: true }) },
+      {
+        onSuccess: async (r) => {
+          // Foundation Math chosen means the new course (spec 41.5), which isn't in the roadmaps' list.
+          const foundation = await fetchFoundationMap(queryClient).then(
+            (m) => m.yours,
+            () => false,
+          );
+          const only = r.roadmaps.length === 1 ? `/roadmaps/${r.roadmaps[0]!.id}` : '/roadmaps';
+          void navigate(foundation ? (r.roadmaps.length === 0 ? '/foundation' : '/roadmaps') : only, { replace: true });
+        },
+      },
     );
   }
 
