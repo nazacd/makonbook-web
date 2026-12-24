@@ -256,7 +256,11 @@ prints), the lesson flow on Today, the group's tab and the teacher's map
 (`Flow`: the place learning or next, Start learning, Confirm done, Add extra
 stop and Undo from `flow.next`, a confirm saying what happens for all but
 Start, the 409s read the flow again; the old one tap answers 410
-`position_retired`), the group's Foundation tab (shown when `GET
+`position_retired`; "Where is your group?" while `flow.setup.done` is false
+and Change lesson after it (`LessonChange`: a lesson picked, its effects from
+`…/flow/lesson/preview` shown before anything changes, a reason for 3
+lessons or more, which a manager reviews; lessons before it become done,
+taught before the app, and students owe nothing there)), the group's Foundation tab (shown when `GET
 /v1/teacher/groups/{id}/courses/math-foundation-v2` answers: the flow, its
 extra stops (each with its teachers' page at
 `/groups/:id/foundation/extra-stops/:stopId`), students × lessons with checkpoints and month tests, the

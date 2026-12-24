@@ -138,7 +138,7 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
               <Users size={11} aria-hidden="true" /> Your class
             </Pill>
           )}
-          {teacher ? null : done ? <Pill tone="good">Done</Pill> : locked ? <Pill tone="neutral">{lockWords(l.lock)}</Pill> : <Pill tone="primary">{p && (p.level_check.best != null || p.homework_core.final > 0) ? 'In progress' : 'Open'}</Pill>}
+          {teacher ? null : l.taught_outside && !(p?.level_check.passed && p.homework_core.final >= p.homework_core.total) ? <Pill tone="info">Taught before the app</Pill> : done ? <Pill tone="good">Done</Pill> : locked ? <Pill tone="neutral">{lockWords(l.lock)}</Pill> : <Pill tone="primary">{p && (p.level_check.best != null || p.homework_core.final > 0) ? 'In progress' : 'Open'}</Pill>}
         </span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">

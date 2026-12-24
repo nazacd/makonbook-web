@@ -76,6 +76,8 @@ export type StudentExtraStop = Schemas['FoundationStudentExtraStop'];
 export type ExtraStopEntry = Schemas['FoundationExtraStopEntry'];
 export type ExtraStopProgress = Schemas['FoundationExtraStopProgress'];
 export type LevelCheckProgress = Schemas['FoundationLevelCheckProgress'];
+export type LessonChange = Schemas['FoundationLessonChange'];
+export type Snapshot = Schemas['FoundationSnapshot'];
 export type LockReason = NonNullable<Schemas['FoundationLock']>;
 
 /** The course's id in the API (the old roadmap is `math-foundation`). */
@@ -279,6 +281,23 @@ export function useFoundationGroup(groupId: number, enabled = true) {
   });
 }
 
+/**
+ * What setting the group's lesson would do (a dry run, spec 42.3): the
+ * lessons that become done as taught outside the app, those that reopen, how
+ * far the group moves, whether a reason and a manager's review are needed,
+ * and the expected end before and after. Read afresh for each lesson picked.
+ */
+export function useLessonPreview(groupId: number, lesson: string | null) {
+  return useQuery({
+    queryKey: ['foundation-teacher', 'lesson-preview', groupId, lesson],
+    enabled: !!lesson,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: () => call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/lesson/preview', { params: { path: { ...C, groupId } }, body: { lesson: lesson! } })),
+  });
+}
+
 const flowKey = (groupId: number) => [...teacherKey, 'flow', groupId] as const;
 
 /** The group's lesson flow (spec 42.3): its places in order with their state, what each action applies to now, the log. */
@@ -291,7 +310,7 @@ export function useGroupFlow(groupId: number, enabled = true) {
   });
 }
 
-export type FlowStep = { action: 'start'; place: string } | { action: 'done'; place: string } | { action: 'extra_stop'; after: string } | { action: 'undo'; id: number };
+export type FlowStep = { action: 'start'; place: string } | { action: 'done'; place: string } | { action: 'extra_stop'; after: string } | { action: 'undo'; id: number } | { action: 'set'; lesson: string; reason?: string };
 
 /** The flow's 409s: another teacher (or a second tap) changed it first; the flow is read again. */
 export const FLOW_CONFLICTS = new Set(['place_not_ready', 'place_not_learning', 'extra_stop_not_here', 'nothing_to_undo', 'flow_changed']);
@@ -309,7 +328,7 @@ export function useFlowStep(groupId: number) {
     void qc.invalidateQueries({ queryKey: key });
   };
   return useMutation({
-    mutationFn: async (step: FlowStep): Promise<{ flow: Flow; extraStop: ExtraStop | null }> => {
+    mutationFn: async (step: FlowStep): Promise<{ flow: Flow; extraStop: ExtraStop | null; change?: LessonChange }> => {
       const path = { params: { path: { ...C, groupId } } };
       switch (step.action) {
         case 'start':
@@ -322,6 +341,10 @@ export function useFlowStep(groupId: number) {
         }
         case 'undo':
           return { flow: await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/undo', { ...path, body: { action: step.id } })), extraStop: null };
+        case 'set': {
+          const r = await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/lesson', { ...path, body: { lesson: step.lesson, ...(step.reason ? { reason: step.reason } : {}) } }));
+          return { flow: r.flow!, extraStop: null, change: r };
+        }
       }
     },
     onSuccess: ({ flow }) => {

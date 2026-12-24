@@ -53,6 +53,19 @@ function ShortNote({ icon: Icon, title, children }: { icon: LucideIcon; title: s
 
 // --- Students ---------------------------------------------------------------
 
+/** Whether the stop's level check counts for the lesson's (two thirds of its questions, spec 42.5), in words. */
+function CountsLine({ x }: { x: { lesson: number; counts_for_lesson: boolean; level_check_size: number; level_check_needed: number } }) {
+  return x.counts_for_lesson ? (
+    <span className="t-footnote mt-0.5 flex items-start gap-1 font-semibold text-good">
+      <CheckCircle2 size={13} className="mt-[3px] shrink-0" aria-hidden="true" /> This level check counts for lesson {x.lesson}: pass it with every question new to you, and lesson {x.lesson}’s level check is passed too.
+    </span>
+  ) : (
+    <span className="t-footnote mt-0.5 flex items-start gap-1 text-ink-2">
+      <Info size={13} className="mt-[3px] shrink-0" aria-hidden="true" /> Practice only: it has {x.level_check_size} of the {x.level_check_needed} questions needed to count for lesson {x.lesson}.
+    </span>
+  );
+}
+
 export function ExtraStop() {
   const { stopId = '' } = useParams();
   const q = useStudentExtraStop(stopId);
@@ -115,12 +128,13 @@ function StudentStop({ x, lessonPassed }: { x: StudentExtraStop; lessonPassed: b
     start.mutate({ kind, place: x.id }, { onSuccess: (a) => open(a.id) });
   };
   const startError = start.error ? (start.error instanceof ApiError && start.error.code === 'no_items' ? 'This part has no exercises right now.' : start.error instanceof ApiError && start.error.code === 'lesson_locked' ? lockSentence('not_started', 'extra stop') : describeError(start.error)) : null;
-  const row = (kind: 'stop_review' | 'stop_fresh' | 'stop_level_check', icon: LucideIcon, title: string, detail: string) => (
+  const row = (kind: 'stop_review' | 'stop_fresh' | 'stop_level_check', icon: LucideIcon, title: string, detail: string, sub?: ReactNode) => (
     <PracticeRow
       key={kind}
       icon={icon}
       title={title}
       detail={detail}
+      sub={sub}
       status={p?.practice[kind]}
       level={kind === 'stop_level_check' ? lc : undefined}
       pending={start.isPending && startedKind === kind}
@@ -159,7 +173,7 @@ function StudentStop({ x, lessonPassed }: { x: StudentExtraStop; lessonPassed: b
           </p>
         </div>
       ) : (
-        x.level_check > 0 && <p className="t-subhead rounded-control bg-surface-2 px-4 py-3 text-ink">The stop is done when you pass its new level check ({x.pass_percent}%). If it is as long as lesson {x.lesson}’s level check and every question is new to you, passing it passes that one too.</p>
+        x.level_check > 0 && <p className="t-subhead rounded-control bg-surface-2 px-4 py-3 text-ink">The stop is done when you pass its new level check ({x.pass_percent}%).</p>
       )}
 
       <section className="flex flex-col gap-2.5" aria-labelledby="xs-parts">
@@ -182,7 +196,7 @@ function StudentStop({ x, lessonPassed }: { x: StudentExtraStop; lessonPassed: b
             </ShortNote>
           )}
           {x.level_check > 0 ? (
-            row('stop_level_check', ClipboardCheck, '3. New level check', `${x.level_check} ${x.level_check === 1 ? 'question' : 'questions'} you haven’t seen, ${x.pass_percent}% to pass. Not timed.`)
+            row('stop_level_check', ClipboardCheck, '3. New level check', `${x.level_check} ${x.level_check === 1 ? 'question' : 'questions'} you haven’t seen, ${x.pass_percent}% to pass. Not timed.`, <CountsLine x={x} />)
           ) : (
             <ShortNote icon={ClipboardCheck} title="3. New level check: not ready">
               There aren’t enough new exercises for a new level check right now. Take lesson {x.lesson}’s own level check again instead, from the lesson’s Practice.
@@ -234,6 +248,7 @@ function TeacherStopView({ x, g, groupId }: { x: TeacherStop; g: GroupFoundation
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {x.removed_at ? <Pill tone="neutral">Taken off the map</Pill> : <Pill tone={STATE[x.state].tone}>{STATE[x.state].text}</Pill>}
           <Pill tone="neutral">{x.group.name}</Pill>
+          {x.level_check_size > 0 && <Pill tone={x.counts_for_lesson ? 'good' : 'neutral'}>{x.counts_for_lesson ? `Counts for lesson ${x.lesson}` : 'Level check: practice only'}</Pill>}
         </div>
         <p className="t-footnote mt-3 text-ink-3">
           Added by {x.teacher?.name ?? 'a teacher'}, {when(x.created_at)}. Built by the app from the group’s answers; the exercises stay the same.
@@ -259,7 +274,7 @@ function TeacherStopView({ x, g, groupId }: { x: TeacherStop; g: GroupFoundation
 
       <Part title="1. Review" sub={`The lesson’s class work and homework exercises the group got wrong most often, most first (${x.review.length}).`} ids={x.review} x={x} items={items} empty="Nobody in the group got this lesson’s exercises wrong, so there is nothing to review." />
       <Part title="2. Fresh set" sub={`New exercises of the lesson’s sets that nobody in the group has had (${x.fresh.length}).`} ids={x.fresh} x={x} items={items} empty="No unused exercises were left for this lesson." />
-      <Part title="3. New level check" sub={`An unseen exercise of the same set and difficulty for each of the lesson’s level check (${x.level_check.length}), ${x.pass_percent}% to pass. ${x.short.includes('level_check') ? 'It is shorter than the lesson’s, so passing it doesn’t pass the lesson’s level check.' : 'Passing it passes the lesson’s level check for a student who hadn’t seen any of its questions.'}`} ids={x.level_check} x={x} items={items} empty="No unseen exercises of the level check’s sets were left, so students can’t take it. They can retake the lesson’s own level check." />
+      <Part title="3. New level check" sub={`An unseen exercise of the same set and difficulty for each of the lesson’s level check (${x.level_check.length}), ${x.pass_percent}% to pass. ${x.counts_for_lesson ? `It counts for lesson ${x.lesson}: passing it, with every question new to the student, passes the lesson’s level check.` : `Practice only: it has ${x.level_check_size} of the ${x.level_check_needed} questions needed to count for lesson ${x.lesson}.`}`} ids={x.level_check} x={x} items={items} empty="No unseen exercises of the level check’s sets were left, so students can’t take it. They can retake the lesson’s own level check." />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { BookOpen, CalendarClock, Check, ChevronRight, Lock, Map as MapIcon, RotateCcw, Trash2, Users } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, ChevronRight, History, Lock, Map as MapIcon, RotateCcw, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -74,6 +74,7 @@ function ExtraStops({ g, groupId }: { g: GroupFoundation; groupId: number }) {
                   <span className="t-footnote block text-ink-3">
                     Added by {x.teacher?.name ?? 'a teacher'}, {at(x.created_at)}
                   </span>
+                  {x.level_check_size > 0 && <span className={`t-footnote block ${x.counts_for_lesson ? 'text-good' : 'text-ink-2'}`}>{x.counts_for_lesson ? `Its level check counts for lesson ${x.lesson}.` : `Its level check is practice only: ${x.level_check_size} of the ${x.level_check_needed} questions needed to count.`}</span>}
                   {x.notes.length > 0 && <span className="t-footnote block text-watch">{x.notes.join(' ')}</span>}
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">
@@ -108,6 +109,9 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
         <Legend className="bg-fill-good" text="Done" />
         <Legend className="bg-watch-tint ring-1 ring-inset ring-fill-watch" text="Level check best %" />
         <Legend className="bg-surface-2" text="Open, not started" />
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex size-3 items-center justify-center rounded-[3px] border border-dashed border-line-strong" aria-hidden="true" /> Taught before the app (nothing owed)
+        </span>
         <span className="inline-flex items-center gap-1.5">
           <Lock size={11} aria-hidden="true" /> Locked
         </span>
@@ -181,13 +185,16 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                     const c = s.lessons[i];
                     if (!c) return <td key={l.id} className="border-b border-line" />;
                     const hw = `${c.homework_core.final}/${c.homework_core.total}`;
-                    const words = c.state === 'done' ? 'done' : c.state === 'locked' ? 'locked' : `${c.level_check_passed ? 'level check passed' : c.level_check_best != null ? `level check best ${c.level_check_best}%` : 'level check not taken'}, homework ${hw}`;
-                    const look = c.state === 'done' ? 'bg-fill-good text-white' : c.state === 'locked' ? 'text-ink-3' : c.level_check_best != null ? 'bg-watch-tint text-watch ring-1 ring-inset ring-fill-watch' : 'bg-surface-2 text-ink-3';
+                    const own = c.level_check_passed ? 'level check passed' : c.level_check_best != null ? `level check best ${c.level_check_best}%` : 'level check not taken';
+                    // Taught before the app (the group's lesson was set past it): nothing owed, never missing; the student's own work still shows.
+                    const outside = c.taught_outside && !(c.level_check_passed && c.homework_core.final >= c.homework_core.total);
+                    const words = outside ? `taught before the app, nothing owed (${own})` : c.state === 'done' ? 'done' : c.state === 'locked' ? 'locked' : `${own}, homework ${hw}`;
+                    const look = outside ? 'border border-dashed border-line-strong text-ink-3' : c.state === 'done' ? 'bg-fill-good text-white' : c.state === 'locked' ? 'text-ink-3' : c.level_check_best != null ? 'bg-watch-tint text-watch ring-1 ring-inset ring-fill-watch' : 'bg-surface-2 text-ink-3';
                     return (
                       <td key={l.id} className={`border-b border-line p-[3px] ${l.number === g.position.lesson ? 'bg-accent-tint/60' : ''}`}>
                         <span title={`${name}, lesson ${l.number}: ${words}`} aria-label={`Lesson ${l.number}: ${words}`} className={`flex h-9 w-10 flex-col items-center justify-center rounded-[6px] leading-none tabular ${look}`}>
-                          <span className="text-[11px] font-bold">{c.state === 'done' ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : c.state === 'locked' ? <Lock size={11} aria-hidden="true" /> : c.level_check_best != null ? `${c.level_check_best}%` : '·'}</span>
-                          {c.state !== 'locked' && c.homework_core.total > 0 && <span className={`mt-0.5 text-[9.5px] ${c.state === 'done' ? 'text-white/85' : 'text-ink-3'}`}>{hw}</span>}
+                          <span className="text-[11px] font-bold">{outside ? c.level_check_best != null ? `${c.level_check_best}%` : <History size={12} aria-hidden="true" /> : c.state === 'done' ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : c.state === 'locked' ? <Lock size={11} aria-hidden="true" /> : c.level_check_best != null ? `${c.level_check_best}%` : '·'}</span>
+                          {!outside && c.state !== 'locked' && c.homework_core.total > 0 && <span className={`mt-0.5 text-[9.5px] ${c.state === 'done' ? 'text-white/85' : 'text-ink-3'}`}>{hw}</span>}
                         </span>
                       </td>
                     );

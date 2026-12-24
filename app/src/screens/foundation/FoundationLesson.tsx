@@ -66,10 +66,12 @@ export function FoundationLesson() {
   );
 }
 
-function LessonError({ err, lock }: { err: unknown; lock: LockReason | null }) {
+function LessonError({ err, lock: mapLock }: { err: unknown; lock: LockReason | null }) {
   const code = err instanceof ApiError ? err.code : null;
+  // The 403 says why in fields.lock (spec 42.3); the map is the fallback.
+  const sent = err instanceof ApiError ? err.fields?.lock : undefined;
+  const lock = sent === 'not_started' || sent === 'previous_lesson' || sent === 'enrolled_only' ? sent : mapLock;
   const status = err instanceof ApiError ? err.status : 0;
-  // 403 lesson_locked says only that it is locked; the map says why (spec 42.3: not_started, previous_lesson).
   const text =
     code === 'enrolled_only'
       ? 'This lesson opens for SATMAKON students. Free accounts read the first lessons of the course.'
@@ -92,7 +94,11 @@ function LessonError({ err, lock }: { err: unknown; lock: LockReason | null }) {
   );
 }
 
+/** A lesson the student's group was taught before the app (spec 42.3: its lesson was set past it). */
+const OUTSIDE = 'Your class did this lesson before the app. You owe nothing here, and it counts as done. You can still read it and practise.';
+
 function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined }) {
+  const outside = !!lessonOnMap(map, d.lesson.id)?.entry.taught_outside;
   const steps = d.lesson.steps;
   const parts: Part[] = ['start', ...steps.map((_, i) => `${i + 1}` as Part), 'summary', 'practice'];
   const [params, setParams] = useSearchParams();
@@ -158,10 +164,16 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
       {part === 'start' && (
         <div className="flex flex-col gap-3.5">
           <LessonHead d={d} map={map}>
-            {d.state === 'done' && (
-              <p className="t-subhead mt-4 flex items-center gap-2 rounded-control bg-good-tint px-3.5 py-2.5 text-ink">
-                <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden="true" /> You have done this lesson.
+            {outside ? (
+              <p className="t-subhead mt-4 flex items-start gap-2 rounded-control bg-info-tint px-3.5 py-2.5 text-ink">
+                <History size={17} className="mt-0.5 shrink-0 text-info" aria-hidden="true" /> {OUTSIDE}
               </p>
+            ) : (
+              d.state === 'done' && (
+                <p className="t-subhead mt-4 flex items-center gap-2 rounded-control bg-good-tint px-3.5 py-2.5 text-ink">
+                  <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden="true" /> You have done this lesson.
+                </p>
+              )
             )}
             {saved && offer && (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-accent-tint px-3.5 py-2.5">
@@ -194,7 +206,7 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
         </div>
       )}
 
-      {part === 'practice' && <LessonPractice d={d} />}
+      {part === 'practice' && <LessonPractice d={d} outside={outside} />}
 
       <Footer prev={at > 0 ? parts[at - 1]! : null} next={at < parts.length - 1 ? parts[at + 1]! : null} label={label} go={go} nextLesson={part === 'summary' || part === 'practice' ? <NextLesson d={d} map={map} /> : null} />
     </div>

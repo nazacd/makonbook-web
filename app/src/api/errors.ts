@@ -140,6 +140,8 @@ export function describeError(error: unknown): string {
       return 'There is nothing to undo.';
     case 'flow_changed':
       return 'Someone changed the group’s place a moment ago. Look at it again before you undo.';
+    case 'reason_required':
+      return 'Write why the group moves this far. It is needed for a change of 3 lessons or more.';
     case 'position_retired':
       return 'The group’s lesson is set with Start learning and Confirm done now.';
     default:

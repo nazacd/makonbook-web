@@ -230,6 +230,14 @@ function madeUp() {
   for (let k = 0; k < 3; k++) items[item('D1-01-S02', `\\(${k + 2}(a + 2) - ${k + 1}a\\), \\(a = 2\\)`, `\\(a + ${2 * k + 4}\\); \\(${2 * k + 6}\\)`)].lesson = 'd-01-01';
   // Lesson 2's pool too (made up): an extra stop after it has a fresh set and a new level check. The later lessons have none, so theirs come out short.
   for (let k = 0; k < 8; k++) items[eq(k + 30)].lesson = 'd-01-02';
+  // Lesson 3 has a pool too (its extra stop's level check counts for the lesson); lesson 5 only one exercise like
+  // its level check's first (its extra stop's level check has 1 of the 2 it needs: practice only).
+  for (let k = 0; k < 8; k++) items[eq(k + 50)].lesson = 'd-02-01';
+  {
+    const l5 = lessons.find((l) => l.id === 'd-03-01');
+    const first = items[l5.practice.level_check.items[0]];
+    items[item('D1-04-S01', '\\(9x + 4 = 31\\)', '\\(x = 3\\)', { difficulty: first.difficulty })].lesson = 'd-03-01';
+  }
   // Lesson 3's class work also has the other answer fields (all made up; `accept` is the mock's own key, never sent).
   lessons[2].practice.classwork.push(
     item('D1-03-S01', '\\(2x > 6\\)', '\\(x > 3\\)', { accept: ['x>3', '(3;oo)', '(3,oo)'] }),
@@ -377,7 +385,6 @@ module.exports = function foundation(ctx) {
   function placesOf(gid) {
     const f = flowOf(gid);
     const live = f.actions.filter((a) => a.action !== 'undo' && !a.undone_at);
-    const mark = (a) => (a ? { at: a.at, teacher: a.teacher, by_migration: a.by_migration } : null);
     const out = [];
     for (const l of lessonList()) {
       out.push({ id: l.id, kind: 'lesson', lesson_id: l.id, lesson: l.number, extra_stop: null, title: `Lesson ${l.number}: ${l.title}` });
@@ -386,12 +393,26 @@ module.exports = function foundation(ctx) {
         out.push({ id: x.id, kind: 'extra_stop', lesson_id: l.id, lesson: l.number, extra_stop: n, title: stopName(n, l.number) });
       }
     }
-    for (const p of out) {
-      p.skipped = false; // the made-up course never changes version
-      const started = [...live].reverse().find((a) => a.action === 'start' && a.place === p.id);
-      const done = [...live].reverse().find((a) => a.action === 'done' && a.place === p.id);
-      Object.assign(p, { state: done ? 'done' : started ? 'learning' : 'not_yet', started: mark(started), done: mark(done) });
+    // The state is a replay of the actions not undone, in order (Undo only ever undoes the last one).
+    const mark = (a, outside = false) => ({ at: a.at, teacher: a.teacher, by_migration: a.by_migration, outside });
+    const st = new Map(out.map((p) => [p.id, { state: 'not_yet', started: null, done: null }]));
+    for (const a of live) {
+      const x = st.get(a.place);
+      if (a.action === 'start' && x) Object.assign(x, { state: 'learning', started: mark(a) });
+      else if (a.action === 'done' && x) Object.assign(x, { state: 'done', done: mark(a) });
+      else if (a.action === 'set') {
+        // Before the lesson: done (taught outside the app where it wasn't); the lesson: learning; after it: not yet.
+        const at = out.findIndex((p) => p.id === a.place);
+        out.forEach((p, i) => {
+          const y = st.get(p.id);
+          if (i < at) {
+            if (y.state !== 'done') Object.assign(y, { state: 'done', done: mark(a, true) });
+          } else if (i === at) Object.assign(y, { state: 'learning', started: mark(a), done: null });
+          else Object.assign(y, { state: 'not_yet', started: null, done: null });
+        });
+      }
     }
+    for (const p of out) Object.assign(p, { skipped: false }, st.get(p.id)); // the made-up course never changes version
     return out;
   }
   const placeTitle = (gid, id) => {
@@ -409,13 +430,64 @@ module.exports = function foundation(ctx) {
     const undo = [...f.actions].reverse().find((a) => a.action !== 'undo' && !a.undone_at) ?? null;
     return { ps, current, start: !current && firstOpen >= 0 ? ps[firstOpen].id : null, done: current?.id ?? null, extra_stop_after: current ? current.id : (lastDone?.id ?? null), undo };
   }
-  const actionOut = (gid, a) => ({ ...a, place_title: placeTitle(gid, a.place) });
+  const ACTION_DEFAULTS = { by_admin: null, setup: false, from: null, from_title: null, jump: null, reason: null, needs_review: false, reviewed_at: null, reviewed_by: null };
+  const actionOut = (gid, a) => {
+    const { prev: _p, ...rest } = a;
+    return { ...ACTION_DEFAULTS, ...rest, place_title: placeTitle(gid, a.place) };
+  };
+  /** "Where is your group?": set up once a set, or a teacher's own start or done, is in the flow. */
+  function setupOf(gid) {
+    const f = flowOf(gid);
+    const done = f.actions.some((a) => !a.undone_at && (a.action === 'set' || ((a.action === 'start' || a.action === 'done') && !a.by_migration)));
+    const n = nextOf(gid);
+    const p = n.current ?? n.ps.find((x) => x.id === n.start) ?? n.ps[0];
+    const l = lessonById(p.lesson_id);
+    return { done, suggested: l.id, lesson: l.number, title: l.title };
+  }
+  /** The course start and ends (spec 42.6), made up simply: a lesson day every 2 days. */
+  function snapshot(gid, ps) {
+    const f = flowOf(gid);
+    const firstStart = f.actions.find((a) => (a.action === 'start' || a.action === 'set') && !a.undone_at);
+    const start = firstStart ? Date.parse(firstStart.at) : Date.now();
+    const planned = start + (lessonList().length - 1) * 2 * DAY;
+    const left = ps.filter((p) => p.state !== 'done').length;
+    const expected = Date.now() + Math.max(0, left - 1) * 2 * DAY;
+    return { started_on: schoolDay(start), planned_end: schoolDay(planned), expected_end: schoolDay(expected), late_days: Math.round((Date.parse(schoolDay(expected)) - Date.parse(schoolDay(planned))) / DAY), beyond_schedule: false };
+  }
+  /** What setting the group's lesson does (spec 42.3); `apply` keeps it. */
+  function lessonChange(gid, lessonId, reason, me, apply) {
+    const l = lessonById(lessonId);
+    if (!l) return { status: 404, code: 'not_found' };
+    if (typeof reason === 'string' && reason.length > 500) return { status: 422, code: 'invalid_answer', fields: { reason: 'at most 500 characters' } };
+    const n = nextOf(gid);
+    const ps = n.ps;
+    const setup = !setupOf(gid).done;
+    const fromPlace = n.current ?? ps.find((x) => x.id === n.start) ?? ps[ps.length - 1];
+    const fromLesson = fromPlace.lesson;
+    const at = ps.findIndex((p) => p.id === l.id);
+    const outside = ps.filter((p, i) => i < at && p.state !== 'done').map((p) => p.id);
+    const reopened = ps.filter((p, i) => i >= at && (p.state === 'done' || (p.state === 'learning' && i > at))).map((p) => p.id);
+    const after = ps.map((p, i) => ({ ...p, state: i < at ? 'done' : i === at ? 'learning' : 'not_yet' }));
+    const jump = l.number - fromLesson;
+    const needs = !setup && Math.abs(jump) >= 3;
+    const change = {
+      lesson: l.id, number: l.number, title: l.title, from: fromPlace.id, from_title: fromPlace.title, from_lesson: fromLesson, jump, setup, needs_reason: needs, needs_review: needs,
+      outside, reopened, extra_stops: reopened.filter((id) => ps.find((p) => p.id === id).kind === 'extra_stop'),
+      before: snapshot(gid, ps), after: snapshot(gid, after), late_change: null, students: rosterOf(gid).length,
+    };
+    change.late_change = change.after.late_days - change.before.late_days;
+    if (!apply) return { status: 200, body: change };
+    if (needs && !(reason || '').trim()) return { status: 422, code: 'reason_required', fields: { reason: 'say why the group moves 3 lessons or more' } };
+    flowOf(gid).actions.push({ id: actionSeq++, action: 'set', place: l.id, teacher: teacherRef(me), by_migration: false, at: isoNow(), undoes: null, undone_at: null, setup, from: fromPlace.id, from_title: fromPlace.title, jump, reason: (reason || '').trim() || null, needs_review: needs, reviewed_at: null, reviewed_by: null, by_admin: null });
+    notifyGroup(gid, `Your group is at lesson ${l.number}: ${l.title}`, `/foundation/lessons/${l.id}`);
+    return { status: 200, body: { ...change, flow: flowOut(gid) } };
+  }
   function flowOut(gid) {
     const f = flowOf(gid);
     const n = nextOf(gid);
     const firstStart = f.actions.find((a) => a.action === 'start' && !a.undone_at);
     return {
-      group: { id: gid, name: groupById(gid).name }, course: COURSE_ID, places: n.ps, current: n.current?.id ?? null,
+      group: { id: gid, name: groupById(gid).name }, course: COURSE_ID, places: n.ps, current: n.current?.id ?? null, setup: setupOf(gid),
       next: { start: n.start, done: n.done, extra_stop_after: n.extra_stop_after, undo: n.undo ? actionOut(gid, n.undo) : null },
       started_on: firstStart ? schoolDay(Date.parse(firstStart.at)) : null, seeded_lesson: f.seeded_lesson,
       log: [...f.actions].reverse().map((a) => actionOut(gid, a)),
@@ -483,7 +555,8 @@ module.exports = function foundation(ctx) {
     const notes = [];
     if (!review.length) short.push('review'), notes.push('Nobody in the group got this lesson’s exercises wrong, so there is no review.');
     if (fresh.length < 12) short.push('fresh'), notes.push(fresh.length ? `The lesson’s pool had only ${fresh.length} unused exercises for the fresh set.` : 'The lesson’s pool had no unused exercises left for the fresh set.');
-    if (level_check.length < lcItems.length) short.push('level_check'), notes.push(level_check.length ? `Only ${level_check.length} of the level check’s ${lcItems.length} exercises had an unseen one of the same set and difficulty. A short level check doesn’t pass the lesson’s.` : 'No unseen exercises of the level check’s sets were left, so this stop has no level check.');
+    const need = Math.ceil((lcItems.length * 2) / 3);
+    if (level_check.length < lcItems.length) short.push('level_check'), notes.push(level_check.length ? `Only ${level_check.length} of the level check’s ${lcItems.length} exercises had an unseen one of the same set and difficulty.${level_check.length < need ? ` It needs ${need} to count for the lesson, so it is practice only.` : ''}` : 'No unseen exercises of the level check’s sets were left, so this stop has no level check.');
     const x = { id: `e0000000-0000-4000-8000-${String(stopSeq++).padStart(12, '0')}`, group_id: gid, lesson_id: lesson.id, teacher: teacherRef(me), created_at: isoNow(), removed_at: null, review, fresh, level_check, pass: lesson.practice.level_check.pass, short, notes, missed: Object.fromEntries(review.map((id) => [id, { students: missed[id].students.size, wrong: missed[id].wrong }])) };
     f.stops.push(x);
     return x;
@@ -496,7 +569,7 @@ module.exports = function foundation(ctx) {
     const out = {
       id: x.id, lesson_id: l.id, lesson: l.number, lesson_title: l.title, number: stopNumber(f, x), group: { id: x.group_id, name: groupById(x.group_id).name }, teacher: x.teacher,
       created_at: x.created_at, removed_at: x.removed_at, state: x.removed_at ? 'not_yet' : groupStateOf(x.group_id, x.id), version: 1,
-      review: x.review, fresh: x.fresh, level_check: x.level_check, pass_percent: percent(x.pass), short: x.short, notes: x.notes,
+      review: x.review, fresh: x.fresh, level_check: x.level_check, pass_percent: percent(x.pass), short: x.short, notes: x.notes, ...countsOf(x),
     };
     if (teacher) {
       const ids = [...x.review, ...x.fresh, ...x.level_check];
@@ -515,6 +588,11 @@ module.exports = function foundation(ctx) {
       });
     }
     return out;
+  }
+  /** Two thirds of the lesson's level check, rounded up: the size a stop's level check needs to count for the lesson. */
+  function countsOf(x) {
+    const need = Math.ceil((lessonById(x.lesson_id).practice.level_check.items.length * 2) / 3);
+    return { counts_for_lesson: x.level_check.length > 0 && x.level_check.length >= need, level_check_size: x.level_check.length, level_check_needed: need };
   }
   /** A student's own standing in an extra stop. */
   function stopProgress(cid, x) {
@@ -563,7 +641,7 @@ module.exports = function foundation(ctx) {
     const lcs = finished(mine(cid, l.id, 'level_check'));
     // A passed new level check of one of its extra stops passes the lesson's, unless it came out short.
     const earlierSeen = (x, a) => mine(cid).some((b) => b.id !== a.id && Date.parse(b.started_at) < Date.parse(a.started_at) && b.items.some((id) => a.items.includes(id)));
-    const viaStop = stopsFor(gids).filter((x) => x.lesson_id === l.id && !x.short.includes('level_check')).some((x) => finished(mine(cid, x.id, 'stop_level_check')).some((a) => a.passed && !earlierSeen(x, a)));
+    const viaStop = stopsFor(gids).filter((x) => x.lesson_id === l.id && countsOf(x).counts_for_lesson).some((x) => finished(mine(cid, x.id, 'stop_level_check')).some((a) => a.passed && !earlierSeen(x, a)));
     const core = new Set(pr.homework_core);
     const finals = new Set(mine(cid, l.id, 'homework_core').flatMap((a) => a.items.filter((id) => a.state[id].final && core.has(id))));
     const due = [...dues.values()].find((d) => gids.includes(d.group_id) && d.kind === 'homework_core' && d.place === l.id);
@@ -587,21 +665,25 @@ module.exports = function foundation(ctx) {
     const gids = gidsIn ?? groupsOf(me).map((g) => g.id);
     const groupLesson = gids.length ? Math.max(...gids.map(furthestStarted)) : 0;
     const opened = new Set(gids.flatMap((g) => [...openedBy(g)]));
+    const outsideLessons = new Set(gids.flatMap((g) => placesOf(g).filter((p) => p.kind === 'lesson' && p.state === 'done' && p.done?.outside).map((p) => p.id)));
     const out = new Map();
     let prevDone = true;
     for (const l of lessonList()) {
       const progress = teacher ? null : lessonProgress(cid, l, gids);
-      const done = !teacher && isDone(progress);
+      // Taught outside the app (the group's lesson was set past it): nothing owed, it counts as done.
+      const outside = !teacher && !free(me) && outsideLessons.has(l.id);
+      const done = !teacher && (isDone(progress) || outside);
       let state = 'open';
       let lock = null;
       if (!teacher) {
         if (free(me) && l.number > FREE_LESSONS) (state = 'locked'), (lock = 'enrolled_only');
         else if (done) state = 'done';
         else if (gids.length && !free(me)) {
-          if (!opened.has(l.id)) (state = 'locked'), (lock = 'not_started');
+          // Lesson 1 is always open to a group's students (the owner's decision).
+          if (l.number !== 1 && !opened.has(l.id)) (state = 'locked'), (lock = 'not_started');
         } else if (!(l.number === 1 || prevDone)) (state = 'locked'), (lock = 'previous_lesson');
       }
-      out.set(l.id, { state, lock, progress, done });
+      out.set(l.id, { state, lock, progress, done, outside });
       prevDone = done;
     }
     return { lessons: out, groupLesson, gids, teacher };
@@ -642,7 +724,7 @@ module.exports = function foundation(ctx) {
           const s = st.lessons.get(id);
           const g0 = st.teacher ? null : st.gids[0];
           const extra = st.teacher ? [] : stopsFor(st.gids).filter((x) => x.lesson_id === id).map((x) => ({ id: x.id, number: stopNumber(flowOf(x.group_id), x), title: stopName(stopNumber(flowOf(x.group_id), x), l.number), ...stopState(me.id, x), group_state: groupStateOf(x.group_id, x.id) }));
-          return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress, group_state: g0 ? groupStateOf(g0, id) : null, extra_stops: extra };
+          return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress, group_state: g0 ? groupStateOf(g0, id) : null, extra_stops: extra, taught_outside: !!s.outside };
         }),
         checkpoint: check('checkpoint', u.id, u.checkpoint.items, u.checkpoint.pass, u.lessons[u.lessons.length - 1]),
       })),
@@ -658,7 +740,7 @@ module.exports = function foundation(ctx) {
     const l = p.lessons[idx];
     const st = teacher ? null : standing(me);
     const s = st?.lessons.get(l.id);
-    if (s?.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    if (s?.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked', fields: { lock: s.lock } };
     const unit = p.units.find((u) => u.id === l.unit);
     const { content, reveal, teacher: notes, ...plan } = l;
     const examples = new Set(l.steps.flatMap((x) => x.examples));
@@ -699,7 +781,7 @@ module.exports = function foundation(ctx) {
     const l = p.lessons.find((x) => x.id === lessonId);
     if (!l) return { status: 404, code: 'not_found' };
     const s = standing(me).lessons.get(l.id);
-    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked', fields: { lock: s.lock } };
     const help = (l.reveal || {})[itemId];
     const it = p.items[itemId];
     if (!help || !it) return { status: 404, code: 'not_found' };
@@ -778,13 +860,13 @@ module.exports = function foundation(ctx) {
     let timed = false;
     const lockOf = (lessonId) => {
       const s = st.lessons.get(lessonId);
-      return { status: 403, code: s?.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+      return { status: 403, code: s?.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked', fields: { lock: s?.lock ?? 'previous_lesson' } };
     };
     let lesson = null;
     if (STOP_KINDS.includes(kind)) {
       const x = stopsFor(st.gids).find((y) => y.id === place);
       if (!x) return { status: 404, code: 'not_found' };
-      if (stopState(me.id, x).state === 'locked') return { status: 403, code: 'lesson_locked' };
+      if (stopState(me.id, x).state === 'locked') return { status: 403, code: 'lesson_locked', fields: { lock: 'not_started' } };
       items = { stop_review: x.review, stop_fresh: x.fresh, stop_level_check: x.level_check }[kind];
       if (kind === 'stop_level_check') pass = x.pass;
     } else if (kind === 'checkpoint') {
@@ -972,7 +1054,7 @@ module.exports = function foundation(ctx) {
     const l = lessonById(lessonId);
     if (!l) return { status: 404, code: 'not_found' };
     const s = standing(me).lessons.get(l.id);
-    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
+    if (s.state === 'locked') return { status: 403, code: s.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked', fields: { lock: s.lock } };
     if (!l.steps.some((x) => x.try.includes(itemId))) return { status: 404, code: 'not_found' };
     const it = itemOf(itemId);
     if (!markable(it)) return { status: 409, code: 'not_markable' };
@@ -1054,7 +1136,7 @@ module.exports = function foundation(ctx) {
         client_id: s.client_id, first_name: s.first_name, last_name: s.last_name,
         done_lessons: [...st.lessons.values()].filter((x) => x.done).length,
         extra_stops: Object.fromEntries(liveStops(flowOf(gid)).map((x) => { const y = stopState(s.client_id, x); return [x.id, { state: y.state, lock: y.lock, practice: y.progress.practice, level_check: y.progress.level_check }]; })),
-        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
+        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock, taught_outside: !!x.outside, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
         checkpoints: Object.fromEntries(p.units.map((u) => [u.id, cell('checkpoint', u.id)])),
         tests: Object.fromEntries(p.tests.map((t) => [t.id, cell('month_test', t.id)])),
       };
@@ -1142,7 +1224,7 @@ module.exports = function foundation(ctx) {
       if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher'), true;
       return json(res, 200, { date: schoolDay(), groups: groupsOf(me).map((g) => ({ group: { id: g.id, name: g.name }, course: COURSE_ID, position: position(g.id) })) }), true;
     }
-    if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/foundation(\/position|\/students\/(\d+)|\/due-dates(?:\/([^/]+))?|\/flow(?:\/(start|done|extra-stops|undo))?|\/extra-stops\/([^/]+))?$/))) {
+    if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/foundation(\/position|\/students\/(\d+)|\/due-dates(?:\/([^/]+))?|\/flow(?:\/(start|done|extra-stops|undo|lesson\/preview|lesson))?|\/extra-stops\/([^/]+))?$/))) {
       const gid = Number(m[1]);
       if (!groupById(gid)) return err(res, 404, 'not_found', 'no such group'), true;
       if (!teaches(me, gid)) return err(res, 403, 'forbidden', 'not your group'), true;
@@ -1159,6 +1241,10 @@ module.exports = function foundation(ctx) {
           flowOf(gid).actions.push(a);
           return a;
         };
+        if (m[5] === 'lesson' || m[5] === 'lesson/preview') {
+          if (typeof body.lesson !== 'string' || !body.lesson) return fail(422, 'invalid_answer', 'no lesson', { lesson: 'the lesson to set' }), true;
+          return send(lessonChange(gid, body.lesson, body.reason, me, m[5] === 'lesson')), true;
+        }
         if (m[5] === 'start') {
           if (typeof body.place !== 'string' || !body.place) return fail(422, 'invalid_answer', 'no place', { place: 'the place to start' }), true;
           if (body.place !== n.start) return err(res, 409, 'place_not_ready', 'a place before it is not done, or another is learning'), true;
@@ -1244,7 +1330,7 @@ module.exports = function foundation(ctx) {
       const y = stopState(me.id, x);
       const l = lessonById(x.lesson_id);
       const n = stopNumber(flowOf(x.group_id), x);
-      return json(res, 200, { id: x.id, lesson_id: l.id, lesson: l.number, lesson_title: l.title, number: n, group: { id: x.group_id, name: groupById(x.group_id).name }, state: y.state, lock: y.lock, group_state: groupStateOf(x.group_id, x.id), review: x.review.length, fresh: x.fresh.length, level_check: x.level_check.length, pass_percent: percent(x.pass), progress: y.progress, attempts: mine(me.id, x.id).map(brief) }), true;
+      return json(res, 200, { id: x.id, lesson_id: l.id, lesson: l.number, lesson_title: l.title, number: n, group: { id: x.group_id, name: groupById(x.group_id).name }, state: y.state, lock: y.lock, group_state: groupStateOf(x.group_id, x.id), review: x.review.length, fresh: x.fresh.length, level_check: x.level_check.length, pass_percent: percent(x.pass), ...countsOf(x), progress: y.progress, attempts: mine(me.id, x.id).map(brief) }), true;
     }
     if (url === '/v1/me/foundation/attempts' && method === 'POST') return send(start(me, body.kind, body.place)), true;
     if ((m = url.match(/^\/v1\/me\/foundation\/attempts\/([^/]+)(\/items\/([^/]+)\/(check|self)|\/answers|\/submit)?$/))) {

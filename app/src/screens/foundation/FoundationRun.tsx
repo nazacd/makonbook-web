@@ -726,7 +726,7 @@ function Results({ a, where }: { a: Attempt; where: Where }) {
             </p>
           )}
           {level && !passed && wrong.length > 0 && <p className="t-footnote mt-3 text-ink-2">{stop ? 'Each wrong answer below links to the lesson step that teaches it. A new try has new exercises of the same kind.' : 'Each wrong answer below links to the step that teaches it. A new try of the level check has new exercises of the same kind.'}</p>}
-          {stop && passed && <p className="t-footnote mt-3 text-ink-2">When it is as long as the lesson’s level check and every question was new to you, it passes the lesson’s level check too.</p>}
+          {stop && passed && <p className="t-footnote mt-3 text-ink-2">If this level check counts for the lesson (the extra stop says so) and every question was new to you, the lesson’s level check is passed too.</p>}
         </header>
         <ol className="flex flex-col gap-3">
           {a.items.map((x, k) => (

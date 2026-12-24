@@ -1,4 +1,4 @@
-import { Check, ChevronRight, History, Play, Plus, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
+import { Check, ChevronRight, History, ListOrdered, MapPin, Play, Plus, RotateCcw, Undo2, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -8,6 +8,8 @@ import { FLOW_CONFLICTS, plainText, useFlowStep, useGroupFlow, type Flow, type F
 import { Spinner } from '@/components/Button';
 import { Skeleton } from '@/components/States';
 import { Modal, Pill } from '@/components/ui';
+
+import { changeWords, LessonChangeDialog } from './LessonChange';
 
 // The lesson flow (spec 42.3), the teacher's side: where the group is (the
 // place being learnt, else the next one to start), and the four actions the
@@ -54,6 +56,7 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
   const step = useFlowStep(groupId);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [said, setSaid] = useState<ReactNode>(null);
+  const [changing, setChanging] = useState(false);
 
   if (!f) {
     if (q.isError) return <p className="t-footnote text-bad">{describeError(q.error)}</p>;
@@ -137,7 +140,9 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
         ? { title: `Undo the start of ${name.toLowerCase()}?`, body: `It goes back to Not started. Your students can’t open it until you start it again, unless the place before it is done. Their work stays theirs.` }
         : undo.action === 'done'
           ? { title: `Undo Done for ${name.toLowerCase()}?`, body: `It goes back to Learning. The place after it closes again for your students until this one is done again. Their work stays theirs.` }
-          : { title: `Remove ${name.toLowerCase()}?`, body: `It leaves the map and the group’s plan, so it is no longer a delay. Your students’ work on it stays theirs.` };
+          : undo.action === 'set'
+            ? { title: undo.setup ? 'Undo the group’s setup?' : 'Undo the lesson change?', body: `The group goes back exactly where it was before${undo.from_title ? `: ${plainText(undo.from_title)}` : ''}. Lessons marked as taught before the app by it go back too. Your students’ work stays theirs.` }
+            : { title: `Remove ${name.toLowerCase()}?`, body: `It leaves the map and the group’s plan, so it is no longer a delay. Your students’ work on it stays theirs.` };
     setAsk({
       step: { action: 'undo', id: undo.id },
       icon: Undo2,
@@ -147,7 +152,7 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
         <>
           <p>{what.body}</p>
           <p className="t-footnote mt-2 text-ink-3">
-            {undo.by_migration ? 'This was set from the old lesson count' : `${ACTION_WORDS[undo.action]} by ${undo.teacher?.name ?? 'a teacher'}`}, {when(undo.at)}.
+            {undo.by_migration ? 'This was set from the old lesson count' : `${undo.action === 'set' ? 'Set' : ACTION_WORDS[undo.action]} by ${undo.teacher?.name ?? 'a teacher'}`}, {when(undo.at)}.
           </p>
         </>
       ),
@@ -161,8 +166,24 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
   const conflict = step.error instanceof ApiError && FLOW_CONFLICTS.has(step.error.code);
   const mark = place?.state === 'done' ? place.done : place?.started;
 
+  const setupCard = !f.setup.done ? (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-primary/30 bg-accent-tint px-3.5 py-3">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden="true">
+        <MapPin size={16} strokeWidth={2.4} />
+      </span>
+      <span className="min-w-0 flex-1 basis-48">
+        <span className="t-subhead block font-bold text-ink">Where is your group?</span>
+        <span className="t-footnote block text-ink-2">Choose the lesson the group is on now{f.setup.lesson ? `: we think lesson ${f.setup.lesson}` : ''}. The lessons before it count as taught before the app.</span>
+      </span>
+      <button type="button" onClick={() => (setSaid(null), setChanging(true))} className="lift inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13.5px] font-bold text-on-primary hover:bg-primary-hover">
+        Choose the lesson
+      </button>
+    </div>
+  ) : null;
+
   return (
     <div className={`flex flex-col gap-2.5 rounded-control border ${onDark ? 'border-line bg-surface' : 'border-line bg-surface-2'} ${compact ? 'px-3 py-2.5' : 'px-4 py-3.5'}`}>
+      {setupCard}
       {place ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className={`flex size-8 shrink-0 items-center justify-center rounded-[9px] text-[14px] font-bold tabular ${place.kind === 'extra_stop' ? 'bg-teal text-surface' : 'bg-primary text-on-primary'}`} aria-hidden="true">
@@ -182,10 +203,10 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
       )}
       {!compact && mark && (
         <p className="t-footnote text-ink-3">
-          {mark.by_migration ? 'Set from the old lesson count' : `${place?.state === 'done' ? 'Confirmed done' : 'Started'} by ${mark.teacher?.name ?? 'a teacher'}`}, {when(mark.at)}.
+          {mark.by_migration ? 'Set from the old lesson count' : mark.outside ? 'Taught before the app' : `${place?.state === 'done' ? 'Confirmed done' : 'Started'} by ${mark.teacher?.name ?? 'a teacher'}`}, {when(mark.at)}.
         </p>
       )}
-      {(startPlace || donePlace || after || undo) && (
+      {(startPlace || donePlace || after || undo || f.setup.done) && (
         <div className="flex flex-wrap items-center gap-2">
           {startPlace && (
             <button type="button" onClick={start} disabled={busy} className={primary}>
@@ -201,6 +222,11 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
           {after && (
             <button type="button" onClick={askExtra} disabled={busy} className={outline} title={`A revision stop after lesson ${after.lesson}, built by the app`}>
               <Plus size={15} strokeWidth={2.6} aria-hidden="true" /> Add extra stop
+            </button>
+          )}
+          {f.setup.done && (
+            <button type="button" onClick={() => (setSaid(null), setChanging(true))} disabled={busy} className={outline} title="Set the lesson the group is really on">
+              <ListOrdered size={15} aria-hidden="true" /> Change lesson
             </button>
           )}
           {undo && (
@@ -220,6 +246,17 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
           {describeError(step.error)}
         </p>
       ) : null}
+      {changing && (
+        <LessonChangeDialog
+          groupId={groupId}
+          flow={f}
+          onClose={() => setChanging(false)}
+          onDone={(c) => {
+            setChanging(false);
+            setSaid(changeWords(c));
+          }}
+        />
+      )}
       {ask && (
         <Modal
           title={ask.title}
@@ -262,8 +299,19 @@ function doneWords(s: FlowStep, f: Flow): string {
   return '';
 }
 
-const ACTION_WORDS: Record<FlowAction['action'], string> = { start: 'Started', done: 'Confirmed done', extra_stop: 'Added', undo: 'Undid' };
-const ACTION_ICON: Record<FlowAction['action'], LucideIcon> = { start: Play, done: Check, extra_stop: Plus, undo: Undo2 };
+const ACTION_WORDS: Record<FlowAction['action'], string> = { start: 'Started', done: 'Confirmed done', extra_stop: 'Added', undo: 'Undid', set: 'Set the lesson to' };
+const ACTION_ICON: Record<FlowAction['action'], LucideIcon> = { start: Play, done: Check, extra_stop: Plus, undo: Undo2, set: ListOrdered };
+
+/** A log entry in words. */
+function actionText(a: FlowAction, undid: FlowAction | undefined): string {
+  if (a.action === 'undo') return `Undid: ${undid ? actionText(undid, undefined).replace(/^./, (x) => x.toLowerCase()) : plainText(a.place_title)}`;
+  if (a.action === 'set') {
+    if (a.setup) return `Set up at ${plainText(a.place_title)}`;
+    const j = a.jump ?? 0;
+    return `Moved the group from ${a.from_title ? plainText(a.from_title) : 'its place'} to ${plainText(a.place_title)} (${j > 0 ? `${j} on` : `${-j} back`})`;
+  }
+  return `${ACTION_WORDS[a.action]} ${plainText(a.place_title)}`;
+}
 
 /** The flow's log, newest first: who did what, and when; what was undone says so. */
 export function FlowLog({ flow }: { flow: Flow }) {
@@ -282,19 +330,23 @@ export function FlowLog({ flow }: { flow: Flow }) {
           {list.map((a) => {
             const Icon = ACTION_ICON[a.action];
             const undid = a.undoes != null ? byId.get(a.undoes) : undefined;
-            const text = a.action === 'undo' ? `Undid: ${undid ? `${ACTION_WORDS[undid.action].toLowerCase()} ${plainText(undid.place_title)}` : plainText(a.place_title)}` : `${ACTION_WORDS[a.action]} ${plainText(a.place_title)}`;
+            const text = actionText(a, undid);
             return (
               <li key={a.id} className="flex items-start gap-3 px-4 py-2.5">
-                <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${a.undone_at ? 'bg-surface-2 text-ink-3' : a.action === 'done' ? 'bg-good-tint text-good' : a.action === 'extra_stop' ? 'bg-teal/15 text-teal' : 'bg-accent-tint text-accent'}`} aria-hidden="true">
+                <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${a.undone_at ? 'bg-surface-2 text-ink-3' : a.action === 'done' ? 'bg-good-tint text-good' : a.action === 'extra_stop' ? 'bg-teal/15 text-teal' : a.action === 'set' ? 'bg-watch-tint text-watch' : 'bg-accent-tint text-accent'}`} aria-hidden="true">
                   <Icon size={14} strokeWidth={2.6} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={`t-subhead block ${a.undone_at ? 'text-ink-3 line-through decoration-1' : 'text-ink'}`}>{text}</span>
+                  {a.reason && <span className="t-footnote block text-ink-2">“{a.reason}”</span>}
                   <span className="t-footnote block text-ink-3">
-                    {a.by_migration ? 'From the old lesson count' : (a.teacher?.name ?? 'A teacher')}, {when(a.at)}
+                    {a.by_migration ? 'From the old lesson count' : a.by_admin ? `${a.by_admin}, a manager` : (a.teacher?.name ?? 'A teacher')}, {when(a.at)}
                   </span>
                 </span>
-                {a.undone_at && <Pill tone="neutral">Undone</Pill>}
+                <span className="flex flex-col items-end gap-1">
+                  {a.undone_at && <Pill tone="neutral">Undone</Pill>}
+                  {a.action === 'set' && a.needs_review && <Pill tone={a.reviewed_at ? 'good' : 'watch'}>{a.reviewed_at ? `Reviewed${a.reviewed_by ? ` by ${a.reviewed_by}` : ''}` : 'A manager will review it'}</Pill>}
+                </span>
               </li>
             );
           })}

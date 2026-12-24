@@ -1,4 +1,4 @@
-import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, NotebookPen, Plus, RotateCcw, Sparkles, type LucideIcon } from 'lucide-react';
+import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, History, NotebookPen, Plus, RotateCcw, Sparkles, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -21,7 +21,7 @@ import { useNow } from '@/lib/clock';
 
 type Row = { kind: PracticeKind; icon: LucideIcon; title: string; detail: string; n: number };
 
-export function LessonPractice({ d }: { d: LessonDetail }) {
+export function LessonPractice({ d, outside = false }: { d: LessonDetail; outside?: boolean }) {
   const p = d.lesson.practice;
   const pass = Math.round(p.level_check.pass * 100);
   const progress = d.progress;
@@ -55,7 +55,14 @@ export function LessonPractice({ d }: { d: LessonDetail }) {
 
   return (
     <Section icon={NotebookPen} eyebrow="Practice" title="Practise what you learnt">
-      {done ? (
+      {outside ? (
+        <div className="mb-4 flex items-start gap-3 rounded-control bg-info-tint px-4 py-3">
+          <History size={20} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />
+          <p className="t-subhead text-ink">
+            <b>Taught before the app.</b> Your class did this lesson before the app, so you owe nothing here. Practise as much as you like.
+          </p>
+        </div>
+      ) : done ? (
         <div className="mb-4 flex items-start gap-3 rounded-control bg-good-tint px-4 py-3">
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
           <p className="t-subhead text-ink">
