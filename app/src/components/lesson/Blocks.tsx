@@ -214,6 +214,19 @@ export function Problem({ it, figures }: { it: FoundationItem; figures?: Record<
         </p>
       )}
       {it.figure && <SvgFigure svg={figs[it.figure]} alt="The exercise's figure" className="mt-2 max-w-[460px]" />}
+      {it.choices && it.choices.length > 0 && (
+        <ol className="mt-2.5 flex flex-col gap-1.5" aria-label="Choices">
+          {it.choices.map((c) => (
+            <li key={c.letter} className="flex items-baseline gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-line-strong text-[13px] font-bold text-ink">{c.letter}</span>
+              <span className="min-w-0">
+                <Rich text={c.text} />
+                {c.figure && <SvgFigure svg={figs[c.figure]} alt={`Choice ${c.letter}'s figure`} className="mt-1 max-w-[300px]" />}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -461,7 +474,7 @@ function TryAnswer({ lessonId, it }: { lessonId: string; it: FoundationItem }) {
   };
   return (
     <div className="flex flex-col gap-2.5 rounded-control border border-line bg-surface px-3.5 py-3 print:hidden">
-      <AnswerInput parts={fields} form={it.form} value={parts} onChange={setParts} onEnter={() => void check()} name={`Your answer to exercise ${it.number}`} />
+      <AnswerInput parts={fields} choices={it.choices} form={it.form} value={parts} onChange={setParts} onEnter={() => void check()} name={`Your answer to exercise ${it.number}`} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void check()} disabled={!filled(parts) || checking} className="lift inline-flex h-10 items-center gap-1.5 rounded-full bg-ink px-5 text-[14px] font-bold text-surface disabled:opacity-45">
           {checking ? <Spinner className="size-4" /> : <Check size={16} strokeWidth={2.6} aria-hidden="true" />} Check

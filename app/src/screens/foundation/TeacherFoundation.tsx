@@ -1,10 +1,10 @@
-import { BookOpen, CalendarClock, Check, ChevronRight, Lock, Minus, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, ChevronRight, Lock, Map as MapIcon, RotateCcw, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { useDeleteDue, useFoundationGroup, useFoundationMap, useSetDue, useSetPosition, type DueDate, type DueKind, type GroupFoundation, type Position } from '@/api/foundation';
+import { plainText, stopTitle, useDeleteDue, useFoundationGroup, useSetDue, type DueDate, type DueKind, type GroupFoundation } from '@/api/foundation';
 import { dueLong, fromLocalInput, toLocalInput } from '@/components/assignments/format';
 import { Spinner } from '@/components/Button';
 import { Notice } from '@/components/Notice';
@@ -12,100 +12,15 @@ import { EmptyState, Skeleton } from '@/components/States';
 import { Pill } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { normalCase } from '@/lib/groups';
-import { formatDate } from '@/lib/schedule';
 
-// The teacher's side of the Foundation course (spec 41.9–41.11): the
-// group's lesson ("Today: lesson 7", changed with one tap: −/+ and Save),
-// the group's progress table (students × lessons, then the checkpoints and
-// month tests), and the due dates. A student's work opens read only
+import { FlowLog, FlowPanel } from './Flow';
+
+// The teacher's side of the Foundation course (spec 41.9–41.11, 42.3): the
+// group's place in the lesson flow with Start learning, Confirm done, Add
+// extra stop and Undo (`Flow`), its extra stops, the progress table
+// (students × lessons, then the checkpoints and month tests), the due dates
+// and the flow's log. A student's work opens read only
 // (screens/foundation/StudentWork): nobody changes a student's work.
-
-/** How the group's lesson was found: counted from the lessons held, or set by a teacher. */
-function howCounted(p: Position): string {
-  const since = formatDate(p.anchor.since);
-  if (p.anchor.set_by === 'teacher') return p.held > 0 ? `Set to lesson ${p.anchor.lesson} on ${since}, then ${p.held} ${p.held === 1 ? 'lesson' : 'lessons'} held.` : `Set by a teacher on ${since}.`;
-  return `Counted from the lessons held since ${since} (${p.counted === 'attendance' ? 'attendance' : 'the timetable'}).`;
-}
-
-/**
- * The group's lesson today, with a link to the teacher's view of it and a
- * one-tap change: −/+ to the right lesson, then Save.
- */
-export function TodayLesson({ groupId, position, compact = false }: { groupId: number; position: Position; compact?: boolean }) {
-  const map = useFoundationMap();
-  const set = useSetPosition(groupId);
-  const [editing, setEditing] = useState<number | null>(null);
-  const total = map.data?.course.lessons ?? map.data?.units.reduce((n, u) => n + u.lessons.length, 0) ?? position.lesson;
-  const titleOf = (n: number) => map.data?.units.flatMap((u) => u.lessons).find((l) => l.number === n)?.title ?? '';
-  const save = () => {
-    if (editing == null) return;
-    if (editing === position.lesson) return setEditing(null);
-    set.mutate(editing, { onSuccess: () => setEditing(null) });
-  };
-  return (
-    <div className={`flex flex-col gap-2 rounded-control border border-line bg-surface-2 ${compact ? 'px-3 py-2.5' : 'px-4 py-3'}`}>
-      {editing == null ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-primary text-[14px] font-bold text-on-primary tabular" aria-hidden="true">
-            {position.lesson}
-          </span>
-          <Link to={`/teach/foundation/lessons/${position.lesson_id}`} className="group min-w-0 flex-1 basis-40">
-            <span className="t-micro block text-ink-3">Foundation Math today</span>
-            <span className="t-subhead block font-bold text-ink group-hover:underline">
-              Today: lesson {position.lesson}, {position.title}
-            </span>
-          </Link>
-          <button type="button" onClick={() => (set.reset(), setEditing(position.lesson))} className="t-subhead inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-bold text-ink hover:bg-surface-2">
-            <Pencil size={14} aria-hidden="true" /> Change
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <p className="t-subhead font-bold text-ink">Which lesson is the group on today?</p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5" role="group" aria-label="Lesson number">
-              <button
-                type="button"
-                onClick={() => setEditing((n) => Math.max(1, (n ?? 1) - 1))}
-                disabled={editing <= 1}
-                aria-label="One lesson back"
-                className="flex size-10 items-center justify-center rounded-full border border-line-strong bg-surface text-ink hover:bg-surface-2 disabled:opacity-40">
-                <Minus size={17} aria-hidden="true" />
-              </button>
-              <span className="t-title3 min-w-[64px] text-center text-ink tabular" aria-live="polite">
-                Lesson {editing}
-              </span>
-              <button
-                type="button"
-                onClick={() => setEditing((n) => Math.min(total, (n ?? 1) + 1))}
-                disabled={editing >= total}
-                aria-label="One lesson on"
-                className="flex size-10 items-center justify-center rounded-full border border-line-strong bg-surface text-ink hover:bg-surface-2 disabled:opacity-40">
-                <Plus size={17} aria-hidden="true" />
-              </button>
-            </div>
-            <span className="t-subhead min-w-0 flex-1 basis-40 text-ink-2">{titleOf(editing)}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={save} disabled={set.isPending} className="lift inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13.5px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
-              {set.isPending ? <Spinner className="size-3.5" /> : <Check size={15} strokeWidth={2.6} aria-hidden="true" />} Save
-            </button>
-            <button type="button" onClick={() => setEditing(null)} className="t-subhead h-9 rounded-full px-3 font-bold text-ink-2 hover:text-ink">
-              Cancel
-            </button>
-            <span className="t-footnote text-ink-3">Students in the group open lessons up to this one.</span>
-          </div>
-          {set.error ? (
-            <p className="t-footnote text-bad" role="alert">
-              {describeError(set.error)}
-            </p>
-          ) : null}
-        </div>
-      )}
-      {!compact && editing == null && <p className="t-footnote text-ink-3">{howCounted(position)}</p>}
-    </div>
-  );
-}
 
 /** The group page's Foundation tab. */
 export function GroupFoundationTab({ groupId }: { groupId: number }) {
@@ -115,10 +30,67 @@ export function GroupFoundationTab({ groupId }: { groupId: number }) {
   const g = q.data;
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <TodayLesson groupId={groupId} position={g.position} />
+      <div className="flex flex-col gap-2">
+        <FlowPanel groupId={groupId} flow={g.flow} />
+        <Link to={`/foundation?group=${groupId}`} className="t-footnote inline-flex items-center gap-1 self-start font-bold text-accent hover:underline">
+          <MapIcon size={13} aria-hidden="true" /> See the group on the course map
+        </Link>
+      </div>
+      <ExtraStops g={g} groupId={groupId} />
       <ProgressTable g={g} groupId={groupId} />
       <DueDates g={g} groupId={groupId} />
+      <FlowLog flow={g.flow} />
     </div>
+  );
+}
+
+const STOP_STATE = { not_yet: { tone: 'neutral', text: 'Not started' }, learning: { tone: 'primary', text: 'Learning' }, done: { tone: 'good', text: 'Done' } } as const;
+const at = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Tashkent', day: 'numeric', month: 'short' });
+
+/** The group's extra stops (spec 42.5), in the flow's order: what each holds, and how many students passed its new level check. */
+function ExtraStops({ g, groupId }: { g: GroupFoundation; groupId: number }) {
+  const stops = g.extra_stops.filter((x) => !x.removed_at);
+  if (stops.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2.5" aria-labelledby="fx-title">
+      <h2 id="fx-title" className="t-title3 text-ink">
+        Extra stops
+      </h2>
+      <ul className="flex flex-col gap-2.5">
+        {stops.map((x) => {
+          const passed = g.students.filter((s) => s.extra_stops[x.id]?.level_check.passed).length;
+          const st = STOP_STATE[x.state];
+          return (
+            <li key={x.id}>
+              <Link to={`/groups/${groupId}/foundation/extra-stops/${x.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-surface px-4 py-3 transition-colors hover:bg-surface-2">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal/15 text-teal" aria-hidden="true">
+                  <RotateCcw size={17} strokeWidth={2.4} />
+                </span>
+                <span className="min-w-0 flex-1 basis-52">
+                  <span className="t-subhead block font-bold text-ink">{stopTitle(x.number, x.lesson)}</span>
+                  <span className="t-footnote block text-ink-2">
+                    {plainText(x.lesson_title)}. Review {x.review.length}, fresh set {x.fresh.length}, level check {x.level_check.length}
+                  </span>
+                  <span className="t-footnote block text-ink-3">
+                    Added by {x.teacher?.name ?? 'a teacher'}, {at(x.created_at)}
+                  </span>
+                  {x.notes.length > 0 && <span className="t-footnote block text-watch">{x.notes.join(' ')}</span>}
+                </span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <Pill tone={st.tone}>{st.text}</Pill>
+                  {g.students.length > 0 && x.level_check.length > 0 && (
+                    <Pill tone={passed >= g.students.length ? 'good' : 'neutral'}>
+                      {passed} of {g.students.length} passed
+                    </Pill>
+                  )}
+                  <ChevronRight size={16} className="text-ink-3" aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -141,7 +113,7 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
         </span>
         <span>Under each cell: core homework done</span>
       </p>
-      <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-line bg-surface">
+      <div className="relative max-w-full overflow-x-auto overscroll-x-contain rounded-card border border-line bg-surface">
         <table className="border-separate border-spacing-0 text-[12px]">
           <caption className="sr-only">Each student’s Foundation lessons, checkpoints and month tests</caption>
           <thead>
@@ -175,10 +147,10 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                 Lesson
               </th>
               {g.lessons.map((l) => (
-                <th key={l.id} scope="col" title={l.title} className={`${th} text-center tabular ${l.number === g.position.lesson ? 'bg-accent-tint font-bold text-accent' : ''}`}>
+                <th key={l.id} scope="col" title={`${l.title}${l.group_state === 'learning' ? ' (learning now)' : l.group_state === 'done' ? ' (done)' : ''}`} className={`${th} text-center tabular ${l.number === g.position.lesson ? 'bg-accent-tint font-bold text-accent' : l.group_state === 'done' ? 'text-good' : ''}`}>
                   <span className="sr-only">Lesson </span>
                   {l.number}
-                  {l.number === g.position.lesson && <span className="sr-only">, today</span>}
+                  {l.group_state === 'learning' ? <span className="sr-only">, learning now</span> : l.group_state === 'done' ? <span className="sr-only">, done by the group</span> : l.number === g.position.lesson ? <span className="sr-only">, next to start</span> : null}
                 </th>
               ))}
               {g.units.map((u, k) => (
@@ -235,7 +207,7 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
           </tbody>
         </table>
       </div>
-      <p className="t-caption font-normal text-ink-3">A lesson is done when its level check is passed and the core homework is finished. The highlighted column is the group’s lesson today. Open a student to see their answers.</p>
+      <p className="t-caption font-normal text-ink-3">A lesson is done when its level check is passed and the core homework is finished. The highlighted column is the group’s lesson now; green numbers are the lessons the group has done. Open a student to see their answers.</p>
     </section>
   );
 }

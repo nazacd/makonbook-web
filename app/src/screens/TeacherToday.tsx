@@ -13,7 +13,7 @@ import { useNow } from '@/lib/clock';
 import { parseClassName, roomNumber, teacherTitle } from '@/lib/groups';
 import { addDays, formatDate, schoolClock, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
-import { TodayLesson } from '@/screens/foundation/TeacherFoundation';
+import { FlowPanel } from '@/screens/foundation/Flow';
 
 // The server keeps lesson days from 7 days back to 14 ahead.
 const MIN_OFFSET = -7;
@@ -50,7 +50,7 @@ export function TeacherToday() {
   const lessons = useTeacherLessons(date, offset === 0);
   const open = useOpenSession();
   const relative = relativeDay(offset);
-  // Foundation groups with a lesson today, and the lesson they are on (spec 41.9). Nothing while the course is off.
+  // Foundation groups with a lesson today, and where their lesson flow is (spec 42.3). Nothing while the course is off.
   const foundation = useFoundationToday(offset === 0);
   const positions = new Map<number, Position>(offset === 0 && foundation.isSuccess ? foundation.data.groups.map((g) => [g.group.id, g.position]) : []);
 
@@ -199,7 +199,7 @@ function Stop({ lesson, phase, last, starting, error, onStart, foundation }: { l
         {/* The Foundation lesson sits under the stop, outside its link: it has its own link and buttons. */}
         {foundation && (
           <div className="mt-2.5 pl-2.5">
-            <TodayLesson groupId={lesson.group_id} position={foundation} compact />
+            <FlowPanel groupId={lesson.group_id} compact />
           </div>
         )}
       </div>

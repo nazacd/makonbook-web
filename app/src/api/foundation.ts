@@ -16,7 +16,10 @@ import type { components } from './schema';
 // that are final); "your turn" hints and solutions come one item at a time
 // from the reveal endpoint. While the server's
 // FOUNDATION_V2 is off (or nothing is imported) every call answers 404, and
-// the app shows nothing of the course.
+// the app shows nothing of the course. Spec 42: one model for every course,
+// on the generic paths (`/v1/me/courses/{course}`…; the course is
+// FOUNDATION_ID), and the lesson flow the teacher drives (Start learning,
+// Confirm done, Add extra stop, Undo) with extra stops the app builds.
 
 type Schemas = components['schemas'];
 
@@ -63,11 +66,25 @@ export type GroupFoundation = Schemas['FoundationGroup'];
 export type DueDate = Schemas['FoundationDueDate'];
 export type DueKind = DueDate['kind'];
 export type StudentWork = Schemas['FoundationStudentWork'];
+export type FlowState = Schemas['FoundationFlowState'];
+export type Flow = Schemas['FoundationFlow'];
+export type FlowPlace = Schemas['FoundationPlace'];
+export type FlowAction = Schemas['FoundationFlowAction'];
+export type FlowMark = Schemas['FoundationFlowMark'];
+export type ExtraStop = Schemas['FoundationExtraStop'];
+export type StudentExtraStop = Schemas['FoundationStudentExtraStop'];
+export type ExtraStopEntry = Schemas['FoundationExtraStopEntry'];
+export type ExtraStopProgress = Schemas['FoundationExtraStopProgress'];
+export type LevelCheckProgress = Schemas['FoundationLevelCheckProgress'];
+export type LockReason = NonNullable<Schemas['FoundationLock']>;
 
 /** The course's id in the API (the old roadmap is `math-foundation`). */
 export const FOUNDATION_ID = 'math-foundation-v2';
 /** The old Foundation Math roadmap, which the course replaces while it is on (spec 41.5). */
 export const OLD_FOUNDATION_ID = 'math-foundation';
+
+/** The course on the API's generic paths (spec 42.1); the Foundation aliases mean the same course. */
+const C = { course: FOUNDATION_ID };
 
 const key = ['foundation'] as const;
 
@@ -87,13 +104,13 @@ export function useFoundationMap(enabled = true) {
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
-    queryFn: () => call(api.GET('/v1/me/foundation')),
+    queryFn: () => call(api.GET('/v1/me/courses/{course}', { params: { path: C } })),
   });
 }
 
 /** The map fetched afresh (after onboarding, whose choice may make the course the student's: `yours`). */
 export function fetchFoundationMap(qc: QueryClient) {
-  return qc.fetchQuery({ queryKey: key, staleTime: 0, retry: false, queryFn: () => call(api.GET('/v1/me/foundation')) });
+  return qc.fetchQuery({ queryKey: key, staleTime: 0, retry: false, queryFn: () => call(api.GET('/v1/me/courses/{course}', { params: { path: C } })) });
 }
 
 /** A lesson as a student reads it. */
@@ -102,7 +119,7 @@ export function useFoundationLesson(lessonId: string) {
     queryKey: [...key, 'lesson', lessonId],
     retry: false,
     staleTime: 5 * 60_000,
-    queryFn: () => call(api.GET('/v1/me/foundation/lessons/{lessonId}', { params: { path: { lessonId } } })),
+    queryFn: () => call(api.GET('/v1/me/courses/{course}/lessons/{lessonId}', { params: { path: { ...C, lessonId } } })),
   });
 }
 
@@ -112,7 +129,7 @@ export function useTeacherFoundationLesson(lessonId: string) {
     queryKey: [...key, 'teacher', lessonId],
     retry: false,
     staleTime: 5 * 60_000,
-    queryFn: () => call(api.GET('/v1/teacher/foundation/lessons/{lessonId}', { params: { path: { lessonId } } })),
+    queryFn: () => call(api.GET('/v1/teacher/courses/{course}/lessons/{lessonId}', { params: { path: { ...C, lessonId } } })),
   });
 }
 
@@ -126,7 +143,7 @@ export function useReveal(lessonId: string, itemId: string, enabled: boolean) {
     enabled,
     retry: false,
     staleTime: Infinity,
-    queryFn: () => call(api.GET('/v1/me/foundation/lessons/{lessonId}/items/{itemId}/reveal', { params: { path: { lessonId, itemId } } })),
+    queryFn: () => call(api.GET('/v1/me/courses/{course}/lessons/{lessonId}/items/{itemId}/reveal', { params: { path: { ...C, lessonId, itemId } } })),
   });
 }
 
@@ -180,12 +197,12 @@ export const isMarkerDown = (e: unknown) => e instanceof ApiError && e.code === 
  * field just shows no preview.
  */
 export function previewAnswer(kind: InputKind, text: string, signal?: AbortSignal): Promise<Reading> {
-  return call(api.POST('/v1/me/foundation/preview', { body: { kind, text }, signal }));
+  return call(api.POST('/v1/me/courses/{course}/preview', { params: { path: C }, body: { kind, text }, signal }));
 }
 
 /** Checks a "your turn" exercise: any number of tries, nothing counts. */
 export function checkTry(lessonId: string, itemId: string, parts: string[]): Promise<TryResult> {
-  return call(api.POST('/v1/me/foundation/lessons/{lessonId}/items/{itemId}/check', { params: { path: { lessonId, itemId } }, body: { parts } }));
+  return call(api.POST('/v1/me/courses/{course}/lessons/{lessonId}/items/{itemId}/check', { params: { path: { ...C, lessonId, itemId } }, body: { parts } }));
 }
 
 const attemptKey = (id: string) => ['foundation-attempt', id] as const;
@@ -202,7 +219,7 @@ export function useAttempt(id: string) {
   return useQuery({
     queryKey: attemptKey(id),
     retry: false,
-    queryFn: () => call(api.GET('/v1/me/foundation/attempts/{attemptId}', { params: { path: { attemptId: id } } })),
+    queryFn: () => call(api.GET('/v1/me/courses/{course}/attempts/{attemptId}', { params: { path: { ...C, attemptId: id } } })),
   });
 }
 
@@ -210,7 +227,7 @@ export function useAttempt(id: string) {
 export function useStartAttempt() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ kind, place }: { kind: PracticeKind; place: string }) => call(api.POST('/v1/me/foundation/attempts', { body: { kind, place } })),
+    mutationFn: ({ kind, place }: { kind: PracticeKind; place: string }) => call(api.POST('/v1/me/courses/{course}/attempts', { params: { path: C }, body: { kind, place } })),
     onSuccess: (a) => {
       qc.setQueryData(attemptKey(a.id), a);
       // The lesson's practice now says "in progress".
@@ -227,13 +244,13 @@ export function useAttemptCalls(id: string) {
     afterFinish(qc, a);
     return a;
   };
-  const path = { params: { path: { attemptId: id } } };
+  const path = { params: { path: { ...C, attemptId: id } } };
   return {
-    check: (itemId: string, parts: string[]) => call(api.POST('/v1/me/foundation/attempts/{attemptId}/items/{itemId}/check', { params: { path: { attemptId: id, itemId } }, body: { parts } })).then(put),
-    self: (itemId: string, right: boolean) => call(api.POST('/v1/me/foundation/attempts/{attemptId}/items/{itemId}/self', { params: { path: { attemptId: id, itemId } }, body: { right } })).then(put),
+    check: (itemId: string, parts: string[]) => call(api.POST('/v1/me/courses/{course}/attempts/{attemptId}/items/{itemId}/check', { params: { path: { ...C, attemptId: id, itemId } }, body: { parts } })).then(put),
+    self: (itemId: string, right: boolean) => call(api.POST('/v1/me/courses/{course}/attempts/{attemptId}/items/{itemId}/self', { params: { path: { ...C, attemptId: id, itemId } }, body: { right } })).then(put),
     /** A test's answers as they go: nothing is marked. Not put in the cache, so typing isn't overwritten. */
-    save: (answers: Record<string, string[]>, seconds: Record<string, number>) => call(api.PUT('/v1/me/foundation/attempts/{attemptId}/answers', { ...path, body: { answers, seconds } })),
-    submit: (answers: Record<string, string[]>, seconds: Record<string, number>) => call(api.POST('/v1/me/foundation/attempts/{attemptId}/submit', { ...path, body: { answers, seconds } })).then(put),
+    save: (answers: Record<string, string[]>, seconds: Record<string, number>) => call(api.PUT('/v1/me/courses/{course}/attempts/{attemptId}/answers', { ...path, body: { answers, seconds } })),
+    submit: (answers: Record<string, string[]>, seconds: Record<string, number>) => call(api.POST('/v1/me/courses/{course}/attempts/{attemptId}/submit', { ...path, body: { answers, seconds } })).then(put),
   };
 }
 
@@ -248,7 +265,7 @@ export function useFoundationToday(enabled = true) {
     enabled,
     retry: false,
     staleTime: 60_000,
-    queryFn: () => call(api.GET('/v1/teacher/foundation/today')),
+    queryFn: () => call(api.GET('/v1/teacher/courses/{course}/today', { params: { path: C } })),
   });
 }
 
@@ -258,16 +275,63 @@ export function useFoundationGroup(groupId: number, enabled = true) {
     queryKey: [...teacherKey, 'group', groupId],
     enabled,
     retry: false,
-    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/foundation', { params: { path: { groupId } } })),
+    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/courses/{course}', { params: { path: { ...C, groupId } } })),
   });
 }
 
-/** "Today is lesson N": the group's new anchor. */
-export function useSetPosition(groupId: number) {
+const flowKey = (groupId: number) => [...teacherKey, 'flow', groupId] as const;
+
+/** The group's lesson flow (spec 42.3): its places in order with their state, what each action applies to now, the log. */
+export function useGroupFlow(groupId: number, enabled = true) {
+  return useQuery({
+    queryKey: flowKey(groupId),
+    enabled,
+    retry: false,
+    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/courses/{course}/flow', { params: { path: { ...C, groupId } } })),
+  });
+}
+
+export type FlowStep = { action: 'start'; place: string } | { action: 'done'; place: string } | { action: 'extra_stop'; after: string } | { action: 'undo'; id: number };
+
+/** The flow's 409s: another teacher (or a second tap) changed it first; the flow is read again. */
+export const FLOW_CONFLICTS = new Set(['place_not_ready', 'place_not_learning', 'extra_stop_not_here', 'nothing_to_undo', 'flow_changed']);
+
+/**
+ * The teacher's four actions. Each names the place the teacher saw (or the
+ * action to undo), so a double tap or another teacher's action in between is
+ * refused. The answer is the flow after it; the group's page, Today and the
+ * maps are read again (extra stops, lesson states, students' locks).
+ */
+export function useFlowStep(groupId: number) {
   const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: teacherKey });
+    void qc.invalidateQueries({ queryKey: key });
+  };
   return useMutation({
-    mutationFn: (lesson: number) => call(api.PUT('/v1/teacher/groups/{groupId}/foundation/position', { params: { path: { groupId } }, body: { lesson } })),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: teacherKey }),
+    mutationFn: async (step: FlowStep): Promise<{ flow: Flow; extraStop: ExtraStop | null }> => {
+      const path = { params: { path: { ...C, groupId } } };
+      switch (step.action) {
+        case 'start':
+          return { flow: await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/start', { ...path, body: { place: step.place } })), extraStop: null };
+        case 'done':
+          return { flow: await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/done', { ...path, body: { place: step.place } })), extraStop: null };
+        case 'extra_stop': {
+          const r = await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/extra-stops', { ...path, body: { after: step.after } }));
+          return { flow: r.flow, extraStop: r.extra_stop };
+        }
+        case 'undo':
+          return { flow: await call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/flow/undo', { ...path, body: { action: step.id } })), extraStop: null };
+      }
+    },
+    onSuccess: ({ flow }) => {
+      qc.setQueryData(flowKey(groupId), flow);
+      qc.setQueryData<GroupFoundation>([...teacherKey, 'group', groupId], (g) => (g ? { ...g, flow } : g));
+      refresh();
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code && FLOW_CONFLICTS.has(e.code)) refresh();
+    },
   });
 }
 
@@ -276,7 +340,7 @@ export function useFoundationStudent(groupId: number, clientId: number) {
   return useQuery({
     queryKey: [...teacherKey, 'student', groupId, clientId],
     retry: false,
-    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/foundation/students/{clientId}', { params: { path: { groupId, clientId } } })),
+    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/courses/{course}/students/{clientId}', { params: { path: { ...C, groupId, clientId } } })),
   });
 }
 
@@ -284,7 +348,7 @@ export function useFoundationStudent(groupId: number, clientId: number) {
 export function useSetDue(groupId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { kind: DueKind; place: string; due_at: string }) => call(api.POST('/v1/teacher/groups/{groupId}/foundation/due-dates', { params: { path: { groupId } }, body })),
+    mutationFn: (body: { kind: DueKind; place: string; due_at: string }) => call(api.POST('/v1/teacher/groups/{groupId}/courses/{course}/due-dates', { params: { path: { ...C, groupId } }, body })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [...teacherKey, 'group', groupId] }),
   });
 }
@@ -292,7 +356,7 @@ export function useSetDue(groupId: number) {
 export function useDeleteDue(groupId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (dueId: string) => call(api.DELETE('/v1/teacher/groups/{groupId}/foundation/due-dates/{dueId}', { params: { path: { groupId, dueId } } })),
+    mutationFn: (dueId: string) => call(api.DELETE('/v1/teacher/groups/{groupId}/courses/{course}/due-dates/{dueId}', { params: { path: { ...C, groupId, dueId } } })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [...teacherKey, 'group', groupId] }),
   });
 }
@@ -307,4 +371,40 @@ export const KIND_NAME: Record<PracticeKind, string> = {
   extra_practice: 'More practice',
   checkpoint: 'Stop checkpoint',
   month_test: 'Month test',
+  stop_review: 'Review',
+  stop_fresh: 'Fresh set',
+  stop_level_check: 'New level check',
 };
+
+/** A practice that is a test, handed in whole (the rest are checked one by one). */
+export const isTestKind = (k: PracticeKind) => k === 'level_check' || k === 'stop_level_check' || k === 'checkpoint' || k === 'month_test';
+/** An extra stop's practice: its `place` is the stop's id. */
+export const isStopKind = (k: PracticeKind): k is 'stop_review' | 'stop_fresh' | 'stop_level_check' => k === 'stop_review' || k === 'stop_fresh' || k === 'stop_level_check';
+
+// --- Extra stops (spec 42.5) ----------------------------------------------
+
+/** Every extra stop on a student's map, with the lesson it follows. */
+export function extraStopsOf(map: FoundationMap | undefined): { stop: ExtraStopEntry; lesson: FoundationLessonEntry; unit: FoundationUnit }[] {
+  return (map?.units ?? []).flatMap((unit) => unit.lessons.flatMap((lesson) => (lesson.extra_stops ?? []).map((stop) => ({ stop, lesson, unit }))));
+}
+
+/** "Extra stop 1 after lesson 5". */
+export const stopTitle = (number: number | null, lesson: number) => (number != null ? `Extra stop ${number} after lesson ${lesson}` : `Extra stop after lesson ${lesson}`);
+
+/** A student's extra stop: its lesson, its three parts' sizes, whether it is open, the student's progress. */
+export function useStudentExtraStop(stopId: string) {
+  return useQuery({
+    queryKey: [...key, 'extra-stop', stopId],
+    retry: false,
+    queryFn: () => call(api.GET('/v1/me/courses/{course}/extra-stops/{stopId}', { params: { path: { ...C, stopId } } })),
+  });
+}
+
+/** An extra stop as its group's teachers see it: every exercise with its answer, and how often the group missed each review exercise. */
+export function useTeacherExtraStop(groupId: number, stopId: string) {
+  return useQuery({
+    queryKey: ['foundation-teacher', 'extra-stop', groupId, stopId],
+    retry: false,
+    queryFn: () => call(api.GET('/v1/teacher/groups/{groupId}/courses/{course}/extra-stops/{stopId}', { params: { path: { ...C, groupId, stopId } } })),
+  });
+}

@@ -228,6 +228,8 @@ function madeUp() {
   // Lesson 1's pool: more exercises of its sets, for a level check's retake and extra practice.
   for (let k = 0; k < 6; k++) Object.assign(items[open(k + 3, k + 5)], { lesson: 'd-01-01' }), Object.assign(items[minus(k + 2, k + 4)], { lesson: 'd-01-01' });
   for (let k = 0; k < 3; k++) items[item('D1-01-S02', `\\(${k + 2}(a + 2) - ${k + 1}a\\), \\(a = 2\\)`, `\\(a + ${2 * k + 4}\\); \\(${2 * k + 6}\\)`)].lesson = 'd-01-01';
+  // Lesson 2's pool too (made up): an extra stop after it has a fresh set and a new level check. The later lessons have none, so theirs come out short.
+  for (let k = 0; k < 8; k++) items[eq(k + 30)].lesson = 'd-01-02';
   // Lesson 3's class work also has the other answer fields (all made up; `accept` is the mock's own key, never sent).
   lessons[2].practice.classwork.push(
     item('D1-03-S01', '\\(2x > 6\\)', '\\(x > 3\\)', { accept: ['x>3', '(3;oo)', '(3,oo)'] }),
@@ -281,8 +283,9 @@ function course() {
 const marker = require('./foundation-marker.cjs');
 
 const DAY = 86400e3;
-const OWN_PACE = new Set(['warm_up', 'classwork', 'homework_core', 'homework_extra', 'extra_practice']);
-const KINDS = ['warm_up', 'classwork', 'homework_core', 'homework_extra', 'level_check', 'extra_practice', 'checkpoint', 'month_test'];
+const OWN_PACE = new Set(['warm_up', 'classwork', 'homework_core', 'homework_extra', 'extra_practice', 'stop_review', 'stop_fresh']);
+const STOP_KINDS = ['stop_review', 'stop_fresh', 'stop_level_check'];
+const KINDS = ['warm_up', 'classwork', 'homework_core', 'homework_extra', 'level_check', 'extra_practice', 'checkpoint', 'month_test', ...STOP_KINDS];
 const TRIES = 2;
 const percent = (pass) => Math.round(pass * 100);
 const free = (me) => me.kind === 'student' && me.status === 'registered';
@@ -313,6 +316,9 @@ const attempts = new Map(); // id -> attempt
 const answers = []; // every check, newest last
 const positions = new Map(); // group id -> anchor
 const dues = new Map(); // id -> due date
+const flows = new Map(); // group id -> { actions, stops, seeded_lesson } (spec 42.3)
+let actionSeq = 1;
+let stopSeq = 1;
 let answerSeq = 1;
 let attemptSeq = 1;
 const uuid = () => `f0000000-0000-4000-8000-${String(attemptSeq++).padStart(12, '0')}`;
@@ -337,18 +343,201 @@ module.exports = function foundation(ctx) {
     return list.sort((a, b) => a.last_name.localeCompare(b.last_name));
   };
 
-  // --- A group's place in the course ----------------------------------
-  function position(gid) {
+  // --- A group's lesson flow (spec 42.3) ------------------------------
+  // The old count's anchor (41.10), read once to seed a group's flow: lesson 1
+  // a few days ago, one lesson held since. The one-tap change is retired (410).
+  function oldCount(gid) {
     let a = positions.get(gid);
-    if (!a) {
-      // The default anchor: lesson 1 a few days ago; one lesson held since (by attendance).
-      a = { lesson: 1, since: schoolDay(Date.now() - 3 * DAY), set_by: 'schedule', teacher_id: null, updated_at: new Date(Date.now() - 3 * DAY).toISOString(), held: 1 };
-      positions.set(gid, a);
-    }
-    const n = Math.min(lessonList().length, a.lesson + a.held);
-    const l = lessonByNumber(n);
-    return { lesson: n, lesson_id: l.id, title: l.title, anchor: { lesson: a.lesson, since: a.since, set_by: a.set_by, teacher_id: a.teacher_id, updated_at: a.updated_at }, held: a.held, counted: 'attendance', lesson_today: true };
+    if (!a) (a = { lesson: 1, held: 1 }), positions.set(gid, a);
+    return Math.min(lessonList().length, a.lesson + a.held);
   }
+  const teacherRef = (me) => (me ? { id: me.id, name: `${me.first_name} ${me.last_name}` } : null);
+  /** The group's flow, made (and seeded from the old count) the first time it is needed. */
+  function flowOf(gid) {
+    let f = flows.get(gid);
+    if (f) return f;
+    f = { actions: [], stops: [], seeded_lesson: null };
+    flows.set(gid, f);
+    if (isFoundationGroup(groupById(gid))) {
+      const n = oldCount(gid);
+      f.seeded_lesson = n;
+      const at = (days) => new Date(Date.now() - days * DAY).toISOString();
+      for (const l of lessonList().filter((x) => x.number < n)) {
+        f.actions.push({ id: actionSeq++, action: 'start', place: l.id, teacher: null, by_migration: true, at: at(3 * (n - l.number) + 2), undoes: null, undone_at: null });
+        f.actions.push({ id: actionSeq++, action: 'done', place: l.id, teacher: null, by_migration: true, at: at(3 * (n - l.number)), undoes: null, undone_at: null });
+      }
+      f.actions.push({ id: actionSeq++, action: 'start', place: lessonByNumber(n).id, teacher: null, by_migration: true, at: at(1), undoes: null, undone_at: null });
+    }
+    return f;
+  }
+  const liveStops = (f) => f.stops.filter((x) => !x.removed_at);
+  const stopNumber = (f, x) => (x.removed_at ? null : liveStops(f).filter((y) => y.lesson_id === x.lesson_id).indexOf(x) + 1);
+  const stopName = (n, lessonNumber) => (n != null ? `Extra stop ${n} after lesson ${lessonNumber}` : `Extra stop after lesson ${lessonNumber}`);
+  /** The group's places in order: each lesson, then the extra stops added after it, with their state. */
+  function placesOf(gid) {
+    const f = flowOf(gid);
+    const live = f.actions.filter((a) => a.action !== 'undo' && !a.undone_at);
+    const mark = (a) => (a ? { at: a.at, teacher: a.teacher, by_migration: a.by_migration } : null);
+    const out = [];
+    for (const l of lessonList()) {
+      out.push({ id: l.id, kind: 'lesson', lesson_id: l.id, lesson: l.number, extra_stop: null, title: `Lesson ${l.number}: ${l.title}` });
+      for (const x of liveStops(f).filter((y) => y.lesson_id === l.id)) {
+        const n = stopNumber(f, x);
+        out.push({ id: x.id, kind: 'extra_stop', lesson_id: l.id, lesson: l.number, extra_stop: n, title: stopName(n, l.number) });
+      }
+    }
+    for (const p of out) {
+      const started = [...live].reverse().find((a) => a.action === 'start' && a.place === p.id);
+      const done = [...live].reverse().find((a) => a.action === 'done' && a.place === p.id);
+      Object.assign(p, { state: done ? 'done' : started ? 'learning' : 'not_yet', started: mark(started), done: mark(done) });
+    }
+    return out;
+  }
+  const placeTitle = (gid, id) => {
+    const p = placesOf(gid).find((x) => x.id === id);
+    if (p) return p.title;
+    const x = flowOf(gid).stops.find((y) => y.id === id);
+    return x ? stopName(null, lessonById(x.lesson_id).number) : id;
+  };
+  function nextOf(gid) {
+    const f = flowOf(gid);
+    const ps = placesOf(gid);
+    const current = ps.find((p) => p.state === 'learning') ?? null;
+    const firstOpen = ps.findIndex((p) => p.state !== 'done');
+    const lastDone = firstOpen < 0 ? ps[ps.length - 1] : firstOpen > 0 ? ps[firstOpen - 1] : null;
+    const undo = [...f.actions].reverse().find((a) => a.action !== 'undo' && !a.undone_at) ?? null;
+    return { ps, current, start: !current && firstOpen >= 0 ? ps[firstOpen].id : null, done: current?.id ?? null, extra_stop_after: current ? current.id : (lastDone?.id ?? null), undo };
+  }
+  const actionOut = (gid, a) => ({ ...a, place_title: placeTitle(gid, a.place) });
+  function flowOut(gid) {
+    const f = flowOf(gid);
+    const n = nextOf(gid);
+    const firstStart = f.actions.find((a) => a.action === 'start' && !a.undone_at);
+    return {
+      group: { id: gid, name: groupById(gid).name }, course: COURSE_ID, places: n.ps, current: n.current?.id ?? null,
+      next: { start: n.start, done: n.done, extra_stop_after: n.extra_stop_after, undo: n.undo ? actionOut(gid, n.undo) : null },
+      started_on: firstStart ? schoolDay(Date.parse(firstStart.at)) : null, seeded_lesson: f.seeded_lesson,
+      log: [...f.actions].reverse().map((a) => actionOut(gid, a)),
+    };
+  }
+  /** Where a group is: the lesson of the place learning, else of the next to start (the last lesson once everything is done). */
+  function position(gid) {
+    const n = nextOf(gid);
+    const p = n.current ?? n.ps.find((x) => x.id === n.start) ?? n.ps[n.ps.length - 1];
+    const l = lessonById(p.lesson_id);
+    return { lesson: l.number, lesson_id: l.id, title: l.title, place: n.current?.id ?? null, place_title: n.current?.title ?? null, lesson_today: true };
+  }
+  /** The places a group opens to its students: started or done, or the place before them done (early start). */
+  function openedBy(gid) {
+    const ps = placesOf(gid);
+    return new Set(ps.filter((p, i) => p.state !== 'not_yet' || (i > 0 && ps[i - 1].state === 'done')).map((p) => p.id));
+  }
+  /** The furthest lesson the group has started. */
+  const furthestStarted = (gid) => Math.max(0, ...placesOf(gid).filter((p) => p.kind === 'lesson' && p.state !== 'not_yet').map((p) => p.lesson));
+  const groupStateOf = (gid, id) => placesOf(gid).find((p) => p.id === id)?.state ?? null;
+
+  function notifyGroup(gid, title, link) {
+    if (!notify) return;
+    for (const s of rosterOf(gid)) if (s.login) notify(s.login, { kind: 'assignment', title, body: groupById(gid).name, link });
+  }
+
+  /** An extra stop's exercises, chosen once when it is added (spec 42.5). */
+  function buildStop(gid, lesson, me) {
+    makeMates();
+    const f = flowOf(gid);
+    const ids = new Set(rosterOf(gid).map((x) => x.client_id));
+    const earlier = f.stops.filter((x) => x.lesson_id === lesson.id);
+    // 1. The lesson's exercises the group got wrong most often (markable ones only), most first.
+    const missed = {};
+    for (const x of answers) {
+      if (!ids.has(x.client_id) || x.lesson_id !== lesson.id || x.result !== 'wrong' || x.kind === 'try') continue;
+      const it = itemOf(x.item_id);
+      if (!markable(it) || isSelf(it)) continue;
+      const m = (missed[x.item_id] ||= { students: new Set(), wrong: 0 });
+      m.students.add(x.client_id);
+      m.wrong++;
+    }
+    const review = Object.keys(missed).sort((a, b) => missed[b].students.size - missed[a].students.size || missed[b].wrong - missed[a].wrong || a.localeCompare(b)).slice(0, 8);
+    // 2 and 3. The lesson's free pool, never an exercise the group has had or an earlier stop took.
+    const seen = new Set([...attempts.values()].filter((a) => ids.has(a.client_id)).flatMap((a) => a.items));
+    const taken = new Set(earlier.flatMap((x) => [...x.fresh, ...x.level_check]));
+    const pool = candidates(lesson).filter((id) => !seen.has(id) && !taken.has(id));
+    const used = new Set();
+    const lcItems = lesson.practice.level_check.items;
+    const level_check = [];
+    for (const id of lcItems) {
+      const it = itemOf(id);
+      const c = pool.find((x) => !used.has(x) && itemOf(x).set === it.set && itemOf(x).difficulty === it.difficulty);
+      if (c) used.add(c), level_check.push(c);
+    }
+    const bySet = {};
+    for (const id of pool.filter((x) => !used.has(x))) (bySet[itemOf(id).set] ||= []).push(id);
+    const fresh = [];
+    for (let k = 0; fresh.length < 12 && Object.values(bySet).some((l) => l.length > k); k++) for (const l of Object.values(bySet)) if (l[k] && fresh.length < 12) fresh.push(l[k]);
+    const short = [];
+    const notes = [];
+    if (!review.length) short.push('review'), notes.push('Nobody in the group got this lesson’s exercises wrong, so there is no review.');
+    if (fresh.length < 12) short.push('fresh'), notes.push(fresh.length ? `The lesson’s pool had only ${fresh.length} unused exercises for the fresh set.` : 'The lesson’s pool had no unused exercises left for the fresh set.');
+    if (level_check.length < lcItems.length) short.push('level_check'), notes.push(level_check.length ? `Only ${level_check.length} of the level check’s ${lcItems.length} exercises had an unseen one of the same set and difficulty. A short level check doesn’t pass the lesson’s.` : 'No unseen exercises of the level check’s sets were left, so this stop has no level check.');
+    const x = { id: `e0000000-0000-4000-8000-${String(stopSeq++).padStart(12, '0')}`, group_id: gid, lesson_id: lesson.id, teacher: teacherRef(me), created_at: isoNow(), removed_at: null, review, fresh, level_check, pass: lesson.practice.level_check.pass, short, notes, missed: Object.fromEntries(review.map((id) => [id, { students: missed[id].students.size, wrong: missed[id].wrong }])) };
+    f.stops.push(x);
+    return x;
+  }
+  /** An extra stop as the API shows it (the teacher's own view adds the exercises). */
+  function stopOut(x, teacher) {
+    const f = flowOf(x.group_id);
+    const l = lessonById(x.lesson_id);
+    const p = course();
+    const out = {
+      id: x.id, lesson_id: l.id, lesson: l.number, lesson_title: l.title, number: stopNumber(f, x), group: { id: x.group_id, name: groupById(x.group_id).name }, teacher: x.teacher,
+      created_at: x.created_at, removed_at: x.removed_at, state: x.removed_at ? 'not_yet' : groupStateOf(x.group_id, x.id), version: 1,
+      review: x.review, fresh: x.fresh, level_check: x.level_check, pass_percent: percent(x.pass), short: x.short, notes: x.notes,
+    };
+    if (teacher) {
+      const ids = [...x.review, ...x.fresh, ...x.level_check];
+      const figures = new Set();
+      const items = Object.fromEntries(ids.map((id) => {
+        const it = p.items[id];
+        if (it.figure) figures.add(it.figure);
+        if (it.answer_figure) figures.add(it.answer_figure);
+        return [id, { ...pick(it, STUDENT_FIELDS), ...pick(it, ANSWER_FIELDS), ...(it.note ? { note: it.note } : {}) }];
+      }));
+      Object.assign(out, {
+        missed: x.missed, items,
+        sets: Object.fromEntries([...new Set(ids.map((id) => p.items[id].set))].filter((k) => p.sets[k]).map((k) => [k, p.sets[k]])),
+        figures: Object.fromEntries([...figures].filter((k) => p.figures[k]).map((k) => [k, p.figures[k]])),
+        passages: {},
+      });
+    }
+    return out;
+  }
+  /** A student's own standing in an extra stop. */
+  function stopProgress(cid, x) {
+    const practice = {};
+    for (const kind of STOP_KINDS) {
+      const list = mine(cid, x.id, kind);
+      const open = list.find((a) => !a.finished_at);
+      const last = open || finished(list).pop();
+      const size = { stop_review: x.review, stop_fresh: x.fresh, stop_level_check: x.level_check }[kind].length;
+      practice[kind] = last
+        ? { status: open ? 'in_progress' : 'done', attempt_id: last.id, final: last.items.filter((id) => last.state[id].final).length, total: last.items.length, correct: last.finished_at ? last.correct : null, percent: last.finished_at ? last.percent : null }
+        : { status: 'new', attempt_id: null, final: 0, total: size, correct: null, percent: null };
+    }
+    const lcs = finished(mine(cid, x.id, 'stop_level_check'));
+    const level_check = { best: lcs.length ? Math.max(...lcs.map((a) => a.percent)) : null, passed: lcs.some((a) => a.passed), tries: lcs.length, pass_percent: percent(x.pass) };
+    // Without a level check: every part finished (a stop with no exercises at all is never done).
+    const done = x.level_check.length ? level_check.passed : STOP_KINDS.some((k) => practice[k].total > 0) && STOP_KINDS.every((k) => practice[k].total === 0 || practice[k].status === 'done');
+    return { practice, level_check, done };
+  }
+  /** The live extra stops of a person's groups. */
+  const stopsFor = (gids) => gids.flatMap((g) => liveStops(flowOf(g)));
+  /** An extra stop's state for a student: done, open (the group opened it), else locked not_started. */
+  function stopState(cid, x) {
+    const progress = stopProgress(cid, x);
+    if (progress.done) return { state: 'done', lock: null, progress };
+    return openedBy(x.group_id).has(x.id) ? { state: 'open', lock: null, progress } : { state: 'locked', lock: 'not_started', progress };
+  }
+
   const groupsOf = (me) => (me.groups || []).filter(isFoundationGroup);
 
   // --- A student's standing ------------------------------------------
@@ -367,11 +556,13 @@ module.exports = function foundation(ctx) {
         : { status: 'new', attempt_id: null, final: 0, total: (kind === 'level_check' ? pr.level_check.items : pr[kind] || []).length, correct: null, percent: null };
     }
     const lcs = finished(mine(cid, l.id, 'level_check'));
+    // A passed new level check of one of its extra stops passes the lesson's, unless it came out short.
+    const viaStop = stopsFor(gids).filter((x) => x.lesson_id === l.id && x.level_check.length >= pr.level_check.items.length).some((x) => finished(mine(cid, x.id, 'stop_level_check')).some((a) => a.passed));
     const core = new Set(pr.homework_core);
     const finals = new Set(mine(cid, l.id, 'homework_core').flatMap((a) => a.items.filter((id) => a.state[id].final && core.has(id))));
     const due = [...dues.values()].find((d) => gids.includes(d.group_id) && d.kind === 'homework_core' && d.place === l.id);
     return {
-      level_check: { best: lcs.length ? Math.max(...lcs.map((a) => a.percent)) : null, passed: lcs.some((a) => a.passed), tries: lcs.length, pass_percent: percent(pr.level_check.pass) },
+      level_check: { best: lcs.length ? Math.max(...lcs.map((a) => a.percent)) : null, passed: lcs.some((a) => a.passed) || viaStop, tries: lcs.length, pass_percent: percent(pr.level_check.pass) },
       homework_core: { final: finals.size, total: core.size },
       practice,
       homework_due_at: due?.due_at ?? null,
@@ -379,11 +570,17 @@ module.exports = function foundation(ctx) {
   }
   const isDone = (p) => p.level_check.passed && p.homework_core.final >= p.homework_core.total;
 
-  /** Every lesson's state for a person: done, open or locked (enrolled_only, previous_lesson). */
+  /**
+   * Every lesson's state for a person: done, open or locked. A group's
+   * student opens what any of their groups opens (spec 42.3: started, or the
+   * place before it done), else `not_started`; without a group, strictly in
+   * order (`previous_lesson`); a free account its first lessons (`enrolled_only`).
+   */
   function standing(me, cid = me.id, gidsIn) {
     const teacher = me.kind === 'teacher';
     const gids = gidsIn ?? groupsOf(me).map((g) => g.id);
-    const groupLesson = gids.length ? Math.max(...gids.map((g) => position(g).lesson)) : 0;
+    const groupLesson = gids.length ? Math.max(...gids.map(furthestStarted)) : 0;
+    const opened = new Set(gids.flatMap((g) => [...openedBy(g)]));
     const out = new Map();
     let prevDone = true;
     for (const l of lessonList()) {
@@ -394,7 +591,9 @@ module.exports = function foundation(ctx) {
       if (!teacher) {
         if (free(me) && l.number > FREE_LESSONS) (state = 'locked'), (lock = 'enrolled_only');
         else if (done) state = 'done';
-        else if (!(l.number === 1 || prevDone || (!free(me) && groupLesson >= l.number))) (state = 'locked'), (lock = 'previous_lesson');
+        else if (gids.length && !free(me)) {
+          if (!opened.has(l.id)) (state = 'locked'), (lock = 'not_started');
+        } else if (!(l.number === 1 || prevDone)) (state = 'locked'), (lock = 'previous_lesson');
       }
       out.set(l.id, { state, lock, progress, done });
       prevDone = done;
@@ -432,7 +631,13 @@ module.exports = function foundation(ctx) {
       countries: p.countries.map((c) => ({ id: c.id, name: c.name, code: CODES[c.id] || null, units: c.units })),
       units: p.units.map((u) => ({
         id: u.id, number: u.number, week: u.week, month: u.month, title: u.title, summary: u.summary, stop: { ...u.stop, logo_url: logoUrl(u.stop.university) },
-        lessons: u.lessons.map((id) => { const l = byId[id]; const s = st.lessons.get(id); return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress }; }),
+        lessons: u.lessons.map((id) => {
+          const l = byId[id];
+          const s = st.lessons.get(id);
+          const g0 = st.teacher ? null : st.gids[0];
+          const extra = st.teacher ? [] : stopsFor(st.gids).filter((x) => x.lesson_id === id).map((x) => ({ id: x.id, number: stopNumber(flowOf(x.group_id), x), title: stopName(stopNumber(flowOf(x.group_id), x), l.number), ...stopState(me.id, x), group_state: groupStateOf(x.group_id, x.id) }));
+          return { id, number: l.number, title: l.title, minutes: l.minutes, state: s.state, lock: s.lock, progress: s.progress, group_state: g0 ? groupStateOf(g0, id) : null, extra_stops: extra };
+        }),
         checkpoint: check('checkpoint', u.id, u.checkpoint.items, u.checkpoint.pass, u.lessons[u.lessons.length - 1]),
       })),
       tests: p.tests.map((t) => ({ id: t.id, month: t.month, after_lesson: t.after_lesson, ...check('month_test', t.id, t.items, t.pass, t.after_lesson) })),
@@ -528,7 +733,7 @@ module.exports = function foundation(ctx) {
     });
     const due = a.due_id ? dues.get(a.due_id) : null;
     return {
-      id: a.id, kind: a.kind, place: a.place, version: 1, own_pace: own, tries_per_item: own ? TRIES : 1,
+      id: a.id, course: COURSE_ID, kind: a.kind, place: a.place, version: 1, own_pace: own, passages: {}, tries_per_item: own ? TRIES : 1,
       pass_percent: a.pass != null ? percent(a.pass) : null, started_at: a.started_at,
       time_limit_minutes: a.deadline_at ? Math.round((Date.parse(a.deadline_at) - Date.parse(a.started_at)) / 60000) : null,
       deadline_at: a.deadline_at, finished_at: a.finished_at, late: a.late, due_at: due?.due_at ?? null,
@@ -570,7 +775,13 @@ module.exports = function foundation(ctx) {
       return { status: 403, code: s?.lock === 'enrolled_only' ? 'enrolled_only' : 'lesson_locked' };
     };
     let lesson = null;
-    if (kind === 'checkpoint') {
+    if (STOP_KINDS.includes(kind)) {
+      const x = stopsFor(st.gids).find((y) => y.id === place);
+      if (!x) return { status: 404, code: 'not_found' };
+      if (stopState(me.id, x).state === 'locked') return { status: 403, code: 'lesson_locked' };
+      items = { stop_review: x.review, stop_fresh: x.fresh, stop_level_check: x.level_check }[kind];
+      if (kind === 'stop_level_check') pass = x.pass;
+    } else if (kind === 'checkpoint') {
       const u = unitOf(place);
       if (!u || !u.lessons.length) return { status: 404, code: 'not_found' };
       if (!opened(st, u.lessons[u.lessons.length - 1])) return lockOf(u.lessons[u.lessons.length - 1]);
@@ -591,6 +802,7 @@ module.exports = function foundation(ctx) {
     const open = mine(me.id, place, kind).find((a) => !a.finished_at);
     if (open) return { status: 200, body: view(open) };
     const seen = new Set(mine(me.id, place).flatMap((a) => a.items));
+    if (!items.length) return { status: 409, code: 'no_items' };
     if (kind === 'level_check' && finished(mine(me.id, place, 'level_check')).length) {
       // A retake: each exercise swapped for an unseen one of the same set and difficulty, when there is one.
       const pool = candidates(lesson).filter((id) => !seen.has(id));
@@ -623,7 +835,11 @@ module.exports = function foundation(ctx) {
   }
 
   const markerDown = () => process.env.MOCK_MARKER === 'off';
-  const lessonOfAttempt = (a) => (['checkpoint', 'month_test'].includes(a.kind) ? null : a.place);
+  const lessonOfAttempt = (a) => {
+    if (['checkpoint', 'month_test'].includes(a.kind)) return null;
+    if (STOP_KINDS.includes(a.kind)) return [...flows.values()].flatMap((f) => f.stops).find((x) => x.id === a.place)?.lesson_id ?? null;
+    return a.place;
+  };
 
   function logAnswer(a, cid, lessonId, itemId, kind, parts, result, marks) {
     answers.push({ id: answerSeq++, client_id: cid, attempt_id: a?.id ?? null, lesson_id: lessonId, item_id: itemId, kind, parts, result, marks, fast: false, at: isoNow() });
@@ -814,15 +1030,17 @@ module.exports = function foundation(ctx) {
       return {
         client_id: s.client_id, first_name: s.first_name, last_name: s.last_name,
         done_lessons: [...st.lessons.values()].filter((x) => x.done).length,
-        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock === 'previous_lesson' ? 'previous_lesson' : null, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
+        extra_stops: Object.fromEntries(liveStops(flowOf(gid)).map((x) => { const y = stopState(s.client_id, x); return [x.id, { state: y.state, lock: y.lock, practice: y.progress.practice, level_check: y.progress.level_check }]; })),
+        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
         checkpoints: Object.fromEntries(p.units.map((u) => [u.id, cell('checkpoint', u.id)])),
         tests: Object.fromEntries(p.tests.map((t) => [t.id, cell('month_test', t.id)])),
       };
     });
     const g = groupById(gid);
     return {
-      group: { id: gid, name: g.name }, version: 1, position: position(gid),
-      lessons: p.lessons.map((l) => ({ id: l.id, number: l.number, title: l.title, unit: l.unit, level_check_pass_percent: percent(l.practice.level_check.pass), homework_core: l.practice.homework_core.length })),
+      group: { id: gid, name: g.name }, course: COURSE_ID, version: 1, position: position(gid), flow: flowOut(gid),
+      extra_stops: liveStops(flowOf(gid)).map((x) => stopOut(x, false)),
+      lessons: p.lessons.map((l) => ({ id: l.id, number: l.number, title: l.title, unit: l.unit, level_check_pass_percent: percent(l.practice.level_check.pass), homework_core: l.practice.homework_core.length, group_state: groupStateOf(gid, l.id) })),
       units: p.units.map((u) => ({ id: u.id, number: u.number, title: u.title, lessons: u.lessons, pass_percent: percent(u.checkpoint.pass) })),
       tests: p.tests.map((t) => ({ id: t.id, month: t.month, after_lesson: t.after_lesson, pass_percent: percent(t.pass) })),
       students,
@@ -863,7 +1081,21 @@ module.exports = function foundation(ctx) {
   }
 
   /** Answers the Foundation paths; false for any other. */
-  return function route(url, req, res, me, { json, err, body = {} }) {
+  return function route(urlIn, req, res, me, { json, err, body = {} }) {
+    // The generic course paths (spec 42.1) are the same handlers: /v1/me/courses/<id>/… is /v1/me/foundation/… for this course.
+    let url = urlIn;
+    let generic = false;
+    let g0;
+    if (url === '/v1/me/courses' && req.method === 'GET') {
+      if (process.env.MOCK_FOUNDATION === 'off') return json(res, 200, { courses: [] }), true;
+      const mp = map(me);
+      return json(res, 200, { courses: [{ id: COURSE_ID, subject: mp.course.subject, level: mp.course.level, title: mp.course.title, version: 1, lessons: mp.course.lessons, units: mp.course.units, web_path: '/foundation', yours: mp.yours, group_name: mp.group_name, group_lesson: mp.group_lesson, done_lessons: mp.done_lessons, free_lessons: mp.free_lessons }] }), true;
+    }
+    if ((g0 = url.match(/^\/v1\/(me|teacher)\/courses\/([^/]+)(\/.*)?$/)) || (g0 = url.match(/^\/v1\/(teacher\/groups\/\d+)\/courses\/([^/]+)(\/.*)?$/))) {
+      if (decodeURIComponent(g0[2]) !== COURSE_ID) return err(res, 404, 'not_found', 'no such course'), true;
+      url = `/v1/${g0[1]}/foundation${g0[3] || ''}`;
+      generic = true;
+    }
     const isTeacherGroup = /^\/v1\/teacher\/groups\/\d+\/foundation/.test(url);
     if (!url.startsWith('/v1/me/foundation') && !url.startsWith('/v1/teacher/foundation') && !isTeacherGroup) return false;
     if (process.env.MOCK_FOUNDATION === 'off') return err(res, 404, 'not_found', 'not found'), true;
@@ -885,20 +1117,67 @@ module.exports = function foundation(ctx) {
     }
     if (url === '/v1/teacher/foundation/today' && method === 'GET') {
       if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher'), true;
-      return json(res, 200, { date: schoolDay(), groups: groupsOf(me).map((g) => ({ group: { id: g.id, name: g.name }, position: position(g.id) })) }), true;
+      return json(res, 200, { date: schoolDay(), groups: groupsOf(me).map((g) => ({ group: { id: g.id, name: g.name }, course: COURSE_ID, position: position(g.id) })) }), true;
     }
-    if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/foundation(\/position|\/students\/(\d+)|\/due-dates(?:\/([^/]+))?)?$/))) {
+    if ((m = url.match(/^\/v1\/teacher\/groups\/(\d+)\/foundation(\/position|\/students\/(\d+)|\/due-dates(?:\/([^/]+))?|\/flow(?:\/(start|done|extra-stops|undo))?|\/extra-stops\/([^/]+))?$/))) {
       const gid = Number(m[1]);
       if (!groupById(gid)) return err(res, 404, 'not_found', 'no such group'), true;
       if (!teaches(me, gid)) return err(res, 403, 'forbidden', 'not your group'), true;
-      if (!isFoundationGroup(groupById(gid))) return err(res, 409, 'not_foundation_group', 'this group studies another course'), true;
+      if (!isFoundationGroup(groupById(gid))) return generic ? err(res, 409, 'not_course_group', 'this group studies another course') : err(res, 409, 'not_foundation_group', 'this group studies another course'), true;
       const sub = m[2] || '';
       if (!sub && method === 'GET') return json(res, 200, groupOut(gid)), true;
-      if (sub === '/position' && method === 'PUT') {
-        const n = body.lesson;
-        if (!Number.isInteger(n) || !lessonByNumber(n)) return fail(422, 'invalid_answer', 'not a lesson of the course', { lesson: 'not a lesson number of the course' }), true;
-        positions.set(gid, { lesson: n, since: schoolDay(), set_by: 'teacher', teacher_id: me.id, updated_at: isoNow(), held: 0 });
-        return json(res, 200, position(gid)), true;
+      // The old one tap ("Today is lesson N") is retired: the lesson flow sets the group's place.
+      if (sub === '/position' && method === 'PUT') return err(res, 410, 'position_retired', 'the lesson flow sets the group’s place: start learning, confirm done'), true;
+      if (sub === '/flow' && method === 'GET') return json(res, 200, flowOut(gid)), true;
+      if (m[5] && method === 'POST') {
+        const n = nextOf(gid);
+        const act = (action, place) => {
+          const a = { id: actionSeq++, action, place, teacher: teacherRef(me), by_migration: false, at: isoNow(), undoes: null, undone_at: null };
+          flowOf(gid).actions.push(a);
+          return a;
+        };
+        if (m[5] === 'start') {
+          if (typeof body.place !== 'string' || !body.place) return fail(422, 'invalid_answer', 'no place', { place: 'the place to start' }), true;
+          if (body.place !== n.start) return err(res, 409, 'place_not_ready', 'a place before it is not done, or another is learning'), true;
+          act('start', body.place);
+          const pl = n.ps.find((x) => x.id === body.place);
+          notifyGroup(gid, pl.kind === 'lesson' ? `${pl.title} started` : `${pl.title} started`, pl.kind === 'lesson' ? `/foundation/lessons/${pl.id}` : `/foundation/extra-stops/${pl.id}`);
+          return json(res, 200, flowOut(gid)), true;
+        }
+        if (m[5] === 'done') {
+          if (typeof body.place !== 'string' || !body.place) return fail(422, 'invalid_answer', 'no place', { place: 'the place learning' }), true;
+          if (body.place !== n.done) return err(res, 409, 'place_not_learning', 'that place is not learning'), true;
+          act('done', body.place);
+          return json(res, 200, flowOut(gid)), true;
+        }
+        if (m[5] === 'extra-stops') {
+          if (typeof body.after !== 'string' || !body.after) return fail(422, 'invalid_answer', 'no place', { after: 'the place it follows' }), true;
+          if (body.after !== n.extra_stop_after) return err(res, 409, 'extra_stop_not_here', 'an extra stop can’t go there now'), true;
+          const after = n.ps.find((x) => x.id === body.after);
+          const lesson = lessonById(after.lesson_id);
+          const x = buildStop(gid, lesson, me);
+          act('extra_stop', x.id);
+          notifyGroup(gid, `Extra stop after lesson ${lesson.number}: ${lesson.title}`, `/foundation/extra-stops/${x.id}`);
+          return json(res, 200, { flow: flowOut(gid), extra_stop: stopOut(x, false) }), true;
+        }
+        if (m[5] === 'undo') {
+          if (!n.undo) return err(res, 409, 'nothing_to_undo', 'nothing to undo'), true;
+          // The action named must be the last one (the API's review: the id is required).
+          if (body.action !== n.undo.id) return err(res, 409, 'flow_changed', 'the flow changed: read it again'), true;
+          n.undo.undone_at = isoNow();
+          const a = act('undo', n.undo.place);
+          a.undoes = n.undo.id;
+          if (n.undo.action === 'extra_stop') {
+            const x = flowOf(gid).stops.find((y) => y.id === n.undo.place);
+            if (x) x.removed_at = n.undo.undone_at;
+          }
+          return json(res, 200, flowOut(gid)), true;
+        }
+      }
+      if (m[6] && method === 'GET') {
+        const x = flowOf(gid).stops.find((y) => y.id === decodeURIComponent(m[6]));
+        if (!x) return err(res, 404, 'not_found', 'no such extra stop'), true;
+        return json(res, 200, stopOut(x, true)), true;
       }
       if (m[3] && method === 'GET') return send(studentWork(gid, Number(m[3]))), true;
       if (sub === '/due-dates' && method === 'POST') {
@@ -913,7 +1192,7 @@ module.exports = function foundation(ctx) {
         for (const s of rosterOf(gid)) if (s.login && notify) notify(s.login, { kind: 'assignment', title: `Due: ${out.title}`, body: `${groupById(gid).name}. Due ${new Date(Date.parse(d.due_at) + 5 * 3600e3).toUTCString().slice(5, 22)}`, link: '/foundation' });
         return json(res, 200, out), true;
       }
-      if (m[4] && method === 'DELETE') {
+      if (m[4] && sub.startsWith('/due-dates') && method === 'DELETE') {
         const d = dues.get(m[4]);
         if (!d || d.group_id !== gid) return err(res, 404, 'not_found', 'no such due date'), true;
         dues.delete(d.id);
@@ -933,6 +1212,15 @@ module.exports = function foundation(ctx) {
       if (!kinds.includes(body.kind) || typeof body.text !== 'string' || body.text.length > 200) return fail(422, 'invalid_answer', 'unknown kind or too long', { kind: 'unknown' }), true;
       if (markerDown()) return err(res, 503, 'marker_unavailable', 'marking is not available'), true;
       return json(res, 200, marker.read(body.kind, body.text)), true;
+    }
+    if ((m = url.match(/^\/v1\/me\/foundation\/extra-stops\/([^/]+)$/)) && method === 'GET') {
+      const st = standing(me);
+      const x = stopsFor(st.gids).find((y) => y.id === decodeURIComponent(m[1]));
+      if (!x) return err(res, 404, 'not_found', 'not an extra stop of your groups'), true;
+      const y = stopState(me.id, x);
+      const l = lessonById(x.lesson_id);
+      const n = stopNumber(flowOf(x.group_id), x);
+      return json(res, 200, { id: x.id, lesson_id: l.id, lesson: l.number, lesson_title: l.title, number: n, group: { id: x.group_id, name: groupById(x.group_id).name }, state: y.state, lock: y.lock, group_state: groupStateOf(x.group_id, x.id), review: x.review.length, fresh: x.fresh.length, level_check: x.level_check.length, pass_percent: percent(x.pass), progress: y.progress, attempts: mine(me.id, x.id).map(brief) }), true;
     }
     if (url === '/v1/me/foundation/attempts' && method === 'POST') return send(start(me, body.kind, body.place)), true;
     if ((m = url.match(/^\/v1\/me\/foundation\/attempts\/([^/]+)(\/items\/([^/]+)\/(check|self)|\/answers|\/submit)?$/))) {

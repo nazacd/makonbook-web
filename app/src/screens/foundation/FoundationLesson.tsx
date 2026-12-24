@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { lessonOnMap, lessonsById, plainText, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail } from '@/api/foundation';
+import { lessonOnMap, lessonsById, plainText, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail, type LockReason } from '@/api/foundation';
 import { Blocks, LessonProvider } from '@/components/lesson/Blocks';
 import { Rich, MathProvider } from '@/components/lesson/Math';
 import { Goals, Intro, LessonHead, Section, Summary, Vocabulary } from '@/components/lesson/Parts';
@@ -54,7 +54,7 @@ export function FoundationLesson() {
           <Skeleton height={420} radius={16} />
         </div>
       ) : lesson.isError ? (
-        <LessonError err={lesson.error} />
+        <LessonError err={lesson.error} lock={stop?.entry.lock ?? null} />
       ) : (
         <MathProvider macros={lesson.data.macros}>
           <LessonProvider value={{ d: lesson.data, lessonId, teacher: false }}>
@@ -66,14 +66,19 @@ export function FoundationLesson() {
   );
 }
 
-function LessonError({ err }: { err: unknown }) {
+function LessonError({ err, lock }: { err: unknown; lock: LockReason | null }) {
   const code = err instanceof ApiError ? err.code : null;
   const status = err instanceof ApiError ? err.status : 0;
+  // 403 lesson_locked says only that it is locked; the map says why (spec 42.3: not_started, previous_lesson).
   const text =
     code === 'enrolled_only'
       ? 'This lesson opens for SATMAKON students. Free accounts read the first lessons of the course.'
       : code === 'lesson_locked'
-        ? 'This lesson is locked. Finish the lesson before, or wait for your class to reach it.'
+        ? lock === 'not_started'
+          ? 'Your teacher has not started this lesson yet. It opens when your class begins it.'
+          : lock === 'previous_lesson'
+            ? 'This lesson is locked. Finish the lesson before to open it.'
+            : 'This lesson isn’t open yet. Your teacher opens it for your class, or finish the lesson before.'
         : status === 404
         ? 'This lesson isn’t here. It may have moved in the course.'
         : describeError(err);
@@ -228,7 +233,7 @@ function NextLesson({ d, map }: { d: LessonDetail; map: FoundationMap | undefine
       <span className="min-w-0 flex-1">
         <span className="t-micro block text-ink-3">Next lesson{entry ? `, lesson ${entry.number}` : ''}</span>
         <span className="t-headline block truncate text-ink">{entry?.title ?? 'The next lesson'}</span>
-        {locked && <span className="t-footnote block text-ink-2">{entry?.lock === 'enrolled_only' ? 'Opens for SATMAKON students' : 'Opens when this lesson is done, or when your class reaches it'}</span>}
+        {locked && <span className="t-footnote block text-ink-2">{entry?.lock === 'enrolled_only' ? 'Opens for SATMAKON students' : entry?.lock === 'not_started' ? 'Your teacher has not started this lesson yet' : 'Opens when this lesson is done'}</span>}
       </span>
     </>
   );
