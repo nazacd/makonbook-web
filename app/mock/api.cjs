@@ -177,7 +177,8 @@ function lessonsFor(date) {
   ];
 }
 function counts(marks) { const c = { total: marks.length, present: 0, late: 0, absent: 0, pending: 0 }; for (const m of marks) c[m.state]++; return c; }
-const sessionOut = (x) => ({ ...x, counts: counts(x.marks) });
+// How many parents would be told "absent" (spec 43.4): nobody when no one is there. MOCK_HOMEWORK=off|first: the API from before it.
+const sessionOut = (x) => { const c = counts(x.marks); return { ...x, counts: c, ...(['off', 'first'].includes(process.env.MOCK_HOMEWORK) ? {} : { parents_to_tell: c.present + c.late > 0 ? c.absent + c.pending : 0 }) }; };
 const groupPractice = { students: roster.map(([client_id, first_name, last_name], i) => ({ client_id, first_name, last_name, attempts: i < 3 ? [
   { id: `0000000a-0000-4000-8000-00000000000${i}`, test: 'DAY2', title: 'DAY2', version: 1, sections: ['english', 'math'], started_at: new Date(Date.now() - 3600e3 * (i + 1)).toISOString(), finished_at: new Date(Date.now() - 3600e3 * i - 1800e3).toISOString(), scores: { english: { raw: 4, questions: 6, score: 600 }, math: { raw: 3 + i, questions: 6, score: 500 + 100 * i } }, total: 1100 + 100 * i },
   { id: `0000000b-0000-4000-8000-00000000000${i}`, test: 'DAY1', title: 'DAY1', version: 2, sections: ['math'], started_at: new Date(Date.now() - 86400e3 * 3).toISOString(), finished_at: new Date(Date.now() - 86400e3 * 3 + 3600e3).toISOString(), scores: { math: { raw: 2, questions: 6, score: 400 } }, total: null },

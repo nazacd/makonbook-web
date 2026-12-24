@@ -268,7 +268,8 @@ missing from an API that is live, and nothing breaks; without
 Homework checks (spec 43.3; `api/homework.ts`,
 `components/homework/HomeworkChecks`) are only read here, the support teacher
 marks in the phone app: a widget on Your progress, and a group's Homework
-checks tab for its teachers; the group's progress table has a Homework view.
+checks tab for its teachers (an absent student without a mark shows "Absent");
+finishing attendance says how many parents get a message (`parents_to_tell`); the group's progress table has a Homework view.
 Teachers: the sidebar's Curriculum (`/teach/foundation`, shown only while the
 course loads, with a link to the students' map), the teacher's lesson (`TeacherLesson`: timing, board,
 questions per step, everything open, the practice lists with answers; it

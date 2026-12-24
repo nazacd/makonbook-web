@@ -84,9 +84,13 @@ export function AttendanceSession() {
 
   function confirmFinish(session: FetchedSession) {
     const pending = session.counts.pending;
+    const parents = session.parents_to_tell ?? 0;
     confirm({
       title: 'Finish attendance?',
-      message: (pending > 0 ? `${pending} student${pending === 1 ? ' who hasn’t' : 's who haven’t'} checked in will be marked absent. ` : '') + 'You can still correct marks for 24 hours.',
+      message:
+        (pending > 0 ? `${pending} student${pending === 1 ? ' who hasn’t' : 's who haven’t'} checked in will be marked absent. ` : '') +
+        (parents > 0 ? `The parents of ${parents} absent student${parents === 1 ? '' : 's'} will get a message. ` : '') +
+        'You can still correct marks for 24 hours.',
       onConfirm: () => {
         setFinishError(null);
         finish.mutate(undefined, { onError: (e) => setFinishError(describeError(e)) });

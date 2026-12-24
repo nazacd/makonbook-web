@@ -6,7 +6,8 @@ import type { Schemas } from './client';
 // The phone's src/lib/api/attendance.ts, for the teacher's screens.
 
 export type TeacherLesson = Schemas['Lesson'];
-export type AttendanceSession = Schemas['AttendanceSession'];
+/** `parents_to_tell` (spec 43.4) is newer than the rest: an API that is live already doesn't send it. */
+export type AttendanceSession = Omit<Schemas['AttendanceSession'], 'parents_to_tell'> & { parents_to_tell?: number };
 export type AttendanceMark = AttendanceSession['marks'][number];
 export type MarkState = AttendanceMark['state'];
 

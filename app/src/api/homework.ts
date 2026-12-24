@@ -13,12 +13,9 @@ type Schemas = components['schemas'];
 
 export type MyHomeworkMark = Schemas['HomeworkMyMark'];
 type Check = Schemas['HomeworkGroupCheck'];
-/**
- * A student in a group's check. `attendance` is what the lesson's attendance
- * says; the API gives it to the support teacher only for now, so it is
- * optional here and shows once the group's teachers get it too.
- */
-export type CheckStudent = Check['students'][number] & { attendance?: Schemas['HomeworkCard']['attendance'] };
+type Student = Check['students'][number];
+/** A student in a group's check. `attendance` (what the lesson's attendance says) is newer than the rest: an API that is live already doesn't send it. */
+export type CheckStudent = Omit<Student, 'attendance'> & { attendance?: Student['attendance'] };
 /** A group's check with its students' marks. */
 export type GroupCheck = Omit<Check, 'students'> & { students: CheckStudent[] };
 

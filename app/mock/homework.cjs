@@ -1,11 +1,10 @@
 // The homework checks (spec 43.3) for the mock: on a lesson day the support
 // teacher marks each student's homework done or not done in the phone app.
 // The web only reads them: a student's own marks, a group's for its teachers.
-// Made-up names and marks for the demo's two groups. A group's checks have
-// `attendance` here, ahead of the API, which gives it to the support teacher
-// only (none with MOCK_HOMEWORK=first). The marking calls aren't here (the
-// phone app has them); MOCK_HOMEWORK=off answers 404 to all of it, as the API
-// from before it does.
+// Made-up names and marks for the demo's two groups, with `attendance` in a
+// group's checks (none with MOCK_HOMEWORK=first). The marking calls aren't
+// here (the phone app has them); MOCK_HOMEWORK=off answers 404 to all of it,
+// as the API from before it does.
 
 const DAY = 86400e3;
 const TZ = 5 * 3600e3;
@@ -42,7 +41,7 @@ module.exports = function homework({ people, roster, json, err }) {
         id: `c${g.id}0000-0000-4000-8000-${day.replace(/-/g, '').padStart(12, '0')}`, group: { id: g.id, name: g.name, office: g.office }, day,
         starts_at: at(slot.begin_time), ends_at: at(slot.end_time), opens_at: at(slot.begin_time, -15), status,
         covers_from: days[i + 1] ?? null, finished_at: status === 'finished' ? at(slot.begin_time, 25) : null,
-        marked: n, not_done: list.filter((s) => s.mark && !s.mark.done).length, can_mark_now: false, support_teacher: marker, students: list,
+        marked: n, not_done: list.filter((s) => s.mark && !s.mark.done).length, can_mark_now: false, support_teacher: marker, teachers: [other], room: '11', students: list,
       };
     });
   }
