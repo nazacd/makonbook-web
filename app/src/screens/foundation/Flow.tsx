@@ -33,7 +33,8 @@ const STATE: Record<FlowPlace['state'], { tone: 'neutral' | 'primary' | 'good'; 
 export function flowHere(f: Flow): { place: FlowPlace | null; finished: boolean } {
   const learning = f.places.find((p) => p.id === f.current);
   if (learning) return { place: learning, finished: false };
-  const next = f.places.find((p) => p.state !== 'done');
+  // A skipped place (a lesson a new version put among those the group passed) is open to students and never next.
+  const next = f.places.find((p) => p.state !== 'done' && !p.skipped);
   if (next) return { place: next, finished: false };
   return { place: f.places[f.places.length - 1] ?? null, finished: f.places.length > 0 };
 }
@@ -115,7 +116,7 @@ export function FlowPanel({ groupId, flow, compact = false, onDark = false }: { 
         <>
           <p>The app builds a revision stop for the whole group from lesson {n}. You prepare nothing. It has three parts:</p>
           <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5">
-            <li>the exercises the group got wrong most often, with their solutions;</li>
+            <li>the class work and homework exercises the group got wrong most often, with their solutions;</li>
             <li>a fresh set of new exercises on the same topics;</li>
             <li>a new level check with exercises the students haven’t seen.</li>
           </ol>

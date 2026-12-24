@@ -387,6 +387,7 @@ module.exports = function foundation(ctx) {
       }
     }
     for (const p of out) {
+      p.skipped = false; // the made-up course never changes version
       const started = [...live].reverse().find((a) => a.action === 'start' && a.place === p.id);
       const done = [...live].reverse().find((a) => a.action === 'done' && a.place === p.id);
       Object.assign(p, { state: done ? 'done' : started ? 'learning' : 'not_yet', started: mark(started), done: mark(done) });
@@ -425,7 +426,11 @@ module.exports = function foundation(ctx) {
     const n = nextOf(gid);
     const p = n.current ?? n.ps.find((x) => x.id === n.start) ?? n.ps[n.ps.length - 1];
     const l = lessonById(p.lesson_id);
-    return { lesson: l.number, lesson_id: l.id, title: l.title, place: n.current?.id ?? null, place_title: n.current?.title ?? null, lesson_today: true };
+    const f = flowOf(gid);
+    const last = f.actions[f.actions.length - 1];
+    // The old count's fields, kept (deprecated) for the apps released before the flow and filled from it.
+    const anchor = { lesson: l.number, since: schoolDay(Date.parse((n.current?.started ?? null)?.at ?? last?.at ?? isoNow())), set_by: n.current?.started?.teacher ? 'teacher' : 'schedule', teacher_id: n.current?.started?.teacher?.id ?? null, updated_at: last?.at ?? isoNow() };
+    return { lesson: l.number, lesson_id: l.id, title: l.title, place: n.current?.id ?? null, place_title: n.current?.title ?? null, lesson_today: true, anchor, held: 0, counted: 'schedule' };
   }
   /** The places a group opens to its students: started or done, or the place before them done (early start). */
   function openedBy(gid) {
@@ -450,7 +455,7 @@ module.exports = function foundation(ctx) {
     // 1. The lesson's exercises the group got wrong most often (markable ones only), most first.
     const missed = {};
     for (const x of answers) {
-      if (!ids.has(x.client_id) || x.lesson_id !== lesson.id || x.result !== 'wrong' || x.kind === 'try') continue;
+      if (!ids.has(x.client_id) || x.lesson_id !== lesson.id || x.result !== 'wrong' || !OWN_PACE.has(x.kind)) continue; // own-pace work only, never a test's
       const it = itemOf(x.item_id);
       if (!markable(it) || isSelf(it)) continue;
       const m = (missed[x.item_id] ||= { students: new Set(), wrong: 0 });
@@ -557,7 +562,8 @@ module.exports = function foundation(ctx) {
     }
     const lcs = finished(mine(cid, l.id, 'level_check'));
     // A passed new level check of one of its extra stops passes the lesson's, unless it came out short.
-    const viaStop = stopsFor(gids).filter((x) => x.lesson_id === l.id && x.level_check.length >= pr.level_check.items.length).some((x) => finished(mine(cid, x.id, 'stop_level_check')).some((a) => a.passed));
+    const earlierSeen = (x, a) => mine(cid).some((b) => b.id !== a.id && Date.parse(b.started_at) < Date.parse(a.started_at) && b.items.some((id) => a.items.includes(id)));
+    const viaStop = stopsFor(gids).filter((x) => x.lesson_id === l.id && !x.short.includes('level_check')).some((x) => finished(mine(cid, x.id, 'stop_level_check')).some((a) => a.passed && !earlierSeen(x, a)));
     const core = new Set(pr.homework_core);
     const finals = new Set(mine(cid, l.id, 'homework_core').flatMap((a) => a.items.filter((id) => a.state[id].final && core.has(id))));
     const due = [...dues.values()].find((d) => gids.includes(d.group_id) && d.kind === 'homework_core' && d.place === l.id);
@@ -803,9 +809,25 @@ module.exports = function foundation(ctx) {
     if (open) return { status: 200, body: view(open) };
     const seen = new Set(mine(me.id, place).flatMap((a) => a.items));
     if (!items.length) return { status: 409, code: 'no_items' };
+    if (kind === 'stop_level_check' && finished(mine(me.id, place, kind)).length) {
+      // A retake swaps each exercise for an unseen one of the same set and difficulty, as the lesson's retakes do.
+      const x = stopsFor(st.gids).find((y) => y.id === place);
+      const allSeen = new Set(mine(me.id).flatMap((a) => a.items));
+      const inStops = new Set(stopsFor(st.gids).flatMap((y) => [...y.review, ...y.fresh, ...y.level_check]));
+      const pool = candidates(lessonById(x.lesson_id)).filter((id) => !allSeen.has(id) && !inStops.has(id));
+      const used = new Set();
+      items = items.map((id) => {
+        const it = itemOf(id);
+        const swap = pool.find((c) => !used.has(c) && itemOf(c).set === it.set && itemOf(c).difficulty === it.difficulty);
+        if (!swap) return id;
+        used.add(swap);
+        return swap;
+      });
+    }
     if (kind === 'level_check' && finished(mine(me.id, place, 'level_check')).length) {
       // A retake: each exercise swapped for an unseen one of the same set and difficulty, when there is one.
-      const pool = candidates(lesson).filter((id) => !seen.has(id));
+      const stopItems = new Set(stopsFor(st.gids).flatMap((y) => [...y.review, ...y.fresh, ...y.level_check]));
+      const pool = candidates(lesson).filter((id) => !seen.has(id) && !stopItems.has(id));
       const taken = new Set();
       items = items.map((id) => {
         const it = itemOf(id);
@@ -819,7 +841,8 @@ module.exports = function foundation(ctx) {
       const last = finished(mine(me.id, place, 'level_check')).pop();
       const wrongSets = last ? [...new Set(last.items.filter((id) => last.state[id].result !== 'right').map((id) => itemOf(id).set))] : [];
       if (!wrongSets.length) return { status: 409, code: 'no_extra_practice' };
-      const pool = candidates(lesson).filter((id) => !last.items.includes(id));
+      const stopItems = new Set(stopsFor(st.gids).flatMap((y) => [...y.review, ...y.fresh, ...y.level_check]));
+      const pool = candidates(lesson).filter((id) => !last.items.includes(id) && !stopItems.has(id));
       const ordered = [...pool.filter((id) => !seen.has(id)), ...pool.filter((id) => seen.has(id))];
       for (const set of wrongSets) items.push(...ordered.filter((id) => itemOf(id).set === set).slice(0, 3));
       items = items.slice(0, 10);
@@ -1161,6 +1184,7 @@ module.exports = function foundation(ctx) {
           return json(res, 200, { flow: flowOut(gid), extra_stop: stopOut(x, false) }), true;
         }
         if (m[5] === 'undo') {
+          if (!Number.isInteger(body.action)) return fail(422, 'invalid_answer', 'no action', { action: 'the action to undo (next.undo.id)' }), true;
           if (!n.undo) return err(res, 409, 'nothing_to_undo', 'nothing to undo'), true;
           // The action named must be the last one (the API's review: the id is required).
           if (body.action !== n.undo.id) return err(res, 409, 'flow_changed', 'the flow changed: read it again'), true;

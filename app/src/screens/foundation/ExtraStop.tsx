@@ -78,7 +78,7 @@ export function ExtraStop() {
           </Link>
         </div>
       ) : (
-        <StudentStop x={q.data} />
+        <StudentStop x={q.data} lessonPassed={onMap?.lesson.progress?.level_check.passed ?? null} />
       )}
     </div>
   );
@@ -102,7 +102,7 @@ function StopHeader({ eyebrow, title, lessonTitle, children }: { eyebrow: string
   );
 }
 
-function StudentStop({ x }: { x: StudentExtraStop }) {
+function StudentStop({ x, lessonPassed }: { x: StudentExtraStop; lessonPassed: boolean | null }) {
   const navigate = useNavigate();
   const start = useStartAttempt();
   const [startedKind, setStartedKind] = useState<PracticeKind | null>(null);
@@ -154,11 +154,12 @@ function StudentStop({ x }: { x: StudentExtraStop }) {
         <div className="flex items-start gap-3 rounded-control bg-good-tint px-4 py-3">
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
           <p className="t-subhead text-ink">
-            <b>Extra stop done.</b> {x.level_check > 0 ? `You passed its new level check, so lesson ${x.lesson}’s level check is passed too.` : 'You finished every part.'} You can still practise here.
+            <b>Extra stop done.</b> {x.level_check > 0 ? `You passed its new level check.` : 'You finished every part.'}{' '}
+            {lessonPassed === true ? `Lesson ${x.lesson}’s level check is passed too.` : lessonPassed === false ? `Lesson ${x.lesson}’s own level check is still open: take it from the lesson’s Practice.` : ''} You can still practise here.
           </p>
         </div>
       ) : (
-        x.level_check > 0 && <p className="t-subhead rounded-control bg-surface-2 px-4 py-3 text-ink">The stop is done when you pass its new level check ({x.pass_percent}%). Passing it also passes lesson {x.lesson}’s level check.</p>
+        x.level_check > 0 && <p className="t-subhead rounded-control bg-surface-2 px-4 py-3 text-ink">The stop is done when you pass its new level check ({x.pass_percent}%). If it is as long as lesson {x.lesson}’s level check and every question is new to you, passing it passes that one too.</p>
       )}
 
       <section className="flex flex-col gap-2.5" aria-labelledby="xs-parts">
@@ -188,7 +189,7 @@ function StudentStop({ x }: { x: StudentExtraStop }) {
             </ShortNote>
           )}
         </ul>
-        <p className="t-footnote text-ink-3">The review and the fresh set are checked one by one: two tries for each exercise. The level check is marked when you hand it in.</p>
+        <p className="t-footnote text-ink-3">The review and the fresh set are checked one by one: two tries for each exercise. The level check is marked when you hand it in; a new try has new questions of the same kind.</p>
       </section>
     </div>
   );
@@ -256,9 +257,9 @@ function TeacherStopView({ x, g, groupId }: { x: TeacherStop; g: GroupFoundation
 
       {g && g.students.length > 0 && <StopStudents x={x} g={g} groupId={groupId} />}
 
-      <Part title="1. Review" sub={`The lesson’s exercises the group got wrong most often, most first (${x.review.length}).`} ids={x.review} x={x} items={items} empty="Nobody in the group got this lesson’s exercises wrong, so there is nothing to review." />
+      <Part title="1. Review" sub={`The lesson’s class work and homework exercises the group got wrong most often, most first (${x.review.length}).`} ids={x.review} x={x} items={items} empty="Nobody in the group got this lesson’s exercises wrong, so there is nothing to review." />
       <Part title="2. Fresh set" sub={`New exercises of the lesson’s sets that nobody in the group has had (${x.fresh.length}).`} ids={x.fresh} x={x} items={items} empty="No unused exercises were left for this lesson." />
-      <Part title="3. New level check" sub={`An unseen exercise of the same set and difficulty for each of the lesson’s level check (${x.level_check.length}), ${x.pass_percent}% to pass. Passing it passes the lesson’s level check.`} ids={x.level_check} x={x} items={items} empty="No unseen exercises of the level check’s sets were left, so students can’t take it. They can retake the lesson’s own level check." />
+      <Part title="3. New level check" sub={`An unseen exercise of the same set and difficulty for each of the lesson’s level check (${x.level_check.length}), ${x.pass_percent}% to pass. ${x.short.includes('level_check') ? 'It is shorter than the lesson’s, so passing it doesn’t pass the lesson’s level check.' : 'Passing it passes the lesson’s level check for a student who hadn’t seen any of its questions.'}`} ids={x.level_check} x={x} items={items} empty="No unseen exercises of the level check’s sets were left, so students can’t take it. They can retake the lesson’s own level check." />
     </div>
   );
 }
