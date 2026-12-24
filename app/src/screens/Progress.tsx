@@ -2,6 +2,7 @@ import { Award, CalendarCheck, Flame, LayoutList, Medal, Network, Sparkles, Trop
 import { useState } from 'react';
 
 import { useGamification, xp, type Gamification, type Quest } from '@/api/gamification';
+import { MyHomeworkChecks } from '@/components/homework/HomeworkChecks';
 import { AchievementList } from '@/components/achievements/List';
 import { AchievementTree } from '@/components/achievements/Tree';
 import { ErrorState, Skeleton } from '@/components/States';
@@ -42,6 +43,7 @@ export function Progress() {
       ) : (
         <Loaded g={q.data} now={now} />
       )}
+      <MyHomeworkChecks />
     </div>
   );
 }

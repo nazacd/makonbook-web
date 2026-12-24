@@ -80,6 +80,8 @@ api.use({
   },
 });
 
+export type ErrorDetail = { next_at?: string; attempt_id?: string; kind?: string; place?: string };
+
 /** An error answer from the API. Branch on `code`, never on `message`. */
 export class ApiError extends Error {
   constructor(
@@ -91,6 +93,8 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     /** For a rejected form: what is wrong, per field. */
     readonly fields?: Record<string, string>,
+    /** What else the error carries: `next_at` (a used-up allowance), `attempt_id`, `kind` and `place` (a practice in the way). */
+    readonly detail?: ErrorDetail,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -109,8 +113,9 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
   }
   if (res.response.ok) return res.data as T;
   const body = (res.error ?? {}) as {
-    error?: { code?: string; message?: string; request_id?: string; fields?: Record<string, string> };
+    error?: { code?: string; message?: string; request_id?: string; fields?: Record<string, string> } & ErrorDetail;
   };
+  const { next_at, attempt_id, kind, place } = body.error ?? {};
   const retryAfter = Number(res.response.headers.get('Retry-After'));
   throw new ApiError(
     res.response.status,
@@ -119,5 +124,6 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
     body.error?.request_id,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     body.error?.fields,
+    { next_at, attempt_id, kind, place },
   );
 }

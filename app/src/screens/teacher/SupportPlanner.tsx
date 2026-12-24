@@ -1,4 +1,4 @@
-import { CalendarPlus, Check, Clock, DoorOpen, LifeBuoy, Plus, Trash2, Users, Video } from 'lucide-react';
+import { CalendarPlus, Check, Clock, DoorOpen, LifeBuoy, Plus, Smartphone, Trash2, Users, Video } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { ApiError } from '@/api/client';
@@ -24,6 +24,7 @@ import {
   type SupportWaiting,
   type SupportWindow,
 } from '@/api/support';
+import { useHomeworkMarking } from '@/api/homework';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { Face, Field, fitsHours, fromSchool, hoursText, INPUT, schoolWhen, startsIn, Stars, SubjectPills, TEXTAREA, TIME_INPUT, Toggle, weekdayOf } from '@/components/support/parts';
 import { DateLeaf, roomText, sittingWhen, untilText } from '@/components/termExams/parts';
@@ -45,6 +46,7 @@ const WEEK_MS = 7 * 86_400_000;
 export function SupportPlanner() {
   useTitle('Support lessons');
   const q = usePlanner();
+  const marking = useHomeworkMarking();
   const [tab, setTab] = useState<Tab>('lessons');
   const [planning, setPlanning] = useState<SupportTopic | 'any' | null>(null);
   const [planned, setPlanned] = useState<{ joined: number; clashed: number } | null>(null);
@@ -87,6 +89,11 @@ export function SupportPlanner() {
           )
         }
       />
+      {marking && (
+        <p className="t-subhead mb-4 flex items-start gap-2 text-ink-2">
+          <Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> You mark students’ homework in the SATMAKON phone app, not here.
+        </p>
+      )}
       {!p.profile.active && (
         <p role="status" className="t-subhead mb-4 rounded-card border border-watch/30 bg-watch-tint px-4 py-3 text-watch">
           The office has turned your support lessons off for now: students don’t find you. What is planned stays planned.

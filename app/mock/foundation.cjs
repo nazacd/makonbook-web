@@ -18,6 +18,15 @@
 // made-up classmates get made-up work. Marking is mock/foundation-marker.cjs
 // (made up, simple); MOCK_MARKER=off answers 503 marker_unavailable.
 //
+// Homework mistakes (spec 43) follow the API's rule: an exercise of the core
+// homework wrong after two tries is a mistake to revise: its solution
+// opened, gone over with Mako (an enrolled student), then three similar
+// problems right, or none left. How Mako answers is MOCK_MAKO: `ok` (the
+// default), `slow` (8 seconds), `down` and `busy` (no answer, the student goes
+// on), `limit` (429 with next_at), `off` (not set up: nobody needs him).
+// MOCK_HOMEWORK=off plays the API from before all this. Both can be changed
+// while the mock runs: POST /v1/mock/switch {"MOCK_MAKO":"limit"}.
+//
 // The real course is SATMAKON's and never committed. To read it locally, point
 // MOCK_FOUNDATION_PACKAGE at a course package file (satmakon.package/1, made
 // by the curriculum repository's tools/export_course.py) outside this repo;
@@ -291,10 +300,15 @@ function course() {
 const marker = require('./foundation-marker.cjs');
 
 const DAY = 86400e3;
-const OWN_PACE = new Set(['warm_up', 'classwork', 'homework_core', 'homework_extra', 'extra_practice', 'stop_review', 'stop_fresh']);
+const OWN_PACE = new Set(['warm_up', 'classwork', 'homework_core', 'homework_extra', 'extra_practice', 'stop_review', 'stop_fresh', 'homework_similar']);
 const STOP_KINDS = ['stop_review', 'stop_fresh', 'stop_level_check'];
 const KINDS = ['warm_up', 'classwork', 'homework_core', 'homework_extra', 'level_check', 'extra_practice', 'checkpoint', 'month_test', ...STOP_KINDS];
 const TRIES = 2;
+const SIMILAR_NEEDED = 3;
+/** The API from before spec 43: no homework rule, no checks. */
+const homeworkOff = () => process.env.MOCK_HOMEWORK === 'off';
+const mako = () => process.env.MOCK_MAKO || 'ok';
+const DIFFICULTY = { easy: 0, medium: 1, hard: 2 };
 const percent = (pass) => Math.round(pass * 100);
 const free = (me) => me.kind === 'student' && me.status === 'registered';
 const isoNow = () => new Date().toISOString();
@@ -324,6 +338,7 @@ const attempts = new Map(); // id -> attempt
 const answers = []; // every check, newest last
 const positions = new Map(); // group id -> anchor
 const dues = new Map(); // id -> due date
+const revisions = new Map(); // "client lesson/item" -> { opened, explained, asked, exhausted } (spec 43.1)
 const flows = new Map(); // group id -> { actions, stops, seeded_lesson } (spec 42.3)
 let actionSeq = 1;
 let stopSeq = 1;
@@ -654,8 +669,129 @@ module.exports = function foundation(ctx) {
       homework_core: { final: finals.size, total: core.size },
       practice,
       homework_due_at: due?.due_at ?? null,
+      ...(homeworkOff() ? {} : { homework: homeworkProgress(cid, l) }),
     };
   }
+
+  // --- Homework mistakes (spec 43.1) ---------------------------------
+  const isEnrolled = (cid) => !Object.values(people).some((p) => p.id === cid && p.status === 'registered');
+  const makoRequired = (cid) => isEnrolled(cid) && mako() !== 'off';
+  const similarOf = (cid, place) => mine(cid, place, 'homework_similar');
+  /** The core homework's exercises by their first final state. */
+  function coreFirst(cid, l) {
+    const out = new Map();
+    for (const a of mine(cid, l.id, 'homework_core')) for (const id of a.items) if (a.state[id].final && !out.has(id)) out.set(id, a.state[id]);
+    return out;
+  }
+  const mistakeIds = (cid, l) => {
+    const first = coreFirst(cid, l);
+    return l.practice.homework_core.filter((id) => first.has(id) && !isSelf(itemOf(id)) && first.get(id).result !== 'right' && first.get(id).tries >= TRIES);
+  };
+  function mistakeOut(cid, l, item) {
+    const place = `${l.id}/${item}`;
+    const rev = revisions.get(`${cid} ${place}`) || {};
+    const list = similarOf(cid, place);
+    const fin = finished(list);
+    const right = fin.filter((a) => a.state[a.items[0]].result === 'right').length;
+    const revised = !!rev.opened && (!!rev.explained || !!rev.asked || !makoRequired(cid));
+    return {
+      item, parts: coreFirst(cid, l).get(item)?.parts ?? [], solution_opened: !!rev.opened, explained: !!rev.explained, asked: !!rev.asked, revised,
+      similar_right: right, similar_needed: SIMILAR_NEEDED, similar_tried: fin.length, exhausted: !!rev.exhausted,
+      done: revised && (right >= SIMILAR_NEEDED || !!rev.exhausted), attempt_id: list.find((a) => !a.finished_at)?.id ?? null,
+    };
+  }
+  function homeworkProgress(cid, l) {
+    const list = mistakeIds(cid, l).map((id) => mistakeOut(cid, l, id));
+    const final = coreFirst(cid, l).size;
+    const total = l.practice.homework_core.length;
+    return {
+      final, total, mistakes: list.length, revised: list.filter((m) => m.revised).length,
+      similar_done: list.filter((m) => m.similar_right >= SIMILAR_NEEDED || m.exhausted).length,
+      similar_right: Object.fromEntries(list.map((m) => [m.item, m.similar_right])),
+      exhausted: list.filter((m) => m.exhausted && m.similar_right < SIMILAR_NEEDED).map((m) => m.item),
+      done_in_app: final >= total && list.every((m) => m.done), mako_required: makoRequired(cid),
+    };
+  }
+  const revise = (cid, place, what) => revisions.set(`${cid} ${place}`, { ...revisions.get(`${cid} ${place}`), ...what });
+
+  /** Exercises with their answers, and the sets and figures they need. */
+  function withAnswers(ids) {
+    const p = course();
+    const items = Object.fromEntries(ids.map((id) => [id, { ...pick(p.items[id], STUDENT_FIELDS), ...pick(p.items[id], ANSWER_FIELDS) }]));
+    const figs = ids.flatMap((id) => [p.items[id].figure, p.items[id].answer_figure]).filter((f) => f && p.figures[f]);
+    return { items, sets: Object.fromEntries(ids.map((id) => [p.items[id].set, p.sets[p.items[id].set]])), figures: Object.fromEntries(figs.map((f) => [f, p.figures[f]])), passages: {} };
+  }
+
+  function homeworkOut(me, lessonId) {
+    if (me.kind !== 'student') return { status: 403, code: 'students_only' };
+    const l = lessonById(lessonId);
+    if (!l || homeworkOff()) return { status: 404, code: 'not_found' };
+    const ids = mistakeIds(me.id, l);
+    return { status: 200, body: { course: COURSE_ID, lesson: l.id, version: 1, progress: homeworkProgress(me.id, l), mistakes: ids.map((id) => mistakeOut(me.id, l, id)), ...withAnswers(ids) } };
+  }
+
+  /** The solution, Mako or the next similar problem of one mistake. */
+  async function mistakeStep(me, lessonId, item, step) {
+    if (me.kind !== 'student') return { status: 403, code: 'students_only' };
+    const l = lessonById(lessonId);
+    if (!l || homeworkOff() || !mistakeIds(me.id, l).includes(item)) return { status: 404, code: 'not_found' };
+    const place = `${l.id}/${item}`;
+    if (step === 'solution') {
+      revise(me.id, place, { opened: true });
+      const set = itemOf(item).set;
+      const steps = l.steps.filter((st) => st.sets.some((x) => x.id === set));
+      const of = (kind, ids) => ids.filter((id) => itemOf(id).set === set).map((id) => ({ item: withAnswers([id]).items[id], kind, hint: l.reveal[id]?.hint ?? null, solution: l.reveal[id]?.solution ?? null }));
+      const worked = [...of('example', steps.flatMap((st) => st.examples)), ...of('try', steps.flatMap((st) => st.try))];
+      const m = mistakeOut(me.id, l, item);
+      const all = withAnswers([item, ...worked.map((w) => w.item.id)]);
+      return { status: 200, body: { item: all.items[item], parts: m.parts, worked, sets: all.sets, figures: all.figures, passages: {}, mistake: m } };
+    }
+    if (step === 'mako') {
+      if (!isEnrolled(me.id)) return { status: 403, code: 'enrolled_only' };
+      const kept = revisions.get(`${me.id} ${place}`)?.explained;
+      const mode = mako();
+      if (mode === 'off') return { status: 503, code: 'tutor_unavailable' };
+      if (!kept) {
+        if (mode === 'limit') return { status: 429, code: 'tutor_limit', extra: { next_at: `${schoolDay(Date.now() + DAY)}T00:00:00+05:00` } };
+        await new Promise((done) => setTimeout(done, mode === 'slow' ? 8000 : 900));
+        if (mode === 'down' || mode === 'busy') {
+          revise(me.id, place, { asked: true });
+          return { status: 200, body: { explanation: null, thread_id: null, unavailable: mode === 'busy' ? 'tutor_busy' : 'tutor_unavailable', mistake: mistakeOut(me.id, l, item) } };
+        }
+        const it = itemOf(item);
+        const typed = mistakeOut(me.id, l, item).parts.join('; ');
+        const text = `You wrote ${typed || 'nothing'}. Let’s look at the exercise again, slowly.\n\n**First, see what is asked.** ${it.text || it.problem}\n\n- Do one small step on each line.\n- Check the sign of every number you move or multiply.\n- Put your answer back in and see if it works.\n\nThe answer is ${it.answer_corrected || it.answer}. Compare it with your line: where do they stop being the same? That is the place to be careful next time.`;
+        revise(me.id, place, { explained: text });
+      }
+      return { status: 200, body: { explanation: revisions.get(`${me.id} ${place}`).explained, thread_id: '7a000000-0000-4000-8000-000000000001', unavailable: null, mistake: mistakeOut(me.id, l, item) } };
+    }
+    // The next similar problem, chosen as the API does (its homework.go, chooseSimilar).
+    const m = mistakeOut(me.id, l, item);
+    if (m.attempt_id) return { status: 200, body: { attempt: view(attempts.get(m.attempt_id)), mistake: m } };
+    if (m.similar_right >= SIMILAR_NEEDED) return { status: 409, code: 'similar_done' };
+    const none = () => (revise(me.id, place, { exhausted: true }), { status: 200, body: { attempt: null, mistake: mistakeOut(me.id, l, item) } });
+    if (m.exhausted) return none();
+    const it = itemOf(item);
+    const rank = (id) => DIFFICULTY[itemOf(id).difficulty] ?? 1;
+    const held = reserved();
+    const inStops = new Set(stopsFor(groupsOf(me).map((g) => g.id)).flatMap((y) => [...y.review, ...y.fresh, ...y.level_check]));
+    const pool = Object.values(course().items).filter((x) => x.set === it.set && x.id !== item && !held.has(x.id) && !inStops.has(x.id) && !x.excluded && markable(x) && !isSelf(x) && rank(x.id) <= rank(item)).map((x) => x.id).sort();
+    const seen = new Set(mine(me.id).flatMap((a) => a.items));
+    const similar = mine(me.id, null, 'homework_similar').filter((a) => itemOf(a.items[0]).set === it.set);
+    const again = pool.filter((id) => similar.some((a) => a.finished_at && a.items[0] === id) && !similar.some((a) => a.items[0] === id && a.state[id].result === 'right'));
+    const lastTried = (id) => Math.max(...similar.filter((a) => a.items[0] === id).map((a) => Date.parse(a.started_at)));
+    const openOne = (id) => mine(me.id).find((a) => !a.finished_at && a.items.includes(id));
+    const order = [...pool.filter((id) => !seen.has(id)).sort((a, b) => rank(b) - rank(a) || a.localeCompare(b)), ...again.sort((a, b) => lastTried(a) - lastTried(b))];
+    const next = order.find((id) => !openOne(id));
+    if (!next) {
+      const blocked = pool.map(openOne).find(Boolean);
+      return blocked ? { status: 409, code: 'similar_open', extra: { attempt_id: blocked.id, kind: blocked.kind, place: blocked.place } } : none();
+    }
+    const a = { id: uuid(), client_id: me.id, kind: 'homework_similar', place, items: [next], state: { [next]: blankState() }, pass: null, started_at: isoNow(), deadline_at: null, finished_at: null, late: false, correct: null, total: null, percent: null, passed: null, due_id: null };
+    attempts.set(a.id, a);
+    return { status: 200, body: { attempt: view(a), mistake: mistakeOut(me.id, l, item) } };
+  }
+
   const isDone = (p) => p.level_check.passed && p.homework_core.final >= p.homework_core.total;
 
   /**
@@ -843,16 +979,20 @@ module.exports = function foundation(ctx) {
    * worked example or "your turn" of any lesson, no checkpoint or month test).
    */
   function candidates(l) {
+    const held = reserved();
+    return Object.values(course().items)
+      .filter((it) => it.lesson === l.id && !held.has(it.id) && !it.excluded && markable(it) && !isSelf(it))
+      .map((it) => it.id)
+      .sort();
+  }
+  /** Every exercise the course names somewhere. */
+  function reserved() {
     const p = course();
-    const reserved = new Set([
+    return new Set([
       ...p.lessons.flatMap((x) => [...x.practice.warm_up, ...x.practice.classwork, ...x.practice.homework_core, ...x.practice.homework_extra, ...x.practice.level_check.items, ...x.steps.flatMap((st) => [...st.examples, ...st.try])]),
       ...p.units.flatMap((u) => u.checkpoint.items),
       ...p.tests.flatMap((t) => t.items),
     ]);
-    return Object.values(p.items)
-      .filter((it) => it.lesson === l.id && !reserved.has(it.id) && !it.excluded && markable(it) && !isSelf(it))
-      .map((it) => it.id)
-      .sort();
   }
 
   function start(me, kind, place) {
@@ -947,7 +1087,7 @@ module.exports = function foundation(ctx) {
   const lessonOfAttempt = (a) => {
     if (['checkpoint', 'month_test'].includes(a.kind)) return null;
     if (STOP_KINDS.includes(a.kind)) return [...flows.values()].flatMap((f) => f.stops).find((x) => x.id === a.place)?.lesson_id ?? null;
-    return a.place;
+    return a.place.split('/')[0]; // a similar problem's place is "<lesson>/<mistake>"
   };
 
   function logAnswer(a, cid, lessonId, itemId, kind, parts, result, marks) {
@@ -962,7 +1102,7 @@ module.exports = function foundation(ctx) {
     a.percent = a.total ? Math.round((100 * a.correct) / a.total) : 0;
     if (!OWN_PACE.has(a.kind)) a.passed = a.correct >= (a.pass ?? 0) * a.total - 1e-9;
     if (a.deadline_at && Date.parse(a.finished_at) > Date.parse(a.deadline_at)) a.late = true;
-    if (login && award) {
+    if (login && award && a.kind !== 'homework_similar') { // similar problems earn no XP (spec 43.1)
       const first = finished(mine(a.client_id, a.place, a.kind)).length === 1;
       const amount = (a.kind === 'month_test' ? 30 : 15) + a.correct + (a.kind === 'level_check' && a.passed ? 20 : 0);
       if (first) award(login, { source_key: `foundation:${a.kind}:${a.place}`, title: 'Foundation practice', amount, metrics: { right_answers: a.correct, finished: 1 } });
@@ -1110,6 +1250,10 @@ module.exports = function foundation(ctx) {
       if (next && i % 2 === 1) {
         make('classwork', next, (k) => k % 2 === 0, 1);
         make('level_check', next, (k) => k === 0, 1);
+        // Homework with mistakes: the first one revised already (the last of its similar problems was missing), the rest to do.
+        make('homework_core', next, () => false, 1);
+        const [first, ...others] = mistakeIds(cid, next);
+        if (first && others.length) revise(cid, `${next.id}/${first}`, { opened: true, explained: 'Made up.', exhausted: true });
       }
     });
   }
@@ -1140,7 +1284,7 @@ module.exports = function foundation(ctx) {
         client_id: s.client_id, first_name: s.first_name, last_name: s.last_name,
         done_lessons: [...st.lessons.values()].filter((x) => x.done).length,
         extra_stops: Object.fromEntries(liveStops(flowOf(gid)).map((x) => { const y = stopState(s.client_id, x); return [x.id, { state: y.state, lock: y.lock, practice: y.progress.practice, level_check: y.progress.level_check }]; })),
-        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock, taught_outside: !!x.outside, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core }; }),
+        lessons: p.lessons.map((l) => { const x = st.lessons.get(l.id); return { state: x.state, lock: x.lock, taught_outside: !!x.outside, level_check_best: x.progress.level_check.best, level_check_passed: x.progress.level_check.passed, level_check_tries: x.progress.level_check.tries, homework_core: x.progress.homework_core, ...(x.progress.homework ? { homework: x.progress.homework } : {}) }; }),
         checkpoints: Object.fromEntries(p.units.map((u) => [u.id, cell('checkpoint', u.id)])),
         tests: Object.fromEntries(p.tests.map((t) => [t.id, cell('month_test', t.id)])),
       };
@@ -1210,12 +1354,12 @@ module.exports = function foundation(ctx) {
     if (process.env.MOCK_FOUNDATION === 'off') return err(res, 404, 'not_found', 'not found'), true;
     const WORDS = { enrolled_only: 'this lesson is open to enrolled students only', lesson_locked: 'finish the lesson before, or wait for your group to reach it', marker_unavailable: 'marking is not available; try again later', not_found: 'not found' };
     // An error with the fields that are wrong (the mock's err() takes headers, not fields).
-    const fail = (status, code, message, fields) => {
-      if (!fields) return err(res, status, code, message);
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: { code, message, request_id: 'req_demo', fields } }));
+    const fail = (status, code, message, fields, extra) => {
+      if (!fields && !extra) return err(res, status, code, message);
+      res.writeHead(status, { 'content-type': 'application/json', ...(extra?.next_at ? { 'Retry-After': String(Math.ceil((Date.parse(extra.next_at) - Date.now()) / 1000)) } : {}) });
+      res.end(JSON.stringify({ error: { code, message, request_id: 'req_demo', ...(fields ? { fields } : {}), ...extra } }));
     };
-    const send = (r) => (r.status === 200 ? json(res, 200, r.body) : fail(r.status, r.code, WORDS[r.code] || r.code.replace(/_/g, ' '), r.fields));
+    const send = (r) => (r.status === 200 ? json(res, 200, r.body) : fail(r.status, r.code, WORDS[r.code] || r.code.replace(/_/g, ' '), r.fields, r.extra));
     const method = req.method;
     let m;
 
@@ -1322,6 +1466,8 @@ module.exports = function foundation(ctx) {
     if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)$/)) && method === 'GET') return send(lessonOut(me, decodeURIComponent(m[1]), false)), true;
     if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/items\/([^/]+)\/reveal$/)) && method === 'GET') return send(revealOf(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]))), true;
     if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/items\/([^/]+)\/check$/)) && method === 'POST') return send(tryCheck(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]), body)), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/homework$/)) && method === 'GET') return send(homeworkOut(me, decodeURIComponent(m[1]))), true;
+    if ((m = url.match(/^\/v1\/me\/foundation\/lessons\/([^/]+)\/homework\/mistakes\/([^/]+)\/(solution|mako|similar)$/)) && method === 'POST') return void mistakeStep(me, decodeURIComponent(m[1]), decodeURIComponent(m[2]), m[3]).then(send), true;
     if (url === '/v1/me/foundation/preview' && method === 'POST') {
       const kinds = ['number', 'expression', 'solutions', 'interval', 'pairs', 'values', 'line', 'points', 'sign', 'yesno'];
       if (!kinds.includes(body.kind) || typeof body.text !== 'string' || body.text.length > 200) return fail(422, 'invalid_answer', 'unknown kind or too long', { kind: 'unknown' }), true;

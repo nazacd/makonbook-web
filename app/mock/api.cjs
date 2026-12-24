@@ -281,6 +281,7 @@ const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
+const homeworkApi = require('./homework.cjs')({ people, roster, json, err }); // homework checks (spec 43.3), read only here
 const foundationApi = require('./foundation.cjs')({ people, roster, award: gamification.award, notify: (...a) => shared.notify?.(...a), logoUrl, picked: pickedIds }); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE; practice marked by mock/foundation-marker.cjs
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
@@ -394,6 +395,8 @@ http.createServer(async (req, res) => {
     if (!p || !want || body.password !== want) return err(res, 401, 'invalid_credentials', 'wrong login or password');
     return signIn(res, p);
   }
+  // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
   const login = tokens.get(auth); const me = login && people[login];
   if (!me) return err(res, 401, 'unauthorized', 'session ended');
   if (url === '/v1/auth/logout') { tokens.delete(auth); return json(res, 204); }
@@ -412,6 +415,7 @@ http.createServer(async (req, res) => {
     if (roomApi.route(url, req, res, json, err, login, body, gamification.figuresOf(login))) return;
   }
   if (universitiesApi.route(url, req, res, json, err, me)) return;
+  if (homeworkApi(url, req, res, me)) return;
   if (foundationApi(url, req, res, me, { json, err, body })) return;
   // Onboarding and roadmaps.
   if (url === '/v1/me/onboarding' && req.method === 'GET') { const o = onboardings.get(me.login); return o ? json(res, 200, o) : err(res, 404, 'not_found', 'no onboarding yet'); }

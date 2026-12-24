@@ -79,6 +79,7 @@ const TeacherCurriculum = page(() => import('@/screens/foundation/TeacherCurricu
 const TeacherFoundationLesson = page(() => import('@/screens/foundation/TeacherLesson'), 'TeacherLesson');
 const FoundationRun = page(() => import('@/screens/foundation/FoundationRun'), 'FoundationRun');
 const FoundationStudentWork = page(() => import('@/screens/foundation/StudentWork'), 'StudentWork');
+const FoundationMistakes = page(() => import('@/screens/foundation/Mistakes'), 'Mistakes');
 const FoundationExtraStop = page(() => import('@/screens/foundation/ExtraStop'), 'ExtraStop');
 const TeacherExtraStop = page(() => import('@/screens/foundation/ExtraStop'), 'TeacherExtraStop');
 const AssessmentRun = page(() => import('@/screens/roadmap/AssessmentRun'), 'AssessmentRun');
@@ -228,6 +229,7 @@ export function App() {
                   <Route path="/foundation" element={<FoundationMap />} />
                   <Route path="/foundation/stops/:unitId" element={<FoundationStop />} />
                   <Route path="/foundation/lessons/:lessonId" element={<FoundationLesson />} />
+                  <Route path="/foundation/lessons/:lessonId/mistakes" element={<FoundationMistakes />} />
                   <Route path="/foundation/extra-stops/:stopId" element={<FoundationExtraStop />} />
                   <Route path="/teach/foundation" element={<TeacherCurriculum />} />
                   <Route path="/teach/foundation/lessons/:lessonId" element={<TeacherFoundationLesson />} />

@@ -78,6 +78,13 @@ export type ExtraStopProgress = Schemas['FoundationExtraStopProgress'];
 export type LevelCheckProgress = Schemas['FoundationLevelCheckProgress'];
 export type LessonChange = Schemas['FoundationLessonChange'];
 export type Snapshot = Schemas['FoundationSnapshot'];
+export type HomeworkProgress = Schemas['FoundationHomeworkProgress'];
+export type Homework = Schemas['FoundationHomework'];
+export type Mistake = Schemas['FoundationMistake'];
+export type MistakeSolution = Schemas['FoundationMistakeSolution'];
+export type Worked = MistakeSolution['worked'][number];
+export type Explained = Schemas['FoundationExplained'];
+export type SimilarProblem = Schemas['FoundationSimilarProblem'];
 export type LockReason = NonNullable<Schemas['FoundationLock']>;
 
 /** The course's id in the API (the old roadmap is `math-foundation`). */
@@ -397,12 +404,123 @@ export const KIND_NAME: Record<PracticeKind, string> = {
   stop_review: 'Review',
   stop_fresh: 'Fresh set',
   stop_level_check: 'New level check',
+  homework_similar: 'Similar problem',
 };
 
 /** A practice that is a test, handed in whole (the rest are checked one by one). */
 export const isTestKind = (k: PracticeKind) => k === 'level_check' || k === 'stop_level_check' || k === 'checkpoint' || k === 'month_test';
 /** An extra stop's practice: its `place` is the stop's id. */
 export const isStopKind = (k: PracticeKind): k is 'stop_review' | 'stop_fresh' | 'stop_level_check' => k === 'stop_review' || k === 'stop_fresh' || k === 'stop_level_check';
+
+// --- Homework mistakes (spec 43) ------------------------------------------
+// A core homework exercise that ended wrong after its two tries is a mistake
+// to revise: its solution opened, gone over with Mako (`mako_required`: an
+// enrolled student), then three similar problems right (or none left). The
+// rule and every count are the server's.
+
+/** The homework rule's counts, or null from an API that doesn't have it yet. */
+export const homeworkOf = (p: { homework?: HomeworkProgress } | null | undefined): HomeworkProgress | null => p?.homework ?? null;
+/** Mistakes still to finish: revised, and their similar problems done. The two may be different mistakes, so the larger rest. */
+export const mistakesLeft = (h: HomeworkProgress) => Math.max(0, h.mistakes - Math.min(h.revised, h.similar_done));
+export const mistakesPath = (lessonId: string, itemId?: string) => `/foundation/lessons/${lessonId}/mistakes${itemId ? `?mistake=${itemId}` : ''}`;
+/** A similar problem's place is `<lesson>/<the mistake's exercise>`. */
+export function similarPlace(place: string): { lesson: string; item: string } {
+  const at = place.indexOf('/');
+  return at < 0 ? { lesson: place, item: '' } : { lesson: place.slice(0, at), item: place.slice(at + 1) };
+}
+
+const homeworkKey = (lessonId: string) => [...key, 'homework', lessonId] as const;
+
+/** A lesson's homework mistakes, each with its three steps, and the exercises with their answers. */
+export function useHomework(lessonId: string, enabled = true) {
+  return useQuery({
+    queryKey: homeworkKey(lessonId),
+    enabled,
+    retry: false,
+    queryFn: () => call(api.GET('/v1/me/courses/{course}/lessons/{lessonId}/homework', { params: { path: { ...C, lessonId } } })),
+  });
+}
+
+/**
+ * The three steps' calls. Each answers the mistake as it now stands, which
+ * replaces the copy here at once; the lesson's counts (and the map's) are
+ * read again after it.
+ */
+function putMistake<T extends { mistake: Mistake }>(qc: QueryClient, lessonId: string, r: T): T {
+  qc.setQueryData<Homework>(homeworkKey(lessonId), (h) => (h ? { ...h, mistakes: h.mistakes.map((m) => (m.item === r.mistake.item ? r.mistake : m)) } : h));
+  void qc.invalidateQueries({ queryKey: key });
+  return r;
+}
+
+const mistakePath = (lessonId: string, itemId: string) => ({ params: { path: { ...C, lessonId, itemId } } });
+
+/**
+ * A mistake's solution. Asked for only by `refetch` (a press), since opening
+ * it is the student's step one; then kept while the app is open.
+ */
+export function useMistakeSolution(lessonId: string, itemId: string) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ['foundation-mistake', lessonId, itemId, 'solution'],
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: () => call(api.POST('/v1/me/courses/{course}/lessons/{lessonId}/homework/mistakes/{itemId}/solution', mistakePath(lessonId, itemId))).then((r) => putMistake(qc, lessonId, r)),
+  });
+}
+
+/**
+ * Mako goes over a mistake: up to a minute, asked by `refetch` (a press). A
+ * query and not a mutation, so that one request is out at a time whatever is
+ * pressed, and a student who leaves the page and comes back still finds him
+ * thinking, or his words. Asked again, the kept explanation comes back and
+ * costs nothing.
+ */
+export function useMakoExplains(lessonId: string, itemId: string) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ['foundation-mistake', lessonId, itemId, 'mako'],
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 60 * 60_000,
+    queryFn: () => call(api.POST('/v1/me/courses/{course}/lessons/{lessonId}/homework/mistakes/{itemId}/mako', mistakePath(lessonId, itemId))).then(
+        (r) => putMistake(qc, lessonId, r),
+        (e: unknown) => {
+          if (e instanceof ApiError && e.code === 'tutor_limit' && e.detail?.next_at) qc.setQueryData(makoLimitKey, e.detail.next_at);
+          throw e;
+        },
+      ),
+  });
+}
+
+const makoLimitKey = ['foundation-mistake', 'mako-again'] as const;
+
+/**
+ * When Mako can be asked again, once he said the student's questions for the
+ * day are used up; null before that and when the time has come. Kept for
+ * every mistake while the app is open.
+ */
+export function useMakoLimit(now: number): string | null {
+  const at = useQuery<string | null>({ queryKey: makoLimitKey, enabled: false, staleTime: Infinity, gcTime: Infinity, queryFn: () => null }).data;
+  return at && Date.parse(at) > now ? at : null;
+}
+
+/** The next similar problem of a mistake (or the open one); no attempt when none is left. */
+export function useNextSimilar(lessonId: string, itemId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => call(api.POST('/v1/me/courses/{course}/lessons/{lessonId}/homework/mistakes/{itemId}/similar', mistakePath(lessonId, itemId))),
+    onSuccess: (r) => {
+      if (r.attempt) qc.setQueryData(attemptKey(r.attempt.id), r.attempt);
+      putMistake(qc, lessonId, r);
+    },
+    onError: (e) => {
+      // Finished already, on another device: read it again.
+      if (e instanceof ApiError && e.code === 'similar_done') void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}
 
 // --- Extra stops (spec 42.5) ----------------------------------------------
 

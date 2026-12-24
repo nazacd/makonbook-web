@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronUp, CircleHelp, Clock3, Dumbbell, RotateCcw, ThumbsDown, ThumbsUp, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronUp, CircleHelp, Clock3, Dumbbell, RotateCcw, Target, ThumbsDown, ThumbsUp, Trophy, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { extraStopsOf, isMarkerDown, isStopKind, KIND_NAME, lessonsById, plainText, stopTitle, useAttempt, useAttemptCalls, useFoundationMap, useStartAttempt, type Attempt, type AttemptItem, type FoundationMap, type ItemState } from '@/api/foundation';
+import { extraStopsOf, homeworkOf, isMarkerDown, isStopKind, KIND_NAME, lessonsById, mistakesLeft, mistakesPath, plainText, similarPlace, stopTitle, useAttempt, useAttemptCalls, useFoundationMap, useHomework, useMakoLimit, useNextSimilar, useStartAttempt, type Attempt, type AttemptItem, type FoundationMap, type ItemState } from '@/api/foundation';
 import { Clock } from '@/components/assessment/Clock';
 import { Navigator, type NavItem } from '@/components/assessment/Navigator';
 import { Spinner } from '@/components/Button';
@@ -15,7 +15,10 @@ import { MathProvider, Rich, Tex } from '@/components/lesson/Math';
 import { Notice } from '@/components/Notice';
 import { dueLong } from '@/components/assignments/format';
 import { Modal, Pill } from '@/components/ui';
+import { useNow } from '@/lib/clock';
 import { useTitle } from '@/lib/title';
+
+import { canGoOn, SimilarDots, SimilarError } from './Mistakes';
 
 // "/foundation/attempts/:id": a practice of the Foundation course, full
 // screen (spec 41.8). Own pace (warm-up, class work, homework, extra
@@ -26,6 +29,9 @@ import { useTitle } from '@/lib/title';
 // test): every exercise answered and saved as you go, with seconds per
 // exercise, a countdown when it has a time limit (a late hand-in is marked
 // all the same), handed in whole and marked together; then the result.
+// A similar problem of a homework mistake (spec 43.1) is one exercise at
+// one's own pace; after it the next one starts from here, until three are
+// right or none is left (`SimilarRun`).
 // Every call answers the whole attempt, which replaces the copy here. When
 // checking is down nothing is lost: what was typed stays, nothing is used up.
 
@@ -46,6 +52,11 @@ function placeOf(a: Attempt, map: FoundationMap | undefined) {
     // An extra stop's part (spec 42.5): its place is the stop.
     const x = extraStopsOf(map).find((e) => e.stop.id === a.place);
     return { title: x ? `${KIND_NAME[a.kind]}, ${stopTitle(x.stop.number, x.lesson.number).toLowerCase()}` : KIND_NAME[a.kind], sub: x ? `Revision of lesson ${x.lesson.number}: ${plainText(x.lesson.title)}` : 'An extra stop', back: `/foundation/extra-stops/${a.place}`, backLabel: 'Back to the extra stop' };
+  }
+  if (a.kind === 'homework_similar') {
+    const at = similarPlace(a.place);
+    const l = lessonsById(map).get(at.lesson);
+    return { title: KIND_NAME.homework_similar, sub: l ? `Homework mistakes, lesson ${l.number}: ${plainText(l.title)}` : 'Homework mistakes', back: mistakesPath(at.lesson, at.item), backLabel: 'Back to your mistakes' };
   }
   const l = lessonsById(map).get(a.place);
   return { title: l ? `${KIND_NAME[a.kind]}, lesson ${l.number}` : KIND_NAME[a.kind], sub: l?.title ?? '', back: `/foundation/lessons/${a.place}?step=practice`, backLabel: 'Back to the lesson' };
@@ -73,7 +84,7 @@ export function FoundationRun() {
       </div>
     );
   const a = q.data;
-  return <MathProvider macros={map.data?.macros}>{a.own_pace ? <OwnPace key={a.id} a={a} where={where!} /> : a.finished_at ? <Results a={a} where={where!} /> : <TestRun key={a.id} a={a} where={where!} />}</MathProvider>;
+  return <MathProvider macros={map.data?.macros}>{a.kind === 'homework_similar' ? <SimilarRun key={a.id} a={a} where={where!} /> : a.own_pace ? <OwnPace key={a.id} a={a} where={where!} /> : a.finished_at ? <Results a={a} where={where!} /> : <TestRun key={a.id} a={a} where={where!} />}</MathProvider>;
 }
 
 type Where = ReturnType<typeof placeOf>;
@@ -333,6 +344,127 @@ function OwnPace({ a, where }: { a: Attempt; where: Where }) {
   );
 }
 
+/**
+ * One similar problem of a homework mistake. When it is final the answer
+ * shows, and the one filled button is the next thing to do: the next similar
+ * problem, Mako (when he hasn't gone over the mistake yet), the next
+ * mistake, or the homework's end.
+ */
+function SimilarRun({ a, where }: { a: Attempt; where: Where }) {
+  const navigate = useNavigate();
+  const { lesson, item } = similarPlace(a.place);
+  const calls = useAttemptCalls(a.id);
+  const homework = useHomework(lesson);
+  const next = useNextSimilar(lesson, item);
+  const limited = !!useMakoLimit(useNow());
+  const x = a.items[0]!;
+  const it = x.item;
+  const s = x.state;
+  const fields = fieldsOf(it);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const value = s.final ? s.parts : (draft ?? (s.parts.length ? s.parts : blankParts(it)));
+  const run = async (job: () => Promise<Attempt>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await job();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const check = () => {
+    if (!filled(value) || s.final) return;
+    void run(() => calls.check(it.id, value));
+  };
+  const go = () => {
+    if (next.isPending) return;
+    next.mutate(undefined, { onSuccess: (r) => void (r.attempt && navigate(`/foundation/attempts/${r.attempt.id}`, { replace: true })) });
+  };
+
+  // Where the mistake stands. After the last check the counts are read again: until then the button waits.
+  const m = homework.data?.mistakes.find((y) => y.item === item);
+  const settling = s.final && homework.isFetching;
+  const enough = !!m && m.similar_right >= m.similar_needed;
+  const over = enough || !!m?.exhausted;
+  const makoNeeded = !!homework.data?.progress.mako_required;
+  const other = homework.data?.mistakes.find((y) => y.item !== item && canGoOn(y, makoNeeded, limited));
+  const button = !over
+    ? null
+    : !m!.done && canGoOn(m!, makoNeeded, limited)
+      ? { to: mistakesPath(lesson, item), text: m!.solution_opened ? 'Now go over it with Mako' : 'Now see the solution' }
+      : other
+        ? { to: mistakesPath(lesson, other.item), text: 'Next mistake' }
+        : { to: mistakesPath(lesson), text: homework.data?.progress.done_in_app ? 'Finish' : 'Back to your mistakes' };
+  const filledButton = 'lift t-callout flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60';
+
+  return (
+    <Frame
+      where={where}
+      onBack={() => void navigate(where.back)}
+      backLabel="Go back to your mistakes. What you checked is kept"
+      middle={
+        <div className="flex flex-col items-center gap-1">
+          <span className="t-subhead font-bold text-ink lg:hidden">{where.title}</span>
+          {m && <SimilarDots right={Math.min(m.similar_right, m.similar_needed)} needed={m.similar_needed} />}
+        </div>
+      }
+      footer={
+        <>
+          <p className="t-footnote min-w-0 flex-1 text-ink-2">{m && !over ? `${m.similar_right} of ${m.similar_needed} right` : ''}</p>
+          {!s.final ? (
+            isSelfItem(it) ? null : (
+              <button type="button" onClick={check} disabled={!filled(value) || busy} className="lift t-callout flex h-10 items-center gap-1.5 rounded-full bg-ink px-5 font-semibold text-surface disabled:opacity-45">
+                {busy ? <Spinner className="size-4" /> : <Check size={16} strokeWidth={2.6} aria-hidden="true" />} Check
+              </button>
+            )
+          ) : button && !settling ? (
+            <Link to={button.to} className={filledButton}>
+              {button.text} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          ) : (
+            <button type="button" onClick={go} disabled={settling || next.isPending} className={filledButton}>
+              {settling || next.isPending ? <Spinner className="size-4" /> : null} Next problem <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </>
+      }>
+      <Exercise a={a} x={x} n={(m?.similar_tried ?? 0) + (s.final && !settling ? 0 : 1)}>
+        {isSelfItem(it) ? (
+          <SelfCheck a={a} x={x} busy={busy} onSay={(right) => void run(() => calls.self(it.id, right))} />
+        ) : s.final ? (
+          <>
+            <MarkNote result={s.result} marks={s.marks} parts={fields} mode="own" />
+            <TheAnswer a={a} x={x} />
+            {!over && !settling && s.result !== 'right' && <p className="t-subhead text-ink-2">Find the line where your work and the answer differ. Then try another problem.</p>}
+          </>
+        ) : (
+          <>
+            <AnswerInput parts={fields} choices={it.choices} form={it.form} value={value} onChange={setDraft} onEnter={check} disabled={busy} name="Your answer" autoFocus />
+            <p className="t-footnote text-ink-3">{s.tries_left === 1 ? 'One try left.' : `${s.tries_left} tries.`} An answer in the wrong form, or one we can’t read, doesn’t use a try.</p>
+            {!error && s.result && <MarkNote result={s.result} marks={s.marks} parts={fields} mode="own" triesLeft={s.tries_left} />}
+          </>
+        )}
+        {error ? <ErrorNote error={error} /> : null}
+        {next.isError && <SimilarError error={next.error} />}
+        {s.final && !settling && over && (
+          <div role="status" className="flex items-center gap-3 rounded-control border border-line bg-surface px-4 py-3">
+            <Trophy size={20} className="shrink-0 text-watch" aria-hidden="true" />
+            <p className="t-subhead min-w-0 flex-1 text-ink">
+              {enough ? 'You solved three problems like your mistake. Well done!' : 'There are no more problems like this one. That is fine: this step is done.'}
+              {m!.done && homework.data?.progress.done_in_app ? ' Your homework is done.' : ''}
+            </p>
+          </div>
+        )}
+      </Exercise>
+    </Frame>
+  );
+}
+
 function ErrorNote({ error }: { error: unknown }) {
   return (
     <p role="alert" className="t-subhead rounded-control bg-watch-tint px-3.5 py-2.5 text-ink">
@@ -383,6 +515,10 @@ function OwnSummary({ a, where, onBack, onOpen }: { a: Attempt; where: Where; on
   const counted = a.items.filter((x) => !isSelfItem(x.item));
   const right = counted.filter((x) => x.state.result === 'right' && x.state.final).length;
   const done = a.items.filter((x) => x.state.final).length;
+  // The core homework's mistakes to revise next (spec 43.1).
+  const map = useFoundationMap();
+  const homework = a.kind === 'homework_core' ? homeworkOf(lessonsById(map.data).get(a.place)?.progress) : null;
+  const revise = !!homework && mistakesLeft(homework) > 0;
   return (
     <div className="min-h-dvh bg-paper">
       <div className="rise mx-auto flex w-full max-w-[760px] flex-col gap-4 p-4 pb-12 sm:p-6 md:p-8">
@@ -407,6 +543,20 @@ function OwnSummary({ a, where, onBack, onOpen }: { a: Attempt; where: Where; on
           </div>
           {a.due_at && <p className="t-footnote mt-2 text-ink-2">Due {dueLong(a.due_at)}</p>}
         </header>
+        {revise && (
+          <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line-strong bg-surface p-4 md:p-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-accent-tint text-accent">
+              <Target size={20} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1 basis-52">
+              <span className="t-headline block text-ink">Next: revise your {homework.mistakes === 1 ? 'mistake' : `${homework.mistakes} mistakes`}</span>
+              <span className="t-subhead block text-ink-2">See the solution, then solve problems like it. Your homework is done after that.</span>
+            </span>
+            <Link to={mistakesPath(a.place)} className="lift inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-[15px] font-bold text-on-primary hover:bg-primary-hover">
+              Revise now <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </section>
+        )}
         <ul className="flex flex-col gap-2.5">
           {a.items.map((x, k) => (
             <li key={x.item.id}>
@@ -436,7 +586,7 @@ function OwnSummary({ a, where, onBack, onOpen }: { a: Attempt; where: Where; on
           ))}
         </ul>
         <div className="flex flex-wrap gap-2.5">
-          <button type="button" onClick={onBack} className="lift inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-[15px] font-bold text-on-primary hover:bg-primary-hover">
+          <button type="button" onClick={onBack} className={`inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold ${revise ? 'border border-line-strong bg-surface text-ink hover:bg-surface-2' : 'lift bg-primary text-on-primary hover:bg-primary-hover'}`}>
             {where.backLabel}
           </button>
         </div>

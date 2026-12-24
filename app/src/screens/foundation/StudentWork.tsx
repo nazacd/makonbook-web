@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { isTestKind, KIND_NAME, lessonsById, stopTitle, useFoundationGroup, useFoundationMap, useFoundationStudent, type ExtraStop, type FoundationItem, type FoundationMap, type ItemState, type StudentWork as Work } from '@/api/foundation';
+import { isTestKind, KIND_NAME, lessonsById, similarPlace, stopTitle, useFoundationGroup, useFoundationMap, useFoundationStudent, type ExtraStop, type FoundationItem, type FoundationMap, type ItemState, type StudentWork as Work } from '@/api/foundation';
 import { fieldsOf, isSelfItem } from '@/components/lesson/AnswerInput';
 import { AnswerOf, Problem } from '@/components/lesson/Blocks';
 import { MathProvider, Rich, Tex } from '@/components/lesson/Math';
@@ -36,6 +36,10 @@ function placeName(kind: string, place: string, map: FoundationMap | undefined, 
   if (kind === 'stop_review' || kind === 'stop_fresh' || kind === 'stop_level_check') {
     const x = stops.find((s) => s.id === place);
     return `${KIND_NAME[kind]}, ${x ? stopTitle(x.number, x.lesson).toLowerCase() : 'an extra stop'}`;
+  }
+  if (kind === 'homework_similar') {
+    const l = lessonsById(map).get(similarPlace(place).lesson);
+    return `${KIND_NAME[kind]}${l ? ` for a homework mistake, lesson ${l.number}: ${l.title}` : ''}`;
   }
   if (kind === 'checkpoint') {
     const u = map?.units.find((x) => x.id === place);

@@ -142,6 +142,16 @@ export function describeError(error: unknown): string {
       return 'Someone changed the group’s place a moment ago. Look at it again before you undo.';
     case 'reason_required':
       return 'Write why the group moves this far. It is needed for a change of 3 lessons or more.';
+    // Homework mistakes (spec 43): the revision page words these itself, with the time or the open problem.
+    case 'tutor_limit':
+      return 'You have used all your questions to Mako for today. You can ask him again tomorrow.';
+    case 'tutor_unavailable':
+    case 'tutor_busy':
+      return 'Mako can’t answer now. Try again a little later.';
+    case 'similar_done':
+      return 'You have solved all the similar problems for this mistake.';
+    case 'similar_open':
+      return 'You already have a similar problem open. Finish it first.';
     case 'position_retired':
       return 'The group’s lesson is set with Start learning and Confirm done now.';
     default:
