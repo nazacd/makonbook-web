@@ -12,15 +12,15 @@ import type { components } from './schema';
 type Schemas = components['schemas'];
 
 export type MyHomeworkMark = Schemas['HomeworkMyMark'];
-export type HomeworkMark = Schemas['HomeworkMark'];
+type Check = Schemas['HomeworkGroupCheck'];
 /**
- * A group's check with its students' marks. Written out because the OpenAPI
- * file gives `students` two types at once (the summary's count and this list);
- * the API sends the list.
+ * A student in a group's check. `attendance` is what the lesson's attendance
+ * says; the API gives it to the support teacher only for now, so it is
+ * optional here and shows once the group's teachers get it too.
  */
-export type GroupCheck = Omit<Schemas['HomeworkCheckSummary'], 'students'> & {
-  students: { client_id: number; first_name: string; last_name: string; mark: HomeworkMark | null }[];
-};
+export type CheckStudent = Check['students'][number] & { attendance?: Schemas['HomeworkCard']['attendance'] };
+/** A group's check with its students' marks. */
+export type GroupCheck = Omit<Check, 'students'> & { students: CheckStudent[] };
 
 /** The student's homework marks of the last 60 days, newest first. */
 export function useMyHomeworkChecks(enabled = true) {
@@ -39,7 +39,7 @@ export function useGroupHomeworkChecks(groupId: number) {
     queryKey: ['homework-checks', 'group', groupId],
     retry: false,
     staleTime: 60_000,
-    queryFn: async () => (await call(api.GET('/v1/teacher/groups/{id}/homework-checks', { params: { path: { id: groupId } } }))).checks as unknown as GroupCheck[],
+    queryFn: async (): Promise<GroupCheck[]> => (await call(api.GET('/v1/teacher/groups/{id}/homework-checks', { params: { path: { id: groupId } } }))).checks,
   });
 }
 

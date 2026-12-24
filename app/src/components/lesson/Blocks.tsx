@@ -270,7 +270,7 @@ export function AnswerBox({ children, label = 'Answer' }: { children: ReactNode;
   );
 }
 
-function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad'; tag: string; source?: ReactNode; children: ReactNode }) {
+export function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad'; tag: string; source?: ReactNode; children: ReactNode }) {
   const border = { info: 'border-info/35', watch: 'border-watch/40', bad: 'border-bad/35' }[tone];
   const head = { info: 'bg-info-tint', watch: 'bg-watch-tint', bad: 'bg-bad-tint' }[tone];
   return (
@@ -287,7 +287,7 @@ function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad';
 }
 
 /** Worked lines: numbered; a side calculation set apart; a label where a part of a two-part exercise starts. */
-export function Lines({ lines, shown, numbered = true }: { lines: (ExampleLine | SolutionLine)[]; shown: number; numbered?: boolean }) {
+export function Lines({ lines, shown, numbered = true }: { lines: Partial<ExampleLine | SolutionLine>[]; shown: number; numbered?: boolean }) {
   const parts = lines.some((l) => ((l as ExampleLine).part ?? 1) > 1);
   return (
     <ol className="flex flex-col gap-3" aria-live="polite">

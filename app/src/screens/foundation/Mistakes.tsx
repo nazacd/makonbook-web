@@ -4,9 +4,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { isAbsent, lessonsById, useFoundationMap, useHomework, useMakoExplains, useMakoLimit, useMistakeSolution, useNextSimilar, type FoundationItem, type Homework, type Mistake, type MistakeSolution, type SolutionLine, type Worked } from '@/api/foundation';
+import { isAbsent, lessonsById, useFoundationMap, useHomework, useMakoExplains, useMakoLimit, useMistakeSolution, useNextSimilar, type FoundationItem, type Homework, type Mistake, type MistakeSolution, type Worked } from '@/api/foundation';
 import { Spinner } from '@/components/Button';
-import { AnswerBox, AnswerOf, Lines, Problem } from '@/components/lesson/Blocks';
+import { AnswerBox, AnswerOf, Card, Lines, Problem } from '@/components/lesson/Blocks';
 import { fieldsOf } from '@/components/lesson/AnswerInput';
 import { MathProvider, Paras, Rich } from '@/components/lesson/Math';
 import { Panda } from '@/components/mascot/Panda';
@@ -79,7 +79,7 @@ export function Mistakes() {
 function Loaded({ h, lessonId }: { h: Homework; lessonId: string }) {
   const [params, setParams] = useSearchParams();
   const now = useNow();
-  const limitedUntil = useMakoLimit(now);
+  const limitedUntil = useMakoLimit(now, h);
   const list = h.mistakes;
   const p = h.progress;
   const done = list.filter((m) => m.done).length;
@@ -201,7 +201,7 @@ function MistakeCard({ h, m, n, lessonId, open, onToggle, next, onNext, limitedU
       </div>
       {open && (
         <div className="flex flex-col border-t border-line">
-          <SolutionStep n={numbers.solution} m={m} it={it} lessonId={lessonId} current={step === 'solution'} />
+          <SolutionStep n={numbers.solution} m={m} it={it} lessonId={lessonId} current={step === 'solution'} mako={makoNeeded} />
           {makoNeeded && <MakoStep n={numbers.mako} m={m} lessonId={lessonId} current={step === 'mako'} limitedUntil={limitedUntil} />}
           <SimilarStep n={numbers.similar} m={m} lessonId={lessonId} current={step === 'similar'} />
           {m.done && allDone && (
@@ -254,7 +254,7 @@ function StepError({ children }: { children: ReactNode }) {
 
 // --- Step one: the solution -------------------------------------------------
 
-function SolutionStep({ n, m, it, lessonId, current }: { n: number; m: Mistake; it: FoundationItem; lessonId: string; current: boolean }) {
+function SolutionStep({ n, m, it, lessonId, current, mako }: { mako: boolean; n: number; m: Mistake; it: FoundationItem; lessonId: string; current: boolean }) {
   const q = useMistakeSolution(lessonId, m.item);
   const [shown, setShown] = useState(false);
   const open = () => {
@@ -266,7 +266,7 @@ function SolutionStep({ n, m, it, lessonId, current }: { n: number; m: Mistake; 
     <StepBox n={n} title="See the solution" state={m.solution_opened ? 'Opened' : undefined} done={m.solution_opened} current={current}>
       {visible ? (
         <>
-          <Solution s={q.data!} it={it} lessonId={lessonId} />
+          <Solution s={q.data!} it={it} lessonId={lessonId} mako={mako} />
           <button type="button" onClick={() => setShown(false)} className="t-subhead self-start font-bold text-accent hover:underline">
             Hide the solution
           </button>
@@ -281,13 +281,18 @@ function SolutionStep({ n, m, it, lessonId, current }: { n: number; m: Mistake; 
   );
 }
 
-/** A "your turn" exercise's solution as the reveal gives it (lines); anything else draws nothing. */
-const linesOf = (w: Worked): SolutionLine[] => (Array.isArray(w.solution) ? (w.solution as unknown[]).filter((x): x is SolutionLine => !!x && typeof x === 'object' && typeof (x as SolutionLine).math === 'string') : []);
+type WorkedLine = { do?: string; math?: string; why?: string; part?: number; side?: boolean };
+/**
+ * How the lesson solves an exercise, line by line: a worked example's lines
+ * or a "your turn" exercise's solution. None from an API that doesn't send
+ * the examples' lines yet; a line with nothing to read is left out.
+ */
+const linesOf = (w: Worked): WorkedLine[] => (Array.isArray(w.solution) ? (w.solution as unknown[]).filter((x): x is WorkedLine => !!x && typeof x === 'object' && ['do', 'math', 'why'].some((k) => typeof (x as Record<string, unknown>)[k] === 'string' && !!(x as Record<string, string>)[k])) : []);
 
-function Solution({ s, it, lessonId }: { s: MistakeSolution; it: FoundationItem; lessonId: string }) {
+function Solution({ s, it, lessonId, mako }: { s: MistakeSolution; it: FoundationItem; lessonId: string; mako: boolean }) {
   const fields = fieldsOf(it);
   const typed = s.parts.filter((p) => p.trim());
-  // What shows how such an exercise is solved: the ones with written lines first, then the worked examples.
+  // What shows how such an exercise is solved: the worked examples, then "your turn"; any without written lines last.
   const worked = [...s.worked.filter((w) => linesOf(w).length > 0), ...s.worked.filter((w) => linesOf(w).length === 0)];
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -302,10 +307,33 @@ function Solution({ s, it, lessonId }: { s: MistakeSolution; it: FoundationItem;
           ))}
         </div>
       )}
-      <AnswerBox label="The answer">
-        <AnswerOf answer={s.item.answer} corrected={s.item.answer_corrected} figure={s.item.answer_figure ? s.figures[s.item.answer_figure] : null} />
-      </AnswerBox>
-      {worked.length > 0 && <HowTo worked={worked} s={s} lessonId={lessonId} />}
+      <Answered it={s.item} s={s} label="The answer" />
+      {worked.length > 0 ? <HowTo worked={worked} s={s} lessonId={lessonId} /> : <OnlyTheAnswer lessonId={lessonId} step={it.lesson === lessonId ? it.step : undefined} mako={mako} />}
+    </div>
+  );
+}
+
+/** An exercise's answer in its box; nothing when it has none to show. */
+function Answered({ it, s, label }: { it: FoundationItem; s: MistakeSolution; label?: string }) {
+  const figure = it.answer_figure ? s.figures[it.answer_figure] : null;
+  if (!it.answer && !it.answer_corrected && !figure) return null;
+  return (
+    <AnswerBox label={label}>
+      <AnswerOf answer={it.answer} corrected={it.answer_corrected} figure={figure} />
+    </AnswerBox>
+  );
+}
+
+/** The lesson has no worked exercise like this one (about a third of the real ones): what to do with the answer alone. */
+function OnlyTheAnswer({ lessonId, step, mako }: { lessonId: string; step?: number; mako: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-control bg-info-tint px-4 py-3">
+      <p className="t-subhead text-ink">
+        The lesson has no solved exercise just like this one, so here is only the answer. Do the exercise again on paper and see if you get it. {mako ? 'If you don’t, ask Mako: he looks at your answer and shows you what went wrong.' : 'If you don’t, read the lesson again, or ask your teacher.'}
+      </p>
+      <Link to={`/foundation/lessons/${lessonId}${step ? `?step=${step}` : ''}`} className="t-subhead self-start font-bold text-accent hover:underline">
+        {step ? `Read step ${step} of the lesson` : 'Read the lesson again'}
+      </Link>
     </div>
   );
 }
@@ -317,27 +345,28 @@ function HowTo({ worked, s, lessonId }: { worked: Worked[]; s: MistakeSolution; 
   const step = worked.map((w) => w.item.step).find((x) => !!x);
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
-      <p className="t-subhead font-bold text-ink">How to solve one like it</p>
+      <p className="t-subhead font-bold text-ink">{worked.some((w) => linesOf(w).length > 0) ? 'How to solve one like it' : 'One like it from the lesson'}</p>
       <ul className="flex flex-col gap-2.5">
         {shown.map((w) => {
           const lines = linesOf(w);
           return (
-            <li key={w.item.id} className="flex min-w-0 flex-col gap-2.5 rounded-control border border-line bg-surface px-4 py-3">
-              <div className="lx min-w-0 text-ink">
-                <Problem it={w.item} figures={s.figures} />
-              </div>
-              {w.hint && (
-                <p className="t-subhead flex items-start gap-2 text-ink-2">
-                  <Lightbulb size={15} className="mt-0.5 shrink-0 text-watch" aria-label="Hint" />
-                  <span className="min-w-0">
-                    <Rich text={w.hint} />
-                  </span>
-                </p>
-              )}
-              {lines.length > 0 && <Lines lines={lines} shown={lines.length} numbered={lines.length > 1} />}
-              <AnswerBox>
-                <AnswerOf answer={w.item.answer} corrected={w.item.answer_corrected} figure={w.item.answer_figure ? s.figures[w.item.answer_figure] : null} />
-              </AnswerBox>
+            <li key={w.item.id} className="min-w-0">
+              {/* The lesson's own cards: a worked example's lines numbered, a "your turn" solution's not. */}
+              <Card tone={w.kind === 'example' ? 'info' : 'watch'} tag={w.kind === 'example' ? 'Worked example' : 'Your turn'}>
+                <div className="lx min-w-0 rounded-control bg-surface-2 px-4 py-3 text-ink">
+                  <Problem it={w.item} figures={s.figures} />
+                </div>
+                {w.hint && (
+                  <p className="t-subhead flex items-start gap-2 text-ink-2">
+                    <Lightbulb size={15} className="mt-0.5 shrink-0 text-watch" aria-label="Hint" />
+                    <span className="min-w-0">
+                      <Rich text={w.hint} />
+                    </span>
+                  </p>
+                )}
+                {lines.length > 0 && <Lines lines={lines} shown={lines.length} numbered={w.kind === 'example'} />}
+                <Answered it={w.item} s={s} />
+              </Card>
             </li>
           );
         })}

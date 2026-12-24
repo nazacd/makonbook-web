@@ -356,7 +356,7 @@ function SimilarRun({ a, where }: { a: Attempt; where: Where }) {
   const calls = useAttemptCalls(a.id);
   const homework = useHomework(lesson);
   const next = useNextSimilar(lesson, item);
-  const limited = !!useMakoLimit(useNow());
+  const limited = !!useMakoLimit(useNow(), homework.data);
   const x = a.items[0]!;
   const it = x.item;
   const s = x.state;

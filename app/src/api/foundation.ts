@@ -78,8 +78,10 @@ export type ExtraStopProgress = Schemas['FoundationExtraStopProgress'];
 export type LevelCheckProgress = Schemas['FoundationLevelCheckProgress'];
 export type LessonChange = Schemas['FoundationLessonChange'];
 export type Snapshot = Schemas['FoundationSnapshot'];
-export type HomeworkProgress = Schemas['FoundationHomeworkProgress'];
-export type Homework = Schemas['FoundationHomework'];
+/** The homework rule's counts. `done` is newer than the rest: an API that is live already doesn't send it. */
+export type HomeworkProgress = Omit<Schemas['FoundationHomeworkProgress'], 'done'> & { done?: number };
+/** A lesson's mistakes. `mako_next_at` is newer than the rest, like `done`. */
+export type Homework = Omit<Schemas['FoundationHomework'], 'progress' | 'mako_next_at'> & { progress: HomeworkProgress; mako_next_at?: string | null };
 export type Mistake = Schemas['FoundationMistake'];
 export type MistakeSolution = Schemas['FoundationMistakeSolution'];
 export type Worked = MistakeSolution['worked'][number];
@@ -420,8 +422,8 @@ export const isStopKind = (k: PracticeKind): k is 'stop_review' | 'stop_fresh' |
 
 /** The homework rule's counts, or null from an API that doesn't have it yet. */
 export const homeworkOf = (p: { homework?: HomeworkProgress } | null | undefined): HomeworkProgress | null => p?.homework ?? null;
-/** Mistakes still to finish: revised, and their similar problems done. The two may be different mistakes, so the larger rest. */
-export const mistakesLeft = (h: HomeworkProgress) => Math.max(0, h.mistakes - Math.min(h.revised, h.similar_done));
+/** Mistakes still to finish. An API without `done` says only how many are revised and how many have their similar problems done, which may be different mistakes: the larger rest then. */
+export const mistakesLeft = (h: HomeworkProgress) => Math.max(0, h.mistakes - (h.done ?? Math.min(h.revised, h.similar_done)));
 export const mistakesPath = (lessonId: string, itemId?: string) => `/foundation/lessons/${lessonId}/mistakes${itemId ? `?mistake=${itemId}` : ''}`;
 /** A similar problem's place is `<lesson>/<the mistake's exercise>`. */
 export function similarPlace(place: string): { lesson: string; item: string } {
@@ -437,7 +439,7 @@ export function useHomework(lessonId: string, enabled = true) {
     queryKey: homeworkKey(lessonId),
     enabled,
     retry: false,
-    queryFn: () => call(api.GET('/v1/me/courses/{course}/lessons/{lessonId}/homework', { params: { path: { ...C, lessonId } } })),
+    queryFn: (): Promise<Homework> => call(api.GET('/v1/me/courses/{course}/lessons/{lessonId}/homework', { params: { path: { ...C, lessonId } } })),
   });
 }
 
@@ -497,13 +499,14 @@ export function useMakoExplains(lessonId: string, itemId: string) {
 const makoLimitKey = ['foundation-mistake', 'mako-again'] as const;
 
 /**
- * When Mako can be asked again, once he said the student's questions for the
- * day are used up; null before that and when the time has come. Kept for
- * every mistake while the app is open.
+ * When Mako can be asked again, once the student's questions for the day are
+ * used up; null before that and when the time has come. The lesson's
+ * homework says it when the page loads; else his own refusal did, which is
+ * kept for every mistake while the app is open.
  */
-export function useMakoLimit(now: number): string | null {
-  const at = useQuery<string | null>({ queryKey: makoLimitKey, enabled: false, staleTime: Infinity, gcTime: Infinity, queryFn: () => null }).data;
-  return at && Date.parse(at) > now ? at : null;
+export function useMakoLimit(now: number, homework: Homework | undefined): string | null {
+  const refused = useQuery<string | null>({ queryKey: makoLimitKey, enabled: false, staleTime: Infinity, gcTime: Infinity, queryFn: () => null }).data;
+  return [homework?.mako_next_at, refused].find((at) => !!at && Date.parse(at) > now) ?? null;
 }
 
 /** The next similar problem of a mistake (or the open one); no attempt when none is left. */

@@ -97,7 +97,8 @@ function CheckCard({ c, first }: { c: GroupCheck; first: boolean }) {
   // The students counted are the group's on that day; one who has left since is still listed with their mark.
   const done = c.students.filter((s) => s.mark?.done).length;
   const notDone = c.students.filter((s) => s.mark && !s.mark.done).length;
-  const unmarked = c.students.length - done - notDone;
+  const absent = c.students.filter((s) => !s.mark && s.attendance === 'absent').length;
+  const unmarked = c.students.length - done - notDone - absent;
   return (
     <article className="overflow-hidden rounded-card border border-line bg-surface">
       <h3>
@@ -106,7 +107,7 @@ function CheckCard({ c, first }: { c: GroupCheck; first: boolean }) {
             <span className="min-w-0 flex-1 basis-48">
               <span className="t-headline block text-ink">{formatDate(c.day)}</span>
               <span className="t-footnote block text-ink-2">
-                {done} done, {notDone} not done{unmarked > 0 ? `, ${unmarked} not marked` : ''}
+                {done} done, {notDone} not done{absent > 0 ? `, ${absent} absent` : ''}{unmarked > 0 ? `, ${unmarked} not marked` : ''}
               </span>
               {c.support_teacher && <span className="t-footnote block text-ink-2">Support teacher: {normalCase(c.support_teacher.name)}</span>}
             </span>
@@ -129,7 +130,9 @@ function CheckCard({ c, first }: { c: GroupCheck; first: boolean }) {
                     </span>
                   )}
                 </span>
-                {!s.mark ? (
+                {!s.mark && s.attendance === 'absent' ? (
+                  <Pill tone="neutral">Absent</Pill>
+                ) : !s.mark ? (
                   <span className="t-footnote inline-flex shrink-0 items-center gap-1 text-ink-3">
                     <Minus size={13} aria-hidden="true" /> Not marked
                   </span>

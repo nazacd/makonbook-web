@@ -1,9 +1,11 @@
 // The homework checks (spec 43.3) for the mock: on a lesson day the support
 // teacher marks each student's homework done or not done in the phone app.
-// The web only reads them: a student's own marks, a group's for its
-// teachers. Made-up names and marks for the demo's two groups. The marking
-// calls aren't here (the phone app has them); MOCK_HOMEWORK=off answers 404
-// to all of it, as the API from before it does.
+// The web only reads them: a student's own marks, a group's for its teachers.
+// Made-up names and marks for the demo's two groups. A group's checks have
+// `attendance` here, ahead of the API, which gives it to the support teacher
+// only (none with MOCK_HOMEWORK=first). The marking calls aren't here (the
+// phone app has them); MOCK_HOMEWORK=off answers 404 to all of it, as the API
+// from before it does.
 
 const DAY = 86400e3;
 const TZ = 5 * 3600e3;
@@ -30,9 +32,10 @@ module.exports = function homework({ people, roster, json, err }) {
       const status = i === 0 ? 'open' : i === 3 ? 'closed' : 'finished';
       const at = (hhmm, plus = 0) => new Date(Date.parse(`${day}T${hhmm}:00+05:00`) + plus * 60e3).toISOString();
       const list = students.map((s, k) => {
-        const marked = status === 'finished' || k < 3;
+        const absent = i > 0 && k === 5; // needs no mark
+        const marked = !absent && (status === 'finished' || k < 3);
         const by = i === 2 && k > 3 ? other : marker;
-        return { ...s, mark: marked ? { done: (k + i) % 4 !== 1, by, marked_at: at(slot.begin_time, 5 + k) } : null };
+        return { ...s, mark: marked ? { done: (k + i) % 4 !== 1, by, marked_at: at(slot.begin_time, 5 + k) } : null, ...(process.env.MOCK_HOMEWORK === 'first' ? {} : { attendance: absent ? 'absent' : k === 4 ? 'late' : 'present' }) };
       });
       const n = list.filter((s) => s.mark).length;
       return {

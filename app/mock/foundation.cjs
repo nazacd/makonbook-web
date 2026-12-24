@@ -24,7 +24,10 @@
 // problems right, or none left. How Mako answers is MOCK_MAKO: `ok` (the
 // default), `slow` (8 seconds), `down` and `busy` (no answer, the student goes
 // on), `limit` (429 with next_at), `off` (not set up: nobody needs him).
-// MOCK_HOMEWORK=off plays the API from before all this. Both can be changed
+// MOCK_HOMEWORK=off plays the API from before all this, MOCK_HOMEWORK=first
+// its first version (no `done`, no `mako_next_at`, no lines of the worked
+// examples). Lesson 2's homework has an exercise of a set the lesson never
+// works through, so its solution is the answer alone. Both can be changed
 // while the mock runs: POST /v1/mock/switch {"MOCK_MAKO":"limit"}.
 //
 // The real course is SATMAKON's and never committed. To read it locally, point
@@ -256,6 +259,8 @@ function madeUp() {
     item('D1-03-S05', 'The line through \\((0; 1)\\) with slope \\(2\\).', '\\(y = 2x + 1\\)', { accept: ['y=2x+1', 'y=1+2x', '2x-y+1=0'] }),
     item('D1-03-S06', '\\(a^2 = 9\\)', '\\(a = \\pm 3\\)', { accept: ['3;-3', '-3;3', '±3', 'a=±3', 'a=3;a=-3'] }),
   );
+  // Lesson 2's homework has one of a set no step of it works through: a mistake there has no worked exercise to show.
+  lessons[1].practice.homework_core.push(item('D1-03-S01', '\\(3x < 12\\)', '\\(x < 4\\)', { accept: ['x<4', '(-oo;4)', '(-oo,4)'] }));
   const checkpoint = (n) => ({ items: Array.from({ length: n }, (_, k) => open(k + 2, k + 3)), pass: 0.8 });
   return {
     schema: 'satmakon.package/1',
@@ -307,6 +312,7 @@ const TRIES = 2;
 const SIMILAR_NEEDED = 3;
 /** The API from before spec 43: no homework rule, no checks. */
 const homeworkOff = () => process.env.MOCK_HOMEWORK === 'off';
+const homeworkFirst = () => process.env.MOCK_HOMEWORK === 'first';
 const mako = () => process.env.MOCK_MAKO || 'ok';
 const DIFFICULTY = { easy: 0, medium: 1, hard: 2 };
 const percent = (pass) => Math.round(pass * 100);
@@ -707,11 +713,13 @@ module.exports = function foundation(ctx) {
     return {
       final, total, mistakes: list.length, revised: list.filter((m) => m.revised).length,
       similar_done: list.filter((m) => m.similar_right >= SIMILAR_NEEDED || m.exhausted).length,
+      ...(homeworkFirst() ? {} : { done: list.filter((m) => m.done).length }),
       similar_right: Object.fromEntries(list.map((m) => [m.item, m.similar_right])),
       exhausted: list.filter((m) => m.exhausted && m.similar_right < SIMILAR_NEEDED).map((m) => m.item),
       done_in_app: final >= total && list.every((m) => m.done), mako_required: makoRequired(cid),
     };
   }
+  const nextMidnight = () => `${schoolDay(Date.now() + DAY)}T00:00:00+05:00`;
   const revise = (cid, place, what) => revisions.set(`${cid} ${place}`, { ...revisions.get(`${cid} ${place}`), ...what });
 
   /** Exercises with their answers, and the sets and figures they need. */
@@ -727,7 +735,7 @@ module.exports = function foundation(ctx) {
     const l = lessonById(lessonId);
     if (!l || homeworkOff()) return { status: 404, code: 'not_found' };
     const ids = mistakeIds(me.id, l);
-    return { status: 200, body: { course: COURSE_ID, lesson: l.id, version: 1, progress: homeworkProgress(me.id, l), mistakes: ids.map((id) => mistakeOut(me.id, l, id)), ...withAnswers(ids) } };
+    return { status: 200, body: { course: COURSE_ID, lesson: l.id, version: 1, progress: homeworkProgress(me.id, l), mistakes: ids.map((id) => mistakeOut(me.id, l, id)), ...(homeworkFirst() ? {} : { mako_next_at: makoRequired(me.id) && mako() === 'limit' ? nextMidnight() : null }), ...withAnswers(ids) } };
   }
 
   /** The solution, Mako or the next similar problem of one mistake. */
@@ -740,7 +748,8 @@ module.exports = function foundation(ctx) {
       revise(me.id, place, { opened: true });
       const set = itemOf(item).set;
       const steps = l.steps.filter((st) => st.sets.some((x) => x.id === set));
-      const of = (kind, ids) => ids.filter((id) => itemOf(id).set === set).map((id) => ({ item: withAnswers([id]).items[id], kind, hint: l.reveal[id]?.hint ?? null, solution: l.reveal[id]?.solution ?? null }));
+      const exampleLines = (le, id) => le.content.steps.flatMap((st) => st.blocks).find((b) => b.type === 'example' && b.item === id)?.lines ?? null;
+      const of = (kind, ids) => ids.filter((id) => itemOf(id).set === set).map((id) => ({ item: withAnswers([id]).items[id], kind, hint: l.reveal[id]?.hint ?? null, solution: l.reveal[id]?.solution ?? (kind === 'example' && !homeworkFirst() ? exampleLines(l, id) : null) }));
       const worked = [...of('example', steps.flatMap((st) => st.examples)), ...of('try', steps.flatMap((st) => st.try))];
       const m = mistakeOut(me.id, l, item);
       const all = withAnswers([item, ...worked.map((w) => w.item.id)]);
@@ -752,7 +761,7 @@ module.exports = function foundation(ctx) {
       const mode = mako();
       if (mode === 'off') return { status: 503, code: 'tutor_unavailable' };
       if (!kept) {
-        if (mode === 'limit') return { status: 429, code: 'tutor_limit', extra: { next_at: `${schoolDay(Date.now() + DAY)}T00:00:00+05:00` } };
+        if (mode === 'limit') return { status: 429, code: 'tutor_limit', extra: { next_at: nextMidnight() } };
         await new Promise((done) => setTimeout(done, mode === 'slow' ? 8000 : 900));
         if (mode === 'down' || mode === 'busy') {
           revise(me.id, place, { asked: true });

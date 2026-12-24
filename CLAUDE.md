@@ -253,13 +253,17 @@ Homework mistakes (spec 43.1; a core exercise wrong after two tries): the
 lesson's Practice shows "Revise your mistakes" once `progress.homework` has
 some, and `/foundation/lessons/:lessonId/mistakes` (`Mistakes`) opens one
 mistake at a time with its steps, the next step the page's one filled button:
-the solution (`useMistakeSolution`), Mako when `mako_required`
+the solution (`useMistakeSolution`: the answer, then the lesson's exercises of
+the same set with their lines, drawn as in the lesson; about a third of the
+real exercises have none, and `OnlyTheAnswer` says so), Mako when `mako_required`
 (`useMakoExplains`: a query run by a press, so one request is out at a time
 and his answer survives leaving the page; up to a minute; no answer lets the
 student go on; `429 tutor_limit` puts the similar problems first and says
-when, `useMakoLimit`), then three similar problems run in `FoundationRun`
+when, `useMakoLimit`, which also reads the page's `mako_next_at`), then three similar problems run in `FoundationRun`
 (`SimilarRun`, kind `homework_similar`, place `<lesson>/<exercise>`), each
-starting the next. Counts and "done" are the server's; without
+starting the next. Counts and "done" are the server's (`mistakesLeft`); the
+fields that came later (`done`, `mako_next_at`, the examples' lines) may be
+missing from an API that is live, and nothing breaks; without
 `progress.homework` (an older API) all of it is hidden (`homeworkOf`).
 Homework checks (spec 43.3; `api/homework.ts`,
 `components/homework/HomeworkChecks`) are only read here, the support teacher
@@ -305,7 +309,7 @@ real marker is the curriculum's), or serves a real course package from
 outside the repo with `MOCK_FOUNDATION_PACKAGE=<file>` (`MOCK_FOUNDATION=off`
 plays the switch off, `MOCK_MARKER=off` the marker down, `MOCK_MAKO=slow|down|busy|limit|off` how
 Mako answers, `MOCK_HOMEWORK=off` the API without the homework rule and the
-checks of `mock/homework.cjs`; the last three also while it runs, by `POST
+checks of `mock/homework.cjs`, `=first` their first version; the last three also while it runs, by `POST
 /v1/mock/switch`); never commit lesson
 content.
 
