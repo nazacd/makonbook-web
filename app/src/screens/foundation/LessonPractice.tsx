@@ -1,10 +1,10 @@
-import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, History, NotebookPen, Plus, RotateCcw, Sparkles, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, History, NotebookPen, Plus, RotateCcw, Sparkles, Target, type LucideIcon } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { useStartAttempt, type LessonDetail, type LevelCheckProgress, type PracticeKind, type PracticeStatus } from '@/api/foundation';
+import { homeworkOf, mistakesLeft, mistakesPath, useStartAttempt, type HomeworkProgress, type LessonDetail, type LevelCheckProgress, type PracticeKind, type PracticeStatus } from '@/api/foundation';
 import { dueLong } from '@/components/assignments/format';
 import { Spinner } from '@/components/Button';
 import { Section } from '@/components/lesson/Parts';
@@ -17,7 +17,8 @@ import { useNow } from '@/lib/clock';
 // started, x of y done, done with the score, the level check's best and
 // whether it is passed) and its due date, and starts or goes on with it.
 // The lesson is done when the level check is passed and the core homework
-// is finished (the owner's answer 2).
+// is finished (the owner's answer 2). Homework exercises that ended wrong are
+// revised on their own page (`Mistakes`), whose row follows the homework's.
 
 type Row = { kind: PracticeKind; icon: LucideIcon; title: string; detail: string; n: number };
 
@@ -36,6 +37,7 @@ export function LessonPractice({ d, outside = false }: { d: LessonDetail; outsid
   };
   const lc = progress?.level_check;
   const core = progress?.homework_core;
+  const homework = homeworkOf(progress);
   const status = (k: PracticeKind): PracticeStatus | undefined => progress?.practice[k];
   const lastLevelCheck = [...(d.attempts ?? [])].reverse().find((x) => x.kind === 'level_check' && x.finished_at);
   const moreOffered = !!lastLevelCheck && lastLevelCheck.correct != null && lastLevelCheck.total != null && lastLevelCheck.correct < lastLevelCheck.total;
@@ -100,34 +102,58 @@ export function LessonPractice({ d, outside = false }: { d: LessonDetail; outsid
           const isLevel = r.kind === 'level_check';
           const overdue = r.kind === 'homework_core' && due && Date.parse(due) < now && !(core && core.final >= core.total);
           return (
-            <PracticeRow
-              key={r.kind}
-              icon={r.icon}
-              title={r.title}
-              detail={r.detail}
-              sub={
-                <>
-                  {r.kind === 'homework_core' && due && (
-                    <span className={`t-footnote mt-0.5 flex items-center gap-1 ${overdue ? 'font-bold text-bad' : 'text-ink-2'}`}>
-                      <CalendarClock size={13} aria-hidden="true" /> Due {dueLong(due)}
-                      {overdue ? ', late' : ''}
-                    </span>
-                  )}
-                </>
-              }
-              status={st}
-              level={isLevel ? lc : undefined}
-              pending={start.isPending && startedKind === r.kind}
-              disabled={start.isPending}
-              onOpen={open}
-              onBegin={() => begin(r.kind)}
-              error={startError && startedKind === r.kind ? startError : null}
-            />
+            <Fragment key={r.kind}>
+              <PracticeRow
+                icon={r.icon}
+                title={r.title}
+                detail={r.detail}
+                sub={
+                  <>
+                    {r.kind === 'homework_core' && due && (
+                      <span className={`t-footnote mt-0.5 flex items-center gap-1 ${overdue ? 'font-bold text-bad' : 'text-ink-2'}`}>
+                        <CalendarClock size={13} aria-hidden="true" /> Due {dueLong(due)}
+                        {overdue ? ', late' : ''}
+                      </span>
+                    )}
+                  </>
+                }
+                status={st}
+                level={isLevel ? lc : undefined}
+                pending={start.isPending && startedKind === r.kind}
+                disabled={start.isPending}
+                onOpen={open}
+                onBegin={() => begin(r.kind)}
+                error={startError && startedKind === r.kind ? startError : null}
+              />
+              {r.kind === 'homework_core' && homework && homework.mistakes > 0 && <MistakesRow homework={homework} lessonId={d.lesson.id} />}
+            </Fragment>
           );
         })}
       </ul>
       <p className="t-footnote mt-3 text-ink-3">Warm-up, class work and homework are checked one by one: two tries for each exercise. The level check is marked when you hand it in; a wrong answer takes you back to its step.</p>
     </Section>
+  );
+}
+
+/** The homework's mistakes, once there are some: how many are left, and the way to their page. */
+function MistakesRow({ homework: h, lessonId }: { homework: HomeworkProgress; lessonId: string }) {
+  const left = mistakesLeft(h);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-control border border-line p-3.5">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${left === 0 ? 'bg-good-tint text-good' : 'bg-accent-tint text-accent'}`}>
+        <Target size={18} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 basis-40">
+        <span className="t-headline block text-ink">Revise your mistakes</span>
+        <span className="t-footnote block text-ink-2">{h.mako_required ? 'See the solution, go over it with Mako, solve similar problems' : 'See the solution, then solve similar problems'}</span>
+      </span>
+      <span className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        <Pill tone={left === 0 ? 'good' : 'primary'}>{left === 0 ? (h.done_in_app ? 'Homework done' : 'Mistakes done') : left === 1 ? '1 mistake left' : `${left} mistakes left`}</Pill>
+        <Link to={mistakesPath(lessonId)} className={`inline-flex h-9 items-center rounded-full px-4 text-[13.5px] font-bold ${left === 0 ? 'border border-line-strong bg-surface text-ink hover:bg-surface-2' : 'lift bg-primary text-on-primary hover:bg-primary-hover'}`}>
+          {left === 0 ? 'See them' : 'Revise'}
+        </Link>
+      </span>
+    </li>
   );
 }
 

@@ -3,7 +3,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { describeError } from '@/api/errors';
-import { isAbsent, lessonsById, plainText, stopTitle, useFoundationMap, type ExtraStopEntry, type FoundationLessonEntry } from '@/api/foundation';
+import { homeworkOf, mistakesLeft, isAbsent, lessonsById, plainText, stopTitle, useFoundationMap, type ExtraStopEntry, type FoundationLessonEntry } from '@/api/foundation';
 import { dueLong } from '@/components/assignments/format';
 import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
@@ -120,6 +120,8 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
   const locked = l.state === 'locked';
   const done = l.state === 'done';
   const p = l.progress;
+  const homework = homeworkOf(p);
+  const toRevise = homework ? mistakesLeft(homework) : 0;
   const icon = done ? <Check size={13} strokeWidth={3} /> : locked ? <Lock size={11} /> : <PlayCircle size={13} />;
   const why = () => onLocked(l.lock ?? 'previous_lesson');
   const body = (
@@ -154,6 +156,7 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
                 {p.homework_core.final}/{p.homework_core.total}
               </span>
             </span>
+            {toRevise > 0 && <span className="font-bold text-accent">{toRevise === 1 ? '1 mistake to revise' : `${toRevise} mistakes to revise`}</span>}
           </>
         )}
         {p?.homework_due_at && !done && !locked && (

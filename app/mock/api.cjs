@@ -177,7 +177,8 @@ function lessonsFor(date) {
   ];
 }
 function counts(marks) { const c = { total: marks.length, present: 0, late: 0, absent: 0, pending: 0 }; for (const m of marks) c[m.state]++; return c; }
-const sessionOut = (x) => ({ ...x, counts: counts(x.marks) });
+// How many parents would be told "absent" (spec 43.4): nobody when no one is there. MOCK_HOMEWORK=off|first: the API from before it.
+const sessionOut = (x) => { const c = counts(x.marks); return { ...x, counts: c, ...(['off', 'first'].includes(process.env.MOCK_HOMEWORK) ? {} : { parents_to_tell: c.present + c.late > 0 ? c.absent + c.pending : 0 }) }; };
 const groupPractice = { students: roster.map(([client_id, first_name, last_name], i) => ({ client_id, first_name, last_name, attempts: i < 3 ? [
   { id: `0000000a-0000-4000-8000-00000000000${i}`, test: 'DAY2', title: 'DAY2', version: 1, sections: ['english', 'math'], started_at: new Date(Date.now() - 3600e3 * (i + 1)).toISOString(), finished_at: new Date(Date.now() - 3600e3 * i - 1800e3).toISOString(), scores: { english: { raw: 4, questions: 6, score: 600 }, math: { raw: 3 + i, questions: 6, score: 500 + 100 * i } }, total: 1100 + 100 * i },
   { id: `0000000b-0000-4000-8000-00000000000${i}`, test: 'DAY1', title: 'DAY1', version: 2, sections: ['math'], started_at: new Date(Date.now() - 86400e3 * 3).toISOString(), finished_at: new Date(Date.now() - 86400e3 * 3 + 3600e3).toISOString(), scores: { math: { raw: 2, questions: 6, score: 400 } }, total: null },
@@ -281,6 +282,7 @@ const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
+const homeworkApi = require('./homework.cjs')({ people, roster, json, err }); // homework checks (spec 43.3), read only here
 const foundationApi = require('./foundation.cjs')({ people, roster, award: gamification.award, notify: (...a) => shared.notify?.(...a), logoUrl, picked: pickedIds }); // the Foundation course (spec 41): made up, or MOCK_FOUNDATION_PACKAGE; practice marked by mock/foundation-marker.cjs
 http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
@@ -394,6 +396,8 @@ http.createServer(async (req, res) => {
     if (!p || !want || body.password !== want) return err(res, 401, 'invalid_credentials', 'wrong login or password');
     return signIn(res, p);
   }
+  // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
   const login = tokens.get(auth); const me = login && people[login];
   if (!me) return err(res, 401, 'unauthorized', 'session ended');
   if (url === '/v1/auth/logout') { tokens.delete(auth); return json(res, 204); }
@@ -412,6 +416,7 @@ http.createServer(async (req, res) => {
     if (roomApi.route(url, req, res, json, err, login, body, gamification.figuresOf(login))) return;
   }
   if (universitiesApi.route(url, req, res, json, err, me)) return;
+  if (homeworkApi(url, req, res, me)) return;
   if (foundationApi(url, req, res, me, { json, err, body })) return;
   // Onboarding and roadmaps.
   if (url === '/v1/me/onboarding' && req.method === 'GET') { const o = onboardings.get(me.login); return o ? json(res, 200, o) : err(res, 404, 'not_found', 'no onboarding yet'); }

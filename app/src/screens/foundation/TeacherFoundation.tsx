@@ -4,12 +4,12 @@ import { Link } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { plainText, stopTitle, useDeleteDue, useFoundationGroup, useSetDue, type DueDate, type DueKind, type GroupFoundation } from '@/api/foundation';
+import { homeworkOf, mistakesLeft, plainText, stopTitle, useDeleteDue, useFoundationGroup, useSetDue, type DueDate, type DueKind, type GroupFoundation } from '@/api/foundation';
 import { dueLong, fromLocalInput, toLocalInput } from '@/components/assignments/format';
 import { Spinner } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { EmptyState, Skeleton } from '@/components/States';
-import { Pill } from '@/components/ui';
+import { Pill, Segmented } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { normalCase } from '@/lib/groups';
 
@@ -18,8 +18,8 @@ import { FlowLog, FlowPanel } from './Flow';
 // The teacher's side of the Foundation course (spec 41.9–41.11, 42.3): the
 // group's place in the lesson flow with Start learning, Confirm done, Add
 // extra stop and Undo (`Flow`), its extra stops, the progress table
-// (students × lessons, then the checkpoints and month tests), the due dates
-// and the flow's log. A student's work opens read only
+// (students × lessons, then the checkpoints and month tests; or each lesson's
+// homework: exercises, mistakes left, done), the due dates and the flow's log. A student's work opens read only
 // (screens/foundation/StudentWork): nobody changes a student's work.
 
 /** The group page's Foundation tab. */
@@ -96,16 +96,42 @@ function ExtraStops({ g, groupId }: { g: GroupFoundation; groupId: number }) {
 }
 
 function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) {
-  if (g.students.length === 0) return <EmptyState icon={Users} title="No students yet" message="Students show up here once the office adds them to this group." />;
   // Lessons by unit, for the header's first row.
   const units = g.units.map((u) => ({ ...u, span: g.lessons.filter((l) => l.unit === u.id).length })).filter((u) => u.span > 0);
+  // The homework view needs the homework rule (spec 43.1), which an older API doesn't send.
+  const hasHomework = g.students.some((s) => s.lessons.some((c) => homeworkOf(c)));
+  const [asked, setAsked] = useState<'lessons' | 'homework'>('lessons');
+  const view = hasHomework ? asked : 'lessons';
+  const homework = view === 'homework';
+  if (g.students.length === 0) return <EmptyState icon={Users} title="No students yet" message="Students show up here once the office adds them to this group." />;
   const th = 'border-b border-line px-1 py-1.5 font-medium text-ink-3';
   return (
     <section className="flex min-w-0 flex-col gap-2.5" aria-labelledby="fp-title">
-      <h2 id="fp-title" className="t-title3 text-ink">
-        Progress
-      </h2>
-      <p className="t-footnote flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 id="fp-title" className="t-title3 text-ink">
+          Progress
+        </h2>
+        {hasHomework && (
+          <Segmented
+            label="What the table shows"
+            value={view}
+            onChange={setAsked}
+            options={[
+              { value: 'lessons', label: 'Lessons' },
+              { value: 'homework', label: 'Homework' },
+            ]}
+          />
+        )}
+      </div>
+      {homework && (
+        <p className="t-footnote flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-2">
+          <Legend className="bg-fill-good" text="Homework done, mistakes too" />
+          <Legend className="bg-watch-tint ring-1 ring-inset ring-fill-watch" text="Mistakes left to revise" />
+          <Legend className="bg-surface-2" text="Not finished" />
+          <span>In each cell: exercises done, then mistakes left</span>
+        </p>
+      )}
+      <p className={`t-footnote flex-wrap items-center gap-x-4 gap-y-1 text-ink-2 ${homework ? 'hidden' : 'flex'}`}>
         <Legend className="bg-fill-good" text="Done" />
         <Legend className="bg-watch-tint ring-1 ring-inset ring-fill-watch" text="Level check best %" />
         <Legend className="bg-surface-2" text="Open, not started" />
@@ -132,12 +158,12 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                   </span>
                 </th>
               ))}
-              {g.units.length > 0 && (
+              {!homework && g.units.length > 0 && (
                 <th scope="colgroup" colSpan={g.units.length} className="border-b border-l border-line px-2 py-2 text-left font-semibold text-ink-2">
                   Checkpoints
                 </th>
               )}
-              {g.tests.length > 0 && (
+              {!homework && g.tests.length > 0 && (
                 <th scope="colgroup" colSpan={g.tests.length} className="border-b border-l border-line px-2 py-2 text-left font-semibold text-ink-2">
                   Month tests
                 </th>
@@ -157,12 +183,12 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                   {l.group_state === 'learning' ? <span className="sr-only">, learning now</span> : l.group_state === 'done' ? <span className="sr-only">, done by the group</span> : l.number === g.position.lesson ? <span className="sr-only">, next to start</span> : null}
                 </th>
               ))}
-              {g.units.map((u, k) => (
+              {(homework ? [] : g.units).map((u, k) => (
                 <th key={u.id} scope="col" title={`Stop ${u.number} checkpoint: ${u.title}`} className={`${th} text-center ${k === 0 ? 'border-l' : ''}`}>
                   S{u.number}
                 </th>
               ))}
-              {g.tests.map((t, k) => (
+              {(homework ? [] : g.tests).map((t, k) => (
                 <th key={t.id} scope="col" title={`Month ${t.month} test`} className={`${th} text-center ${k === 0 ? 'border-l' : ''}`}>
                   M{t.month}
                 </th>
@@ -184,6 +210,7 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                   {g.lessons.map((l, i) => {
                     const c = s.lessons[i];
                     if (!c) return <td key={l.id} className="border-b border-line" />;
+                    if (homework) return <HomeworkCell key={l.id} c={c} name={name} lesson={l.number} now={l.number === g.position.lesson} />;
                     const hw = `${c.homework_core.final}/${c.homework_core.total}`;
                     const own = c.level_check_passed ? 'level check passed' : c.level_check_best != null ? `level check best ${c.level_check_best}%` : 'level check not taken';
                     // Taught before the app (the group's lesson was set past it): nothing owed, never missing; the student's own work still shows.
@@ -199,14 +226,14 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
                       </td>
                     );
                   })}
-                  {g.units.map((u, k) => (
+                  {(homework ? [] : g.units).map((u, k) => (
                     <BestCell key={u.id} cell={s.checkpoints[u.id]} pass={u.pass_percent} label={`Stop ${u.number} checkpoint`} first={k === 0} />
                   ))}
-                  {g.tests.map((t, k) => (
+                  {(homework ? [] : g.tests).map((t, k) => (
                     <BestCell key={t.id} cell={s.tests[t.id]} pass={t.pass_percent} label={`Month ${t.month} test`} first={k === 0} />
                   ))}
                   <td className="border-b border-l border-line px-3 py-1.5 text-right font-bold text-ink tabular">
-                    {s.done_lessons}/{g.lessons.length}
+                    {homework ? s.lessons.filter((c) => homeworkOf(c)?.done_in_app).length : s.done_lessons}/{g.lessons.length}
                   </td>
                 </tr>
               );
@@ -214,8 +241,38 @@ function ProgressTable({ g, groupId }: { g: GroupFoundation; groupId: number }) 
           </tbody>
         </table>
       </div>
-      <p className="t-caption font-normal text-ink-3">A lesson is done when its level check is passed and the core homework is finished. The highlighted column is the group’s lesson now; green numbers are the lessons the group has done. Open a student to see their answers.</p>
+      <p className="t-caption font-normal text-ink-3">{homework ? 'Homework is done when every core exercise is finished and every mistake is revised: the solution seen, gone over with Mako, and three similar problems right (or none left).' : 'A lesson is done when its level check is passed and the core homework is finished.'} The highlighted column is the group’s lesson now; green numbers are the lessons the group has done. Open a student to see their answers.</p>
     </section>
+  );
+}
+
+/** A lesson's homework (spec 43.1): the core exercises finished, the mistakes left to revise, or done. */
+function HomeworkCell({ c, name, lesson, now }: { c: GroupFoundation['students'][number]['lessons'][number]; name: string; lesson: number; now: boolean }) {
+  const h = homeworkOf(c);
+  const left = h ? mistakesLeft(h) : 0;
+  const none = !h || (h.final === 0 && h.mistakes === 0);
+  const count = h ? `${h.final}/${h.total}` : '';
+  const words = none
+    ? c.taught_outside
+      ? 'taught before the app, nothing owed'
+      : c.state === 'locked'
+        ? 'locked'
+        : 'homework not started'
+    : `${h.final} of ${h.total} homework exercises finished, ${h.mistakes === 0 ? 'no mistakes' : `${h.mistakes} ${h.mistakes === 1 ? 'mistake' : 'mistakes'}, ${left === 0 ? 'all revised' : `${left} left to revise`}`}${h.done_in_app ? ', done' : ''}`;
+  const look = none ? (c.taught_outside ? 'border border-dashed border-line-strong text-ink-3' : c.state === 'locked' ? 'text-ink-3' : 'bg-surface-2 text-ink-3') : h.done_in_app ? 'bg-fill-good text-white' : left > 0 ? 'bg-watch-tint text-watch ring-1 ring-inset ring-fill-watch' : 'bg-surface-2 text-ink-2';
+  return (
+    <td className={`border-b border-line p-[3px] ${now ? 'bg-accent-tint/60' : ''}`}>
+      <span title={`${name}, lesson ${lesson}: ${words}`} aria-label={`Lesson ${lesson}: ${words}`} className={`flex h-9 w-10 flex-col items-center justify-center gap-0.5 rounded-[6px] leading-none tabular ${look}`}>
+        {none ? (
+          <span className="text-[11px] font-bold">{c.taught_outside ? <History size={12} aria-hidden="true" /> : c.state === 'locked' ? <Lock size={11} aria-hidden="true" /> : '·'}</span>
+        ) : (
+          <>
+            <span className="text-[11px] font-bold">{count}</span>
+            {h.done_in_app ? <Check size={11} strokeWidth={3} aria-hidden="true" /> : left > 0 ? <span className="text-[9.5px] font-semibold">{left} left</span> : null}
+          </>
+        )}
+      </span>
+    </td>
   );
 }
 

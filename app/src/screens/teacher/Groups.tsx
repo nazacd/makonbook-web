@@ -4,10 +4,12 @@ import { Link, useParams, useSearchParams } from 'react-router';
 
 import { useGroupRoadmap, useTeacherAssignments, type GroupRoadmap } from '@/api/assignments';
 import { describeError } from '@/api/errors';
+import { useGroupHomeworkChecks } from '@/api/homework';
 import { useMe } from '@/api/queries';
 import type { Group } from '@/api/types';
 import { Avatar } from '@/components/Avatar';
 import { TeacherAssignmentRow } from '@/components/assignments/TeacherAssignmentRow';
+import { HomeworkChecks } from '@/components/homework/HomeworkChecks';
 import { Notice } from '@/components/Notice';
 import { GroupParked } from '@/components/practice/GroupParked';
 import { ToneBar } from '@/components/practice/cards/TestCard';
@@ -65,12 +67,14 @@ export function TeacherGroups() {
   );
 }
 
-type Tab = 'students' | 'foundation' | 'assignments' | 'roadmap' | 'tests' | 'vocab' | 'parked';
+type Tab = 'students' | 'foundation' | 'assignments' | 'roadmap' | 'tests' | 'vocab' | 'parked' | 'checks';
 const TABS: { value: Tab; label: string }[] = [
   { value: 'students', label: 'Students' },
   // Only for a group of the Foundation course (spec 41): shown once the API says it is one.
   { value: 'foundation', label: 'Foundation' },
   { value: 'assignments', label: 'Assignments' },
+  // The support teacher's homework checks (spec 43.3), once the group has some.
+  { value: 'checks', label: 'Homework checks' },
   { value: 'roadmap', label: 'Roadmap' },
   { value: 'tests', label: 'Mock tests' },
   { value: 'vocab', label: 'Vocabulary' },
@@ -90,7 +94,9 @@ export function GroupHub() {
   const replaced = foundation.isSuccess;
   const roadmap = useGroupRoadmap(Number(id));
   const oldOnly = replaced && !!roadmap.data && roadmap.data.courses.every((c) => c.id === OLD_FOUNDATION_ID);
-  const tabs = TABS.filter((t) => (t.value !== 'foundation' || replaced) && (t.value !== 'roadmap' || !oldOnly));
+  const checks = useGroupHomeworkChecks(Number(id));
+  const hasChecks = !!checks.data?.length;
+  const tabs = TABS.filter((t) => (t.value !== 'checks' || hasChecks) && (t.value !== 'foundation' || replaced) && (t.value !== 'roadmap' || !oldOnly));
   const asked = params.get('tab');
   const tab = (tabs.find((t) => t.value === asked)?.value ?? (asked === 'foundation' && maybeFoundation && foundation.isPending ? 'foundation' : 'students')) as Tab;
   useTitle(group ? groupTitle(group) : 'Group');
@@ -124,6 +130,7 @@ export function GroupHub() {
       </div>
       {tab === 'students' && <Students groupId={group.id} foundation={replaced ? foundation.data : null} />}
       {tab === 'foundation' && <GroupFoundationTab groupId={group.id} />}
+      {tab === 'checks' && <HomeworkChecks checks={checks.data ?? []} />}
       {tab === 'assignments' && <GroupAssignments groupId={group.id} />}
       {tab === 'roadmap' && <RoadmapProgress groupId={group.id} hideOldFoundation={replaced} />}
       {tab === 'tests' && <GroupPractice groupId={String(group.id)} />}

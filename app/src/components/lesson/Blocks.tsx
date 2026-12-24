@@ -259,7 +259,7 @@ export function AnswerOf({ answer, corrected, figure, teacher = false }: { answe
   );
 }
 
-function AnswerBox({ children, label = 'Answer' }: { children: ReactNode; label?: string }) {
+export function AnswerBox({ children, label = 'Answer' }: { children: ReactNode; label?: string }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-control bg-good-tint px-4 py-2.5">
       <span className="t-micro flex items-center gap-1 text-good">
@@ -270,7 +270,7 @@ function AnswerBox({ children, label = 'Answer' }: { children: ReactNode; label?
   );
 }
 
-function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad'; tag: string; source?: ReactNode; children: ReactNode }) {
+export function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad'; tag: string; source?: ReactNode; children: ReactNode }) {
   const border = { info: 'border-info/35', watch: 'border-watch/40', bad: 'border-bad/35' }[tone];
   const head = { info: 'bg-info-tint', watch: 'bg-watch-tint', bad: 'bg-bad-tint' }[tone];
   return (
@@ -287,7 +287,7 @@ function Card({ tone, tag, source, children }: { tone: 'info' | 'watch' | 'bad';
 }
 
 /** Worked lines: numbered; a side calculation set apart; a label where a part of a two-part exercise starts. */
-function Lines({ lines, shown, numbered = true }: { lines: (ExampleLine | SolutionLine)[]; shown: number; numbered?: boolean }) {
+export function Lines({ lines, shown, numbered = true }: { lines: Partial<ExampleLine | SolutionLine>[]; shown: number; numbered?: boolean }) {
   const parts = lines.some((l) => ((l as ExampleLine).part ?? 1) > 1);
   return (
     <ol className="flex flex-col gap-3" aria-live="polite">
