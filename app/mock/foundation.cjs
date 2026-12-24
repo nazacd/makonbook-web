@@ -439,9 +439,8 @@ module.exports = function foundation(ctx) {
   function setupOf(gid) {
     const f = flowOf(gid);
     const done = f.actions.some((a) => !a.undone_at && (a.action === 'set' || ((a.action === 'start' || a.action === 'done') && !a.by_migration)));
-    const n = nextOf(gid);
-    const p = n.current ?? n.ps.find((x) => x.id === n.start) ?? n.ps[0];
-    const l = lessonById(p.lesson_id);
+    // The setup's guess: the seed's lesson, else lesson 1 (where the group is now is `at`).
+    const l = (f.seeded_lesson && lessonByNumber(f.seeded_lesson)) || lessonList()[0];
     return { done, suggested: l.id, lesson: l.number, title: l.title };
   }
   /** The course start and ends (spec 42.6), made up simply: a lesson day every 2 days. */
@@ -482,12 +481,17 @@ module.exports = function foundation(ctx) {
     notifyGroup(gid, `Your group is at lesson ${l.number}: ${l.title}`, `/foundation/lessons/${l.id}`);
     return { status: 200, body: { ...change, flow: flowOut(gid) } };
   }
+  /** Where the group is now: the place learning, else the next to start, else the last. */
+  function atOf(n) {
+    const p = n.current ?? n.ps.find((x) => x.id === n.start) ?? n.ps[n.ps.length - 1];
+    return p ? { id: p.id, kind: p.kind, lesson_id: p.lesson_id, lesson: p.lesson, title: p.title, state: p.state } : null;
+  }
   function flowOut(gid) {
     const f = flowOf(gid);
     const n = nextOf(gid);
     const firstStart = f.actions.find((a) => a.action === 'start' && !a.undone_at);
     return {
-      group: { id: gid, name: groupById(gid).name }, course: COURSE_ID, places: n.ps, current: n.current?.id ?? null, setup: setupOf(gid),
+      group: { id: gid, name: groupById(gid).name }, course: COURSE_ID, places: n.ps, current: n.current?.id ?? null, at: atOf(n), setup: setupOf(gid),
       next: { start: n.start, done: n.done, extra_stop_after: n.extra_stop_after, undo: n.undo ? actionOut(gid, n.undo) : null },
       started_on: firstStart ? schoolDay(Date.parse(firstStart.at)) : null, seeded_lesson: f.seeded_lesson,
       log: [...f.actions].reverse().map((a) => actionOut(gid, a)),
@@ -1275,6 +1279,7 @@ module.exports = function foundation(ctx) {
           // The action named must be the last one (the API's review: the id is required).
           if (body.action !== n.undo.id) return err(res, 409, 'flow_changed', 'the flow changed: read it again'), true;
           n.undo.undone_at = isoNow();
+          n.undo.needs_review = false; // an undone jump leaves the review
           const a = act('undo', n.undo.place);
           a.undoes = n.undo.id;
           if (n.undo.action === 'extra_stop') {

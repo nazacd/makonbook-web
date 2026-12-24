@@ -33,6 +33,9 @@ const STATE: Record<FlowPlace['state'], { tone: 'neutral' | 'primary' | 'good'; 
 
 /** Where the group is: the place being learnt, else the next to start, else the last one (everything done). */
 export function flowHere(f: Flow): { place: FlowPlace | null; finished: boolean } {
+  // The API says where the group is now (`at`).
+  const at = f.at ? f.places.find((p) => p.id === f.at!.id) : undefined;
+  if (at) return { place: at, finished: at.state === 'done' };
   const learning = f.places.find((p) => p.id === f.current);
   if (learning) return { place: learning, finished: false };
   // A skipped place (a lesson a new version put among those the group passed) is open to students and never next.
@@ -345,7 +348,7 @@ export function FlowLog({ flow }: { flow: Flow }) {
                 </span>
                 <span className="flex flex-col items-end gap-1">
                   {a.undone_at && <Pill tone="neutral">Undone</Pill>}
-                  {a.action === 'set' && a.needs_review && <Pill tone={a.reviewed_at ? 'good' : 'watch'}>{a.reviewed_at ? `Reviewed${a.reviewed_by ? ` by ${a.reviewed_by}` : ''}` : 'A manager will review it'}</Pill>}
+                  {a.action === 'set' && (a.needs_review || a.reviewed_at) && !a.undone_at && <Pill tone={a.reviewed_at ? 'good' : 'watch'}>{a.reviewed_at ? `Reviewed${a.reviewed_by ? ` by ${a.reviewed_by}` : ''}` : 'A manager will review it'}</Pill>}
                 </span>
               </li>
             );

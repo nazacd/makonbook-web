@@ -30,8 +30,8 @@ export function changeWords(c: LessonChange): string {
 export function LessonChangeDialog({ groupId, flow, onClose, onDone }: { groupId: number; flow: Flow; onClose: () => void; onDone: (c: LessonChange) => void }) {
   const setup = !flow.setup.done;
   const lessons = flow.places.filter((p) => p.kind === 'lesson');
-  const here = flow.places.find((p) => p.state === 'learning') ?? flow.places.find((p) => p.state !== 'done' && !p.skipped);
-  const nowLesson = setup ? flow.setup.suggested : (here?.lesson_id ?? flow.setup.suggested);
+  // Where the group is now (`flow.at`); `setup.suggested` is only the setup's guess.
+  const nowLesson = setup ? flow.setup.suggested : (flow.at?.lesson_id ?? flow.setup.suggested);
   const [lesson, setLesson] = useState<string>(setup ? flow.setup.suggested : nowLesson);
   const [reason, setReason] = useState('');
   const preview = useLessonPreview(groupId, lesson);
