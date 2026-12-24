@@ -194,7 +194,9 @@ locked `enrolled_only`; a locked lesson answers 403 `lesson_locked` or
 SATMAKON's own and never committed: the mock makes a course up, or loads
 real files from `MOCK_CURRICULUM=<folder>` (with `logos/`) on your machine.
 
-The Foundation course (spec §41; `api/foundation.ts`): the new Foundation
+The Foundation course (spec §41, §42; `api/foundation.ts`, on the API's
+generic course paths `/v1/me/courses/{course}`… with the course
+`math-foundation-v2`): the new Foundation
 Math course, 36 lessons in 12 units (a university stop each), written in
 SATMAKON's private curriculum repository and served by the API while its
 `FOUNDATION_V2` is on; otherwise every call answers 404 and the app shows
@@ -211,12 +213,18 @@ dashboard's Roadmap widget in the old card's look (`screens/roadmap/courses.ts`:
 route's countries, the stops with their logos, number and checkpoint badge,
 each month's test on the path after its last stop, a modal to start it, "Your
 class is on lesson N" and the free limit as chips, Continue to the next open
-lesson; teachers see it without progress), a stop at
+lesson; teachers see it without progress, or with `?group=<id>` one group's
+place, extra stops and lesson flow), a stop at
 `/foundation/stops/:unitId` (`FoundationStop`, laid out like `RoadmapUnit`:
 its lessons on a timeline, its checkpoint and month test as `route.tsx`'s
-`TestRow`); a lesson is done, open or locked: `previous_lesson`
-until the lesson before is done or the class reaches it, "Your class is on
-lesson N" from `group_lesson`; a free account opens 3 lessons, the rest
+`TestRow`); a lesson is done, open or locked: `not_started` until the
+group's teacher starts it or marks the place before it done (spec 42.3),
+`previous_lesson` without a group until the lesson before is done, "Your
+class is on …" from `group_state` (else `group_lesson`); the group's extra
+stops (spec 42.5) are small teal nodes after their lesson's stop
+(`ExtraNode`) and cards after their lesson, each with its page at
+`/foundation/extra-stops/:stopId` (`ExtraStop`: the review, the fresh set and
+the new level check as `stop_*` attempts, a kind note where a part is empty); a free account opens 3 lessons, the rest
 `enrolled_only`; checkpoints and month tests start when the lesson they follow
 is open, timed, practice only) and the reader at
 `/foundation/lessons/:lessonId` (`FoundationLesson`: one part at a time under a
@@ -244,11 +252,20 @@ replaces the cached one; `503 marker_unavailable` keeps what was typed.
 Teachers: the sidebar's Curriculum (`/teach/foundation`, shown only while the
 course loads, with a link to the students' map), the teacher's lesson (`TeacherLesson`: timing, board,
 questions per step, everything open, the practice lists with answers; it
-prints), "Today: lesson N" with a one-tap change on Today
-(`TeacherFoundation`'s `TodayLesson`, `PUT …/foundation/position`), the
-group's Foundation tab (shown when `GET /v1/teacher/groups/{id}/foundation`
-answers: the lesson, students × lessons with checkpoints and month tests, the
-first column sticky and the table scrolling inside itself, due dates; a
+prints), the lesson flow on Today, the group's tab and the teacher's map
+(`Flow`: the place learning or next, Start learning, Confirm done, Add extra
+stop and Undo from `flow.next`, a confirm saying what happens for all but
+Start, the 409s read the flow again; the old one tap answers 410
+`position_retired`; "Where is your group?" while `flow.setup.done` is false
+and Change lesson after it (`LessonChange`: a lesson picked, its effects from
+`…/flow/lesson/preview` shown before anything changes, a reason for 3
+lessons or more, which a manager reviews; lessons before it become done,
+taught before the app, and students owe nothing there)), the group's Foundation tab (shown when `GET
+/v1/teacher/groups/{id}/courses/math-foundation-v2` answers: the flow, its
+extra stops (each with its teachers' page at
+`/groups/:id/foundation/extra-stops/:stopId`), students × lessons with checkpoints and month tests, the
+first column sticky and the table scrolling inside itself, due dates, the
+flow's log; a
 Foundation group's Students tab counts the course's lessons and its old
 Roadmap tab is gone; New assignment no longer offers the old course and
 points such a group to its Foundation tab) and a
@@ -264,7 +281,9 @@ MathJax): `\hla`/`\hlb` become `\htmlClass{hl-a|hl-b}` (KaTeX `trust` for
 its own wraps before each `=` (`splitChain`, the curriculum's `split_chain`).
 Figures are SVG text shown as `<img>` data URLs on a white card, never as
 markup. The mock (`mock/foundation.cjs`) makes a course up with made-up
-practice (every answer kind), keeps attempts, positions and due dates in
+practice (every answer kind), the lesson flow (group 501 seeded at lesson 2
+from the old count) and extra stops built from the made-up answers, keeps
+attempts, flows and due dates in
 memory, marks with a small made-up reader (`mock/foundation-marker.cjs`; the
 real marker is the curriculum's), or serves a real course package from
 outside the repo with `MOCK_FOUNDATION_PACKAGE=<file>` (`MOCK_FOUNDATION=off`

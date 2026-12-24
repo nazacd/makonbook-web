@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, Check, Flag as FlagIcon, Lock, Target, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, Check, Flag as FlagIcon, Lock, RotateCcw, Target, Trophy } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -34,6 +34,7 @@ export function Journey<T>({
   next,
   renderPlace,
   goals: withGoals = true,
+  footer,
 }: {
   title: string;
   /** Beside the title on wider screens: the group's name. */
@@ -54,6 +55,8 @@ export function Journey<T>({
   renderPlace: (p: Place<T>, current: boolean) => ReactNode;
   /** The student's goals at the top (the dream university, the target); a teacher has none. */
   goals?: boolean;
+  /** Instead of Continue at the bottom: the caller's own bar (a teacher's group and its lesson flow). */
+  footer?: ReactNode;
 }) {
   const goals = useGoals(withGoals);
   const scroller = useRef<HTMLDivElement>(null);
@@ -172,6 +175,7 @@ export function Journey<T>({
         )}
       </div>
 
+      {footer && !next && <div className="absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3">{footer}</div>}
       {/* Continue, and back to the current stop */}
       {next && (
         <div className="absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3">
@@ -354,6 +358,43 @@ export function TestNode({ x, y, title, detail, state, label, onOpen }: { x: num
       </span>
       <span className={`mt-3 w-max max-w-[170px] rounded-[10px] border px-3 py-1.5 text-center shadow-lg backdrop-blur transition-colors ${state === 'locked' ? 'border-[#f6c343]/15 bg-[#0b1426]/70' : 'border-[#f6c343]/40 bg-[#1f1803]/90 group-hover:border-[#f6c343]/80'}`}>
         <span className={`block text-[13px] font-bold leading-4 ${state === 'locked' ? 'text-[#f6c343]/60' : 'text-[#f6c343]'}`}>{title}</span>
+        <span className={`mt-0.5 block text-[11px] leading-[14px] ${state === 'locked' ? 'text-white/40' : 'text-white/75'}`}>{detail}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * An extra stop on the path (spec 42.5): a revision stop a teacher added
+ * after a lesson, smaller than a university stop, a teal coin with the
+ * review arrow, its name and where it stands under it. The current one
+ * glows like the current stop.
+ */
+export function ExtraNode({ x, y, title, detail, state, current, label, onOpen }: { x: number; y: number; title: string; detail: string; state: NodeState; current: boolean; label: string; onOpen: () => void }) {
+  const ring = state === 'done' ? '#f6c343' : state === 'open' ? '#ffffff' : '#5b6478';
+  return (
+    <button type="button" onClick={onOpen} className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center outline-offset-4" style={{ left: x, top: y }} aria-label={label}>
+      <span className="relative">
+        {current && <span className="absolute -inset-2 animate-ping rounded-full bg-[#5eead4]/25 motion-reduce:animate-none" aria-hidden="true" />}
+        <span
+          className={`flex size-[46px] items-center justify-center rounded-full ${state === 'locked' ? 'bg-[radial-gradient(circle_at_35%_30%,#6b7489,#3c4456)] text-white/60' : 'bg-[radial-gradient(circle_at_35%_30%,#5eead4,#0f766e)] text-white'}`}
+          style={{ boxShadow: `0 0 0 3px ${ring}${current ? ', 0 0 24px rgba(94,234,212,0.7)' : state === 'done' ? ', 0 0 16px rgba(246,195,67,0.45)' : ''}` }}
+          aria-hidden="true">
+          <RotateCcw size={20} strokeWidth={2.6} />
+        </span>
+        {state === 'done' && (
+          <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-[#0d1b33] bg-[#22c55e] text-white" aria-hidden="true">
+            <Check size={11} strokeWidth={3} />
+          </span>
+        )}
+        {state === 'locked' && (
+          <span className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border-2 border-[#0d1b33] bg-[#4b5468] text-white/85" aria-hidden="true">
+            <Lock size={10} />
+          </span>
+        )}
+      </span>
+      <span className={`mt-2 w-max max-w-[170px] rounded-[10px] border px-2.5 py-1 text-center shadow-lg backdrop-blur transition-colors ${state === 'locked' ? 'border-[#5eead4]/15 bg-[#0b1426]/70' : 'border-[#5eead4]/40 bg-[#062a2a]/90 group-hover:border-[#5eead4]/80'}`}>
+        <span className={`block text-[12.5px] font-bold leading-4 ${state === 'locked' ? 'text-[#5eead4]/60' : 'text-[#5eead4]'}`}>{title}</span>
         <span className={`mt-0.5 block text-[11px] leading-[14px] ${state === 'locked' ? 'text-white/40' : 'text-white/75'}`}>{detail}</span>
       </span>
     </button>

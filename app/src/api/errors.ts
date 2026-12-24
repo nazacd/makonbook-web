@@ -113,7 +113,7 @@ export function describeError(error: unknown): string {
     case 'marker_unavailable':
       return 'Checking is not available right now. Try again in a minute.';
     case 'lesson_locked':
-      return 'Finish the lesson before, or wait for your class to reach it.';
+      return 'This isn’t open yet. Your teacher opens it for your class, or finish the lesson before.';
     case 'no_extra_practice':
       return 'There are no more exercises like these right now. Go back to the steps, then try the level check again.';
     case 'no_items':
@@ -127,7 +127,23 @@ export function describeError(error: unknown): string {
     case 'students_only':
       return 'Practice is for students.';
     case 'not_foundation_group':
+    case 'not_course_group':
       return 'This group studies another course.';
+    // The lesson flow (spec 42.3): another teacher, or a second tap, got there first.
+    case 'place_not_ready':
+      return 'This can’t start now: the place before it isn’t done, or another one is being learnt. The group’s place is up to date now.';
+    case 'place_not_learning':
+      return 'This isn’t being learnt any more. The group’s place is up to date now.';
+    case 'extra_stop_not_here':
+      return 'An extra stop can’t go here now. The group’s place is up to date now.';
+    case 'nothing_to_undo':
+      return 'There is nothing to undo.';
+    case 'flow_changed':
+      return 'Someone changed the group’s place a moment ago. Look at it again before you undo.';
+    case 'reason_required':
+      return 'Write why the group moves this far. It is needed for a change of 3 lessons or more.';
+    case 'position_retired':
+      return 'The group’s lesson is set with Start learning and Confirm done now.';
     default:
       if (error.status >= 500) return 'SATMAKON is having a problem right now. Please try again in a moment.';
       return error.requestId

@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { lessonOnMap, lessonsById, plainText, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail } from '@/api/foundation';
+import { lessonOnMap, lessonsById, plainText, useFoundationLesson, useFoundationMap, type FoundationMap, type LessonDetail, type LockReason } from '@/api/foundation';
 import { Blocks, LessonProvider } from '@/components/lesson/Blocks';
 import { Rich, MathProvider } from '@/components/lesson/Math';
 import { Goals, Intro, LessonHead, Section, Summary, Vocabulary } from '@/components/lesson/Parts';
@@ -54,7 +54,7 @@ export function FoundationLesson() {
           <Skeleton height={420} radius={16} />
         </div>
       ) : lesson.isError ? (
-        <LessonError err={lesson.error} />
+        <LessonError err={lesson.error} lock={stop?.entry.lock ?? null} />
       ) : (
         <MathProvider macros={lesson.data.macros}>
           <LessonProvider value={{ d: lesson.data, lessonId, teacher: false }}>
@@ -66,14 +66,21 @@ export function FoundationLesson() {
   );
 }
 
-function LessonError({ err }: { err: unknown }) {
+function LessonError({ err, lock: mapLock }: { err: unknown; lock: LockReason | null }) {
   const code = err instanceof ApiError ? err.code : null;
+  // The 403 says why in fields.lock (spec 42.3); the map is the fallback.
+  const sent = err instanceof ApiError ? err.fields?.lock : undefined;
+  const lock = sent === 'not_started' || sent === 'previous_lesson' || sent === 'enrolled_only' ? sent : mapLock;
   const status = err instanceof ApiError ? err.status : 0;
   const text =
     code === 'enrolled_only'
       ? 'This lesson opens for SATMAKON students. Free accounts read the first lessons of the course.'
       : code === 'lesson_locked'
-        ? 'This lesson is locked. Finish the lesson before, or wait for your class to reach it.'
+        ? lock === 'not_started'
+          ? 'Your teacher has not started this lesson yet. It opens when your class begins it.'
+          : lock === 'previous_lesson'
+            ? 'This lesson is locked. Finish the lesson before to open it.'
+            : 'This lesson isn’t open yet. Your teacher opens it for your class, or finish the lesson before.'
         : status === 404
         ? 'This lesson isn’t here. It may have moved in the course.'
         : describeError(err);
@@ -87,7 +94,11 @@ function LessonError({ err }: { err: unknown }) {
   );
 }
 
+/** A lesson the student's group was taught before the app (spec 42.3: its lesson was set past it). */
+const OUTSIDE = 'Your class did this lesson before the app. You owe nothing here, and it counts as done. You can still read it and practise.';
+
 function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined }) {
+  const outside = !!lessonOnMap(map, d.lesson.id)?.entry.taught_outside;
   const steps = d.lesson.steps;
   const parts: Part[] = ['start', ...steps.map((_, i) => `${i + 1}` as Part), 'summary', 'practice'];
   const [params, setParams] = useSearchParams();
@@ -153,10 +164,16 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
       {part === 'start' && (
         <div className="flex flex-col gap-3.5">
           <LessonHead d={d} map={map}>
-            {d.state === 'done' && (
-              <p className="t-subhead mt-4 flex items-center gap-2 rounded-control bg-good-tint px-3.5 py-2.5 text-ink">
-                <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden="true" /> You have done this lesson.
+            {outside ? (
+              <p className="t-subhead mt-4 flex items-start gap-2 rounded-control bg-info-tint px-3.5 py-2.5 text-ink">
+                <History size={17} className="mt-0.5 shrink-0 text-info" aria-hidden="true" /> {OUTSIDE}
               </p>
+            ) : (
+              d.state === 'done' && (
+                <p className="t-subhead mt-4 flex items-center gap-2 rounded-control bg-good-tint px-3.5 py-2.5 text-ink">
+                  <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden="true" /> You have done this lesson.
+                </p>
+              )
             )}
             {saved && offer && (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-control bg-accent-tint px-3.5 py-2.5">
@@ -189,7 +206,7 @@ function Reader({ d, map }: { d: LessonDetail; map: FoundationMap | undefined })
         </div>
       )}
 
-      {part === 'practice' && <LessonPractice d={d} />}
+      {part === 'practice' && <LessonPractice d={d} outside={outside} />}
 
       <Footer prev={at > 0 ? parts[at - 1]! : null} next={at < parts.length - 1 ? parts[at + 1]! : null} label={label} go={go} nextLesson={part === 'summary' || part === 'practice' ? <NextLesson d={d} map={map} /> : null} />
     </div>
@@ -228,7 +245,7 @@ function NextLesson({ d, map }: { d: LessonDetail; map: FoundationMap | undefine
       <span className="min-w-0 flex-1">
         <span className="t-micro block text-ink-3">Next lesson{entry ? `, lesson ${entry.number}` : ''}</span>
         <span className="t-headline block truncate text-ink">{entry?.title ?? 'The next lesson'}</span>
-        {locked && <span className="t-footnote block text-ink-2">{entry?.lock === 'enrolled_only' ? 'Opens for SATMAKON students' : 'Opens when this lesson is done, or when your class reaches it'}</span>}
+        {locked && <span className="t-footnote block text-ink-2">{entry?.lock === 'enrolled_only' ? 'Opens for SATMAKON students' : entry?.lock === 'not_started' ? 'Your teacher has not started this lesson yet' : 'Opens when this lesson is done'}</span>}
       </span>
     </>
   );

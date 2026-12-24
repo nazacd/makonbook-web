@@ -79,6 +79,8 @@ const TeacherCurriculum = page(() => import('@/screens/foundation/TeacherCurricu
 const TeacherFoundationLesson = page(() => import('@/screens/foundation/TeacherLesson'), 'TeacherLesson');
 const FoundationRun = page(() => import('@/screens/foundation/FoundationRun'), 'FoundationRun');
 const FoundationStudentWork = page(() => import('@/screens/foundation/StudentWork'), 'StudentWork');
+const FoundationExtraStop = page(() => import('@/screens/foundation/ExtraStop'), 'ExtraStop');
+const TeacherExtraStop = page(() => import('@/screens/foundation/ExtraStop'), 'TeacherExtraStop');
 const AssessmentRun = page(() => import('@/screens/roadmap/AssessmentRun'), 'AssessmentRun');
 const GoogleCallback = page(() => import('@/screens/GoogleCallback'), 'GoogleCallback');
 const TelegramCallback = page(() => import('@/screens/TelegramCallback'), 'TelegramCallback');
@@ -226,9 +228,11 @@ export function App() {
                   <Route path="/foundation" element={<FoundationMap />} />
                   <Route path="/foundation/stops/:unitId" element={<FoundationStop />} />
                   <Route path="/foundation/lessons/:lessonId" element={<FoundationLesson />} />
+                  <Route path="/foundation/extra-stops/:stopId" element={<FoundationExtraStop />} />
                   <Route path="/teach/foundation" element={<TeacherCurriculum />} />
                   <Route path="/teach/foundation/lessons/:lessonId" element={<TeacherFoundationLesson />} />
                   <Route path="/groups/:id/foundation/students/:clientId" element={<FoundationStudentWork />} />
+                  <Route path="/groups/:id/foundation/extra-stops/:stopId" element={<TeacherExtraStop />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/profile/username" element={<Username />} />
                   <Route path="/profile/password" element={<Password />} />

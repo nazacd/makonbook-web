@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { isMarkerDown, KIND_NAME, lessonsById, useAttempt, useAttemptCalls, useFoundationMap, useStartAttempt, type Attempt, type AttemptItem, type FoundationMap, type ItemState } from '@/api/foundation';
+import { extraStopsOf, isMarkerDown, isStopKind, KIND_NAME, lessonsById, plainText, stopTitle, useAttempt, useAttemptCalls, useFoundationMap, useStartAttempt, type Attempt, type AttemptItem, type FoundationMap, type ItemState } from '@/api/foundation';
 import { Clock } from '@/components/assessment/Clock';
 import { Navigator, type NavItem } from '@/components/assessment/Navigator';
 import { Spinner } from '@/components/Button';
@@ -41,6 +41,11 @@ function placeOf(a: Attempt, map: FoundationMap | undefined) {
   if (a.kind === 'month_test') {
     const t = map?.tests.find((x) => x.id === a.place);
     return { title: t ? `Month ${t.month} test` : 'Month test', sub: 'Practice only: it doesn’t count for your grades.', back: '/foundation', backLabel: 'Back to the course' };
+  }
+  if (isStopKind(a.kind)) {
+    // An extra stop's part (spec 42.5): its place is the stop.
+    const x = extraStopsOf(map).find((e) => e.stop.id === a.place);
+    return { title: x ? `${KIND_NAME[a.kind]}, ${stopTitle(x.stop.number, x.lesson.number).toLowerCase()}` : KIND_NAME[a.kind], sub: x ? `Revision of lesson ${x.lesson.number}: ${plainText(x.lesson.title)}` : 'An extra stop', back: `/foundation/extra-stops/${a.place}`, backLabel: 'Back to the extra stop' };
   }
   const l = lessonsById(map).get(a.place);
   return { title: l ? `${KIND_NAME[a.kind]}, lesson ${l.number}` : KIND_NAME[a.kind], sub: l?.title ?? '', back: `/foundation/lessons/${a.place}?step=practice`, backLabel: 'Back to the lesson' };
@@ -308,7 +313,7 @@ function OwnPace({ a, where }: { a: Attempt; where: Where }) {
           </>
         ) : (
           <>
-            <AnswerInput parts={fields} form={it.form} value={draft} onChange={(v) => setDrafts((d) => ({ ...d, [it.id]: v }))} onEnter={check} disabled={busy} name={`Your answer to exercise ${i + 1}`} autoFocus />
+            <AnswerInput parts={fields} choices={it.choices} form={it.form} value={draft} onChange={(v) => setDrafts((d) => ({ ...d, [it.id]: v }))} onEnter={check} disabled={busy} name={`Your answer to exercise ${i + 1}`} autoFocus />
             <p className="t-footnote text-ink-3">{s.tries_left === 1 ? 'One try left.' : `${s.tries_left} tries.`} An answer in the wrong form, or one we can’t read, doesn’t use a try.</p>
             {!error && s.result && <MarkNote result={s.result} marks={s.marks} parts={fields} mode="own" triesLeft={s.tries_left} />}
           </>
@@ -623,7 +628,7 @@ function TestRun({ a, where }: { a: Attempt; where: Where }) {
         )}
         {i === 0 && !timeUp && (
           <p className="t-subhead mb-4 text-ink-2">
-            {a.kind === 'level_check'
+            {a.kind === 'level_check' || a.kind === 'stop_level_check'
               ? `Answer every exercise, then hand it in. It is marked when you hand it in. You need ${a.pass_percent ?? 80}% to pass.`
               : `${a.time_limit_minutes ? `${a.time_limit_minutes} minutes. ` : ''}Answer every exercise, then hand it in. It is practice: it doesn’t count for your grades.`}
           </p>
@@ -632,7 +637,7 @@ function TestRun({ a, where }: { a: Attempt; where: Where }) {
           {isSelfItem(it) ? (
             <p className="t-subhead text-ink-2">This one is done on paper. It doesn’t count in the score.</p>
           ) : (
-            <AnswerInput parts={fieldsOf(it)} form={it.form} value={drafts[it.id] ?? blankParts(it)} onChange={(v) => change(it.id, v)} onEnter={() => (isLast ? askHandIn() : go(i + 1))} name={`Your answer to exercise ${i + 1}`} autoFocus />
+            <AnswerInput parts={fieldsOf(it)} choices={it.choices} form={it.form} value={drafts[it.id] ?? blankParts(it)} onChange={(v) => change(it.id, v)} onEnter={() => (isLast ? askHandIn() : go(i + 1))} name={`Your answer to exercise ${i + 1}`} autoFocus />
           )}
           {error ? <ErrorNote error={error} /> : null}
         </Exercise>
@@ -668,10 +673,11 @@ function Results({ a, where }: { a: Attempt; where: Where }) {
   const navigate = useNavigate();
   const start = useStartAttempt();
   const r = a.result;
-  const level = a.kind === 'level_check';
+  const stop = a.kind === 'stop_level_check';
+  const level = a.kind === 'level_check' || stop;
   const passed = r?.passed ?? false;
   const wrong = a.items.filter((x) => !isSelfItem(x.item) && x.state.result !== 'right');
-  const again = (kind: 'level_check' | 'extra_practice') => start.mutate({ kind, place: a.place }, { onSuccess: (n) => void navigate(`/foundation/attempts/${n.id}`, { replace: true }) });
+  const again = (kind: 'level_check' | 'extra_practice') => start.mutate({ kind: stop ? 'stop_level_check' : kind, place: a.place }, { onSuccess: (n) => void navigate(`/foundation/attempts/${n.id}`, { replace: true }) });
   const startError = start.error instanceof ApiError && start.error.code === 'no_extra_practice' ? 'There are no more exercises like these right now. Go back to the steps you missed, then try the level check again.' : start.error ? errorText(start.error) : null;
   return (
     <div className="min-h-dvh bg-paper">
@@ -696,7 +702,7 @@ function Results({ a, where }: { a: Attempt; where: Where }) {
             </div>
           )}
           <div className="mt-5 flex flex-wrap gap-2.5">
-            {level && !passed && wrong.length > 0 && (
+            {level && !stop && !passed && wrong.length > 0 && (
               <button type="button" onClick={() => again('extra_practice')} disabled={start.isPending} className="lift inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-[14px] font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
                 <Dumbbell size={16} aria-hidden="true" /> More practice
               </button>
@@ -719,7 +725,8 @@ function Results({ a, where }: { a: Attempt; where: Where }) {
               {startError}
             </p>
           )}
-          {level && !passed && wrong.length > 0 && <p className="t-footnote mt-3 text-ink-2">Each wrong answer below links to the step that teaches it. A new try of the level check has new exercises of the same kind.</p>}
+          {level && !passed && wrong.length > 0 && <p className="t-footnote mt-3 text-ink-2">{stop ? 'Each wrong answer below links to the lesson step that teaches it. A new try has new exercises of the same kind.' : 'Each wrong answer below links to the step that teaches it. A new try of the level check has new exercises of the same kind.'}</p>}
+          {stop && passed && <p className="t-footnote mt-3 text-ink-2">If this level check counts for the lesson (the extra stop says so) and every question was new to you, the lesson’s level check is passed too.</p>}
         </header>
         <ol className="flex flex-col gap-3">
           {a.items.map((x, k) => (
@@ -750,8 +757,8 @@ function ResultItem({ a, x, n }: { a: Attempt; x: AttemptItem; n: number }) {
             {pill.text}
           </Pill>
         )}
-        {a.kind === 'level_check' && s.result !== 'right' && !self && x.item.step != null && (
-          <Link to={`/foundation/lessons/${a.place}?step=${x.item.step}`} className="t-footnote ml-auto inline-flex items-center gap-1 font-bold text-accent hover:underline">
+        {(a.kind === 'level_check' || (a.kind === 'stop_level_check' && x.item.lesson)) && s.result !== 'right' && !self && x.item.step != null && (
+          <Link to={`/foundation/lessons/${a.kind === 'stop_level_check' ? x.item.lesson : a.place}?step=${x.item.step}`} className="t-footnote ml-auto inline-flex items-center gap-1 font-bold text-accent hover:underline">
             Back to step {x.item.step} <ArrowRight size={13} aria-hidden="true" />
           </Link>
         )}

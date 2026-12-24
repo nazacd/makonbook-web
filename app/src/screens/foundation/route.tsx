@@ -2,7 +2,7 @@ import { CalendarClock, ClipboardCheck, Lock, Trophy } from 'lucide-react';
 import { useNavigate } from 'react-router';
 
 import { describeError } from '@/api/errors';
-import { useStartAttempt, type CheckProgress, type FoundationMap, type FoundationTest, type FoundationUnit } from '@/api/foundation';
+import { useStartAttempt, type CheckProgress, type FoundationMap, type FoundationTest, type FoundationUnit, type LockReason } from '@/api/foundation';
 import { dueLong } from '@/components/assignments/format';
 import { Spinner } from '@/components/Button';
 import { LockedModal } from '@/components/shell/LockedModal';
@@ -13,7 +13,7 @@ import type { NodeState } from '@/screens/roadmap/JourneyMap';
 // (`FoundationStop`) share: a stop's state, why a lesson is locked, and a
 // checkpoint's or month test's row with Start.
 
-export type Lock = 'enrolled_only' | 'previous_lesson';
+export type Lock = LockReason;
 
 /** A stop is done when every lesson is, open while any lesson opens, else locked. */
 export function unitState(u: FoundationUnit): NodeState {
@@ -24,7 +24,18 @@ export function unitState(u: FoundationUnit): NodeState {
 /** A locked stop's reason: `enrolled_only` when a free account can't open any of it. */
 export function unitLock(u: FoundationUnit): Lock | null {
   if (unitState(u) !== 'locked') return null;
-  return u.lessons.every((l) => l.lock === 'enrolled_only') ? 'enrolled_only' : 'previous_lesson';
+  if (u.lessons.every((l) => l.lock === 'enrolled_only')) return 'enrolled_only';
+  return u.lessons.some((l) => l.lock === 'not_started') ? 'not_started' : 'previous_lesson';
+}
+
+/** Why it is locked, in a few words (a pill, a node's line). */
+export const lockWords = (lock: Lock | null | undefined) => (lock === 'enrolled_only' ? 'For SATMAKON students' : lock === 'not_started' ? 'Not started yet' : 'Locked');
+
+/** Why it is locked, in a sentence. */
+export function lockSentence(lock: Lock | null | undefined, what: 'lesson' | 'extra stop' = 'lesson'): string {
+  if (lock === 'enrolled_only') return 'Free accounts read the first lessons of the course. Enrol at SATMAKON to open every lesson.';
+  if (lock === 'not_started') return `Your teacher has not started this ${what} yet.`;
+  return 'Finish the lesson before to open this one.';
 }
 
 /** The month tests that come after this stop's lessons. */
@@ -32,13 +43,24 @@ export function testsAfter(course: FoundationMap, u: FoundationUnit): Foundation
   return course.tests.filter((t) => u.lessons.some((l) => l.id === t.after_lesson));
 }
 
-/** Why a lesson can't be opened: the free account's limit, or the lesson before. */
-export function LockNotice({ lock, onClose }: { lock: Lock; onClose: () => void }) {
+/**
+ * Why a lesson (or an extra stop) can't be opened: the free account's limit,
+ * the teacher hasn't started it (`not_started`: the group's flow, spec 42.3),
+ * or, without a group, the lesson before isn't done.
+ */
+export function LockNotice({ lock, onClose, what = 'lesson' }: { lock: Lock; onClose: () => void; what?: 'lesson' | 'extra stop' }) {
   if (lock === 'enrolled_only')
     return <LockedModal title="This lesson is locked" message="Free accounts read the first lessons of the course. Enrol at SATMAKON to open every lesson, with practice, level checks and tests." onClose={onClose} />;
+  if (lock === 'not_started')
+    return (
+      <Modal title="Not started yet" onClose={onClose} width={440}>
+        <p className="t-subhead text-ink">{lockSentence(lock, what)}</p>
+        <p className="t-subhead mt-2 text-ink-2">It opens when your class begins it. You can always go back to the lessons before.</p>
+      </Modal>
+    );
   return (
     <Modal title="Not open yet" onClose={onClose} width={440}>
-      <p className="t-subhead text-ink-2">Finish the lesson before, or wait for your class to reach it.</p>
+      <p className="t-subhead text-ink-2">{lockSentence(lock, what)}</p>
     </Modal>
   );
 }

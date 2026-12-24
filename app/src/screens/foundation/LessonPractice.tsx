@@ -1,10 +1,10 @@
-import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, NotebookPen, Plus, RotateCcw, Sparkles, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { BookOpenCheck, CalendarClock, CheckCircle2, ClipboardCheck, Dumbbell, Flame, History, NotebookPen, Plus, RotateCcw, Sparkles, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { useStartAttempt, type LessonDetail, type PracticeKind, type PracticeStatus } from '@/api/foundation';
+import { useStartAttempt, type LessonDetail, type LevelCheckProgress, type PracticeKind, type PracticeStatus } from '@/api/foundation';
 import { dueLong } from '@/components/assignments/format';
 import { Spinner } from '@/components/Button';
 import { Section } from '@/components/lesson/Parts';
@@ -21,7 +21,7 @@ import { useNow } from '@/lib/clock';
 
 type Row = { kind: PracticeKind; icon: LucideIcon; title: string; detail: string; n: number };
 
-export function LessonPractice({ d }: { d: LessonDetail }) {
+export function LessonPractice({ d, outside = false }: { d: LessonDetail; outside?: boolean }) {
   const p = d.lesson.practice;
   const pass = Math.round(p.level_check.pass * 100);
   const progress = d.progress;
@@ -55,7 +55,14 @@ export function LessonPractice({ d }: { d: LessonDetail }) {
 
   return (
     <Section icon={NotebookPen} eyebrow="Practice" title="Practise what you learnt">
-      {done ? (
+      {outside ? (
+        <div className="mb-4 flex items-start gap-3 rounded-control bg-info-tint px-4 py-3">
+          <History size={20} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />
+          <p className="t-subhead text-ink">
+            <b>Taught before the app.</b> Your class did this lesson before the app, so you owe nothing here. Practise as much as you like.
+          </p>
+        </div>
+      ) : done ? (
         <div className="mb-4 flex items-start gap-3 rounded-control bg-good-tint px-4 py-3">
           <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
           <p className="t-subhead text-ink">
@@ -91,75 +98,103 @@ export function LessonPractice({ d }: { d: LessonDetail }) {
         {rows.map((r) => {
           const st = status(r.kind);
           const isLevel = r.kind === 'level_check';
-          const pending = start.isPending && startedKind === r.kind;
-          const pill = isLevel
-            ? lc?.passed
-              ? { tone: 'good' as const, text: `Passed, best ${lc.best}%` }
-              : st?.status === 'in_progress'
-                ? { tone: 'primary' as const, text: 'Started' }
-                : lc?.best != null
-                  ? { tone: 'watch' as const, text: `Best ${lc.best}%, not passed yet` }
-                  : { tone: 'neutral' as const, text: 'Not started' }
-            : !st || st.status === 'new'
-              ? { tone: 'neutral' as const, text: 'Not started' }
-              : st.status === 'in_progress'
-                ? { tone: 'primary' as const, text: `${st.final} of ${st.total} done` }
-                : { tone: 'good' as const, text: st.correct != null ? `Done, ${st.correct} of ${st.total} right` : 'Done' };
           const overdue = r.kind === 'homework_core' && due && Date.parse(due) < now && !(core && core.final >= core.total);
           return (
-            <li key={r.kind} className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-control border border-line p-3.5">
-              <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${pill.tone === 'good' ? 'bg-good-tint text-good' : 'bg-surface-2 text-ink-2'}`}>
-                <r.icon size={18} aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1 basis-40">
-                <span className="t-headline block text-ink">{r.title}</span>
-                <span className="t-footnote block text-ink-2">{r.detail}</span>
-                {r.kind === 'homework_core' && due && (
-                  <span className={`t-footnote mt-0.5 flex items-center gap-1 ${overdue ? 'font-bold text-bad' : 'text-ink-2'}`}>
-                    <CalendarClock size={13} aria-hidden="true" /> Due {dueLong(due)}
-                    {overdue ? ', late' : ''}
-                  </span>
-                )}
-                {isLevel && lc && lc.tries > 0 && <span className="t-footnote block text-ink-3">{lc.tries === 1 ? '1 try' : `${lc.tries} tries`}</span>}
-              </span>
-              <span className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                <Pill tone={pill.tone}>{pill.text}</Pill>
-                {st?.status === 'done' && st.attempt_id && (
-                  <button type="button" onClick={() => open(st.attempt_id!)} className="t-subhead inline-flex h-9 items-center rounded-full px-3 font-bold text-accent hover:bg-accent-tint">
-                    {isLevel ? 'See the result' : 'See answers'}
-                  </button>
-                )}
-                {st?.status === 'in_progress' && st.attempt_id ? (
-                  <button type="button" onClick={() => open(st.attempt_id!)} className="lift inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13.5px] font-bold text-on-primary hover:bg-primary-hover">
-                    Continue
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => begin(r.kind)}
-                    disabled={start.isPending}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold disabled:opacity-60 ${st?.status === 'done' ? 'border border-line-strong bg-surface text-ink hover:bg-surface-2' : 'lift bg-primary text-on-primary hover:bg-primary-hover'}`}>
-                    {pending && <Spinner className="size-3.5" />}
-                    {st?.status === 'done' ? (
-                      <>
-                        <RotateCcw size={14} aria-hidden="true" /> {isLevel ? 'Try again' : 'Again'}
-                      </>
-                    ) : (
-                      'Start'
-                    )}
-                  </button>
-                )}
-              </span>
-              {startError && startedKind === r.kind && (
-                <p role="alert" className="t-footnote w-full rounded-control bg-watch-tint px-3 py-2 text-ink">
-                  {startError}
-                </p>
-              )}
-            </li>
+            <PracticeRow
+              key={r.kind}
+              icon={r.icon}
+              title={r.title}
+              detail={r.detail}
+              sub={
+                <>
+                  {r.kind === 'homework_core' && due && (
+                    <span className={`t-footnote mt-0.5 flex items-center gap-1 ${overdue ? 'font-bold text-bad' : 'text-ink-2'}`}>
+                      <CalendarClock size={13} aria-hidden="true" /> Due {dueLong(due)}
+                      {overdue ? ', late' : ''}
+                    </span>
+                  )}
+                </>
+              }
+              status={st}
+              level={isLevel ? lc : undefined}
+              pending={start.isPending && startedKind === r.kind}
+              disabled={start.isPending}
+              onOpen={open}
+              onBegin={() => begin(r.kind)}
+              error={startError && startedKind === r.kind ? startError : null}
+            />
           );
         })}
       </ul>
       <p className="t-footnote mt-3 text-ink-3">Warm-up, class work and homework are checked one by one: two tries for each exercise. The level check is marked when you hand it in; a wrong answer takes you back to its step.</p>
     </Section>
+  );
+}
+
+/**
+ * One practice in a list (a lesson's, an extra stop's): its icon, title and
+ * size, where the student stands (a pill), and Start, Continue, Again or
+ * See answers. A level check (`level`) says passed, its best and its tries.
+ */
+export function PracticeRow({ icon: Icon, title, detail, sub, status: st, level: lc, pending, disabled, onOpen, onBegin, error, locked = false }: { icon: LucideIcon; title: string; detail: string; sub?: ReactNode; status: PracticeStatus | undefined; level?: LevelCheckProgress; pending: boolean; disabled: boolean; onOpen: (attemptId: string) => void; onBegin: () => void; error?: string | null; locked?: boolean }) {
+  const isLevel = !!lc;
+  const pill = isLevel
+    ? lc.passed
+      ? { tone: 'good' as const, text: `Passed, best ${lc.best}%` }
+      : st?.status === 'in_progress'
+        ? { tone: 'primary' as const, text: 'Started' }
+        : lc.best != null
+          ? { tone: 'watch' as const, text: `Best ${lc.best}%, not passed yet` }
+          : { tone: 'neutral' as const, text: 'Not started' }
+    : !st || st.status === 'new'
+      ? { tone: 'neutral' as const, text: 'Not started' }
+      : st.status === 'in_progress'
+        ? { tone: 'primary' as const, text: `${st.final} of ${st.total} done` }
+        : { tone: 'good' as const, text: st.correct != null ? `Done, ${st.correct} of ${st.total} right` : 'Done' };
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-control border border-line p-3.5">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-[10px] ${pill.tone === 'good' ? 'bg-good-tint text-good' : 'bg-surface-2 text-ink-2'}`}>
+        <Icon size={18} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1 basis-40">
+        <span className="t-headline block text-ink">{title}</span>
+        <span className="t-footnote block text-ink-2">{detail}</span>
+        {sub}
+        {isLevel && lc.tries > 0 && <span className="t-footnote block text-ink-3">{lc.tries === 1 ? '1 try' : `${lc.tries} tries`}</span>}
+      </span>
+      <span className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+        <Pill tone={pill.tone}>{pill.text}</Pill>
+        {st?.status === 'done' && st.attempt_id && (
+          <button type="button" onClick={() => onOpen(st.attempt_id!)} className="t-subhead inline-flex h-9 items-center rounded-full px-3 font-bold text-accent hover:bg-accent-tint">
+            {isLevel ? 'See the result' : 'See answers'}
+          </button>
+        )}
+        {locked ? null : st?.status === 'in_progress' && st.attempt_id ? (
+          <button type="button" onClick={() => onOpen(st.attempt_id!)} className="lift inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13.5px] font-bold text-on-primary hover:bg-primary-hover">
+            Continue
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onBegin}
+            disabled={disabled}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-bold disabled:opacity-60 ${st?.status === 'done' ? 'border border-line-strong bg-surface text-ink hover:bg-surface-2' : 'lift bg-primary text-on-primary hover:bg-primary-hover'}`}>
+            {pending && <Spinner className="size-3.5" />}
+            {st?.status === 'done' ? (
+              <>
+                <RotateCcw size={14} aria-hidden="true" /> {isLevel ? 'Try again' : 'Again'}
+              </>
+            ) : (
+              'Start'
+            )}
+          </button>
+        )}
+      </span>
+      {error && (
+        <p role="alert" className="t-footnote w-full rounded-control bg-watch-tint px-3 py-2 text-ink">
+          {error}
+        </p>
+      )}
+    </li>
   );
 }

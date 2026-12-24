@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
-import { KIND_NAME, lessonsById, useFoundationMap, useFoundationStudent, type FoundationItem, type FoundationMap, type ItemState, type StudentWork as Work } from '@/api/foundation';
+import { isTestKind, KIND_NAME, lessonsById, stopTitle, useFoundationGroup, useFoundationMap, useFoundationStudent, type ExtraStop, type FoundationItem, type FoundationMap, type ItemState, type StudentWork as Work } from '@/api/foundation';
 import { fieldsOf, isSelfItem } from '@/components/lesson/AnswerInput';
 import { AnswerOf, Problem } from '@/components/lesson/Blocks';
 import { MathProvider, Rich, Tex } from '@/components/lesson/Math';
@@ -32,7 +32,11 @@ const RESULT: Record<string, { tone: 'good' | 'bad' | 'watch' | 'info' | 'neutra
   blank: { tone: 'neutral', text: 'No answer' },
 };
 
-function placeName(kind: string, place: string, map: FoundationMap | undefined): string {
+function placeName(kind: string, place: string, map: FoundationMap | undefined, stops: ExtraStop[] = []): string {
+  if (kind === 'stop_review' || kind === 'stop_fresh' || kind === 'stop_level_check') {
+    const x = stops.find((s) => s.id === place);
+    return `${KIND_NAME[kind]}, ${x ? stopTitle(x.number, x.lesson).toLowerCase() : 'an extra stop'}`;
+  }
   if (kind === 'checkpoint') {
     const u = map?.units.find((x) => x.id === place);
     return u ? `Stop ${u.number} checkpoint` : 'Stop checkpoint';
@@ -50,6 +54,9 @@ export function StudentWork() {
   const groupId = Number(id);
   const q = useFoundationStudent(groupId, Number(clientId));
   const map = useFoundationMap();
+  // The group's extra stops, to name the attempts at them.
+  const group = useFoundationGroup(groupId);
+  const stops = group.data?.extra_stops ?? [];
   const name = q.data ? normalCase(`${q.data.student.first_name} ${q.data.student.last_name}`) : 'Student';
   useTitle(`${name}: Foundation work`);
   const [tab, setTab] = useState<'attempts' | 'checks'>('attempts');
@@ -85,14 +92,14 @@ export function StudentWork() {
               ]}
             />
           </div>
-          {tab === 'attempts' ? <Attempts w={q.data} map={map.data} /> : <Checks w={q.data} map={map.data} />}
+          {tab === 'attempts' ? <Attempts w={q.data} map={map.data} stops={stops} /> : <Checks w={q.data} map={map.data} />}
         </MathProvider>
       )}
     </div>
   );
 }
 
-function Attempts({ w, map }: { w: Work; map: FoundationMap | undefined }) {
+function Attempts({ w, map, stops }: { w: Work; map: FoundationMap | undefined; stops: ExtraStop[] }) {
   if (w.attempts.length === 0) return <EmptyState icon={Eye} title="Nothing yet" message="The student hasn’t started any practice of this course." />;
   // Newest first.
   const list = [...w.attempts].reverse();
@@ -100,22 +107,22 @@ function Attempts({ w, map }: { w: Work; map: FoundationMap | undefined }) {
     <ul className="flex flex-col gap-2.5">
       {list.map((a) => (
         <li key={a.id}>
-          <AttemptCard a={a} w={w} map={map} />
+          <AttemptCard a={a} w={w} map={map} stops={stops} />
         </li>
       ))}
     </ul>
   );
 }
 
-function AttemptCard({ a, w, map }: { a: Attempt; w: Work; map: FoundationMap | undefined }) {
+function AttemptCard({ a, w, map, stops }: { a: Attempt; w: Work; map: FoundationMap | undefined; stops: ExtraStop[] }) {
   const [open, setOpen] = useState(false);
-  const test = a.kind === 'level_check' || a.kind === 'checkpoint' || a.kind === 'month_test';
+  const test = isTestKind(a.kind);
   const status = a.finished_at ? (a.percent != null ? `${a.correct} of ${a.total} right, ${a.percent}%` : 'Finished') : `${a.final} of ${a.items} done`;
   return (
     <article className="overflow-hidden rounded-card border border-line bg-surface">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left hover:bg-surface-2">
         <span className="min-w-0 flex-1 basis-56">
-          <span className="t-subhead block font-bold text-ink">{placeName(a.kind, a.place, map)}</span>
+          <span className="t-subhead block font-bold text-ink">{placeName(a.kind, a.place, map, stops)}</span>
           <span className="t-footnote block text-ink-2">
             Started {when(a.started_at)}
             {a.finished_at ? `, finished ${when(a.finished_at)}` : ', not finished'}

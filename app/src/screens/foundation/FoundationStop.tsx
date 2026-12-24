@@ -1,9 +1,9 @@
-import { ArrowLeft, CalendarClock, Check, ChevronRight, ClipboardCheck, Clock, Lock, MapPin, PlayCircle, Trophy, Users } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowLeft, CalendarClock, Check, ChevronRight, ClipboardCheck, Clock, Lock, MapPin, PlayCircle, RotateCcw, Trophy, Users } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { describeError } from '@/api/errors';
-import { isAbsent, lessonsById, plainText, useFoundationMap, type FoundationLessonEntry } from '@/api/foundation';
+import { isAbsent, lessonsById, plainText, stopTitle, useFoundationMap, type ExtraStopEntry, type FoundationLessonEntry } from '@/api/foundation';
 import { dueLong } from '@/components/assignments/format';
 import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
@@ -12,12 +12,13 @@ import { useTitle } from '@/lib/title';
 import { Flag } from '@/screens/roadmap/flags';
 import { Medallion } from '@/screens/roadmap/JourneyMap';
 
-import { checkpointDetail, LockNotice, TestRow, testDetail, testsAfter, unitState, type Lock as LockReason } from './route';
+import { checkpointDetail, LockNotice, lockSentence, lockWords, TestRow, testDetail, testsAfter, unitState, type Lock as LockReason } from './route';
 
 // "/foundation/stops/:unitId": a stop of the Foundation course, laid out like
 // a roadmap's stop (`RoadmapUnit`): its university, its three lessons on a
 // timeline (done, open or locked, with the level check and the homework),
-// then its checkpoint and, after a month's last stop, the month test.
+// then its checkpoint and, after a month's last stop, the month test. The
+// class's extra stops (spec 42.5) come right after the lesson they follow.
 // Teachers see every lesson open, each leading to the teacher's lesson.
 
 export function FoundationStop() {
@@ -26,7 +27,7 @@ export function FoundationStop() {
   const c = map.data;
   const unit = c?.units.find((u) => u.id === unitId);
   useTitle(unit ? plainText(unit.title) : 'Foundation Math');
-  const [locked, setLocked] = useState<LockReason | null>(null);
+  const [locked, setLocked] = useState<{ lock: LockReason; what: 'lesson' | 'extra stop' } | null>(null);
 
   if (map.isPending) return <Skeleton height={420} radius={16} />;
   if (map.isError) return <Notice tone={isAbsent(map.error) ? 'info' : 'error'} message={isAbsent(map.error) ? 'This course isn’t open yet. It will appear here when it is.' : describeError(map.error)} />;
@@ -82,7 +83,12 @@ export function FoundationStop() {
 
       <ol className="relative mt-3.5 flex flex-col gap-3 pl-6 before:absolute before:bottom-6 before:left-[11px] before:top-6 before:w-0.5 before:bg-line">
         {unit.lessons.map((l) => (
-          <LessonCard key={l.id} lesson={l} teacher={teacher} classHere={c.group_lesson === l.number} onLocked={setLocked} />
+          <Fragment key={l.id}>
+            <LessonCard lesson={l} teacher={teacher} classHere={l.group_state === 'learning'} onLocked={(lock) => setLocked({ lock, what: 'lesson' })} />
+            {(l.extra_stops ?? []).map((x) => (
+              <ExtraStopCard key={x.id} stop={x} lesson={l} onLocked={(lock) => setLocked({ lock, what: 'extra stop' })} />
+            ))}
+          </Fragment>
         ))}
         <TimelineItem icon={<ClipboardCheck size={12} aria-hidden="true" />} tone={unit.checkpoint.progress?.passed ? 'done' : 'test'}>
           <TestRow kind="checkpoint" place={unit.id} title="Stop checkpoint" detail={checkpointDetail(unit)} progress={unit.checkpoint.progress} after={lastLesson?.number} />
@@ -93,7 +99,7 @@ export function FoundationStop() {
           </TimelineItem>
         ))}
       </ol>
-      {locked && <LockNotice lock={locked} onClose={() => setLocked(null)} />}
+      {locked && <LockNotice lock={locked.lock} what={locked.what} onClose={() => setLocked(null)} />}
     </div>
   );
 }
@@ -115,7 +121,7 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
   const done = l.state === 'done';
   const p = l.progress;
   const icon = done ? <Check size={13} strokeWidth={3} /> : locked ? <Lock size={11} /> : <PlayCircle size={13} />;
-  const why = () => onLocked(l.lock === 'enrolled_only' ? 'enrolled_only' : 'previous_lesson');
+  const why = () => onLocked(l.lock ?? 'previous_lesson');
   const body = (
     <>
       <span className={`absolute -left-6 top-5 flex size-6 items-center justify-center rounded-full border-2 border-brand ${done ? 'bg-good text-white' : locked ? 'bg-line-strong text-ink-2' : 'bg-primary text-on-primary'}`} aria-hidden="true">
@@ -132,7 +138,7 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
               <Users size={11} aria-hidden="true" /> Your class
             </Pill>
           )}
-          {teacher ? null : done ? <Pill tone="good">Done</Pill> : locked ? <Pill tone="neutral">{l.lock === 'enrolled_only' ? 'For SATMAKON students' : 'Locked'}</Pill> : <Pill tone="primary">{p && (p.level_check.best != null || p.homework_core.final > 0) ? 'In progress' : 'Open'}</Pill>}
+          {teacher ? null : l.taught_outside && !(p?.level_check.passed && p.homework_core.final >= p.homework_core.total) ? <Pill tone="info">Taught before the app</Pill> : done ? <Pill tone="good">Done</Pill> : locked ? <Pill tone="neutral">{lockWords(l.lock)}</Pill> : <Pill tone="primary">{p && (p.level_check.best != null || p.homework_core.final > 0) ? 'In progress' : 'Open'}</Pill>}
         </span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-ink-2">
@@ -169,7 +175,7 @@ function LessonCard({ lesson: l, teacher, classHere, onLocked }: { lesson: Found
         <div
           role="button"
           tabIndex={0}
-          aria-label={`Lesson ${l.number}: ${plainText(l.title)}. ${l.lock === 'enrolled_only' ? 'For SATMAKON students' : 'Locked until the lesson before is done'}`}
+          aria-label={`Lesson ${l.number}: ${plainText(l.title)}. ${lockSentence(l.lock)}`}
           onClick={why}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -198,5 +204,60 @@ function Dots({ label, done, total, extra }: { label: string; done: number; tota
       ))}
       {extra && <span className="text-ink-3">{extra}</span>}
     </span>
+  );
+}
+
+/** An extra stop of the class after its lesson: a revision stop, open when the teacher starts it (or marks the lesson before it done). */
+function ExtraStopCard({ stop: x, lesson: l, onLocked }: { stop: ExtraStopEntry; lesson: FoundationLessonEntry; onLocked: (lock: LockReason) => void }) {
+  const locked = x.state === 'locked';
+  const done = x.state === 'done';
+  const lc = x.progress?.level_check;
+  const why = () => onLocked(x.lock ?? 'not_started');
+  const body = (
+    <>
+      <span className={`absolute -left-9 top-4 flex size-6 items-center justify-center rounded-full border-2 border-brand ${done ? 'bg-good text-white' : locked ? 'bg-line-strong text-ink-2' : 'bg-teal text-surface'}`} aria-hidden="true">
+        {done ? <Check size={13} strokeWidth={3} /> : locked ? <Lock size={11} /> : <RotateCcw size={12} strokeWidth={2.6} />}
+      </span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0">
+          <p className="t-micro text-teal">Extra stop</p>
+          <p className={`t-subhead mt-0.5 font-bold ${locked ? 'text-ink-2' : 'text-ink'}`}>{stopTitle(x.number, l.number)}</p>
+        </div>
+        <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {x.group_state === 'learning' && (
+            <Pill tone="info">
+              <Users size={11} aria-hidden="true" /> Your class
+            </Pill>
+          )}
+          {done ? <Pill tone="good">Done</Pill> : locked ? <Pill tone="neutral">{lockWords(x.lock)}</Pill> : lc?.best != null ? <Pill tone="watch">Level check best {lc.best}%</Pill> : <Pill tone="primary">Open</Pill>}
+          {!locked && <ChevronRight size={15} className="text-accent" aria-hidden="true" />}
+        </span>
+      </div>
+      <p className="t-footnote mt-1.5 text-ink-2">Revision of lesson {l.number}: the exercises your class found hardest, a fresh set and a new level check.</p>
+    </>
+  );
+  return (
+    <li className="relative">
+      {locked ? (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`${stopTitle(x.number, l.number)}. ${lockSentence(x.lock ?? 'not_started', 'extra stop')}`}
+          onClick={why}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              why();
+            }
+          }}
+          className="relative ml-3 cursor-pointer rounded-card border border-dashed border-teal/50 bg-surface p-3.5 opacity-75 transition-opacity hover:opacity-95">
+          {body}
+        </div>
+      ) : (
+        <Link to={`/foundation/extra-stops/${x.id}`} className="relative ml-3 block rounded-card border border-teal/40 bg-surface p-3.5 transition-colors hover:bg-surface-2">
+          {body}
+        </Link>
+      )}
+    </li>
   );
 }

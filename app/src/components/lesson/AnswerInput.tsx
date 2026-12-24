@@ -14,8 +14,10 @@ import { Tex } from './Math';
 // "No solution", "All real numbers" or "Infinitely many" as buttons, a short
 // help line, and a live preview under each field of how the server reads it.
 // The browser never marks: Check goes to the server. A sign is chosen from
-// three buttons, yes or no from two; a `self` part has no field at all (the
-// student compares with the answer and says whether they got it).
+// three buttons, yes or no from two, a multiple choice letter (`mcq`, spec
+// 42.2) from the exercise's choices; a grid-in is one number; a `self` part
+// has no field at all (the student compares with the answer and says
+// whether they got it).
 
 /** The fields of an exercise; none for an old course without them. */
 export const fieldsOf = (it: FoundationItem | undefined): InputPart[] => it?.input?.parts ?? [];
@@ -52,7 +54,7 @@ const K = {
   minus: { label: '−', text: '-', name: 'Minus' },
 } satisfies Record<string, Key>;
 
-const KEYS: Record<Exclude<InputKind, 'sign' | 'yesno' | 'self'>, Key[]> = {
+const KEYS: Record<Exclude<InputKind, 'sign' | 'yesno' | 'self' | 'mcq'>, Key[]> = {
   number: [K.minus, K.frac, K.root, K.pow, K.open, K.close],
   expression: [K.pow, K.root, K.frac, K.open, K.close, K.minus],
   solutions: [K.semi, K.pm, K.root, K.frac, K.pow, K.open, K.close, K.eq],
@@ -61,6 +63,7 @@ const KEYS: Record<Exclude<InputKind, 'sign' | 'yesno' | 'self'>, Key[]> = {
   values: [K.semi, K.pm, K.minus, K.frac, K.root, K.lt, K.gt, K.le, K.ge, K.ne],
   line: [K.eq, K.minus, K.frac, K.open, K.close, K.pow],
   points: [K.open, K.close, K.semi, K.minus, K.frac, K.root],
+  grid_in: [K.minus, K.frac],
 };
 
 /** The words a kind takes, typed by a button. */
@@ -83,6 +86,8 @@ const KIND_HELP: Record<InputKind, string> = {
   sign: 'Choose <, > or =.',
   yesno: 'Choose yes or no.',
   self: '',
+  mcq: 'Choose one answer.',
+  grid_in: 'One number: a whole number, a decimal like 3.5, or a fraction like 7/2.',
 };
 
 const FORM_HELP: Partial<Record<AnswerForm, string>> = {
@@ -111,8 +116,11 @@ export function AnswerInput({
   disabled = false,
   name = 'Your answer',
   autoFocus = false,
+  choices,
 }: {
   parts: InputPart[];
+  /** A multiple choice exercise's options: one button per letter. */
+  choices?: { letter: string }[];
   form?: AnswerForm;
   value: string[];
   onChange: (value: string[]) => void;
@@ -127,31 +135,33 @@ export function AnswerInput({
     <div className="flex min-w-0 flex-col gap-3">
       {parts.map((p, i) =>
         p.kind === 'self' ? null : (
-          <Field key={i} part={p} first={i === 0} form={form} value={value[i] ?? ''} onChange={(v) => set(i, v)} onEnter={onEnter} disabled={disabled} name={parts.length > 1 ? `${name}, ${p.label ?? `part ${i + 1}`}` : name} showLabel={parts.length > 1} autoFocus={autoFocus && i === 0} />
+          <Field key={i} part={p} letters={(choices ?? []).map((c) => c.letter)} first={i === 0} form={form} value={value[i] ?? ''} onChange={(v) => set(i, v)} onEnter={onEnter} disabled={disabled} name={parts.length > 1 ? `${name}, ${p.label ?? `part ${i + 1}`}` : name} showLabel={parts.length > 1} autoFocus={autoFocus && i === 0} />
         ),
       )}
     </div>
   );
 }
 
-function Field({ part, first, form, value, onChange, onEnter, disabled, name, showLabel, autoFocus }: { part: InputPart; first: boolean; form?: AnswerForm; value: string; onChange: (v: string) => void; onEnter?: () => void; disabled: boolean; name: string; showLabel: boolean; autoFocus: boolean }) {
+function Field({ part, letters, first, form, value, onChange, onEnter, disabled, name, showLabel, autoFocus }: { part: InputPart; letters: string[]; first: boolean; form?: AnswerForm; value: string; onChange: (v: string) => void; onEnter?: () => void; disabled: boolean; name: string; showLabel: boolean; autoFocus: boolean }) {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
   const help = helpOf(part.kind, form, first);
   const label = showLabel ? (part.label ?? 'Answer') : null;
 
-  if (part.kind === 'sign' || part.kind === 'yesno') {
+  if (part.kind === 'sign' || part.kind === 'yesno' || part.kind === 'mcq') {
     const options =
-      part.kind === 'sign'
-        ? [
-            ['<', '<'],
-            ['>', '>'],
-            ['=', '='],
-          ]
-        : [
-            ['yes', 'Yes'],
-            ['no', 'No'],
-          ];
+      part.kind === 'mcq'
+        ? (letters.length ? letters : ['A', 'B', 'C', 'D']).map((l) => [l, l])
+        : part.kind === 'sign'
+          ? [
+              ['<', '<'],
+              ['>', '>'],
+              ['=', '='],
+            ]
+          : [
+              ['yes', 'Yes'],
+              ['no', 'No'],
+            ];
     return (
       <div className="flex flex-col gap-1.5">
         {label && <p className="t-footnote font-bold text-ink-2">{label}</p>}
@@ -177,7 +187,7 @@ function Field({ part, first, form, value, onChange, onEnter, disabled, name, sh
     );
   }
 
-  const keys: Key[] = [...(part.kind === 'self' ? [] : KEYS[part.kind]), ...(part.vars ?? []).filter((v) => v.length <= 3).map((v) => ({ label: v, text: v, name: `The letter ${v}` }))];
+  const keys: Key[] = [...(KEYS[part.kind as keyof typeof KEYS] ?? []), ...(part.vars ?? []).filter((v) => v.length <= 3).map((v) => ({ label: v, text: v, name: `The letter ${v}` }))];
   const words = WORDS[part.kind] ?? [];
 
   const insert = (k: Key) => {
