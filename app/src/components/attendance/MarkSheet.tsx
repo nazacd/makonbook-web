@@ -27,6 +27,8 @@ type MarkSheetProps = {
 // A dialog for correcting one student's mark. The current mark is the
 // highlighted row with a filled radio dot.
 export function MarkSheet({ mark, busy, error, onChoose, onClose }: MarkSheetProps) {
+  // Absent only because attendance was finished: choosing Absent confirms it.
+  const byClosing = mark.state === 'absent' && mark.source === 'auto';
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose}>
       <div role="dialog" aria-label={`Change the mark of ${normalCase(`${mark.first_name} ${mark.last_name}`)}`} className="flex w-full max-w-md flex-col gap-4 rounded-t-panel bg-surface px-5 pb-6 pt-3 sm:rounded-panel" onClick={(e) => e.stopPropagation()}>
@@ -35,7 +37,7 @@ export function MarkSheet({ mark, busy, error, onChoose, onClose }: MarkSheetPro
           <Avatar kind="student" firstName={mark.first_name} lastName={mark.last_name} id={mark.client_id} />
           <div className="min-w-0 flex-1">
             <p className="t-title3 truncate text-ink">{normalCase(`${mark.first_name} ${mark.last_name}`)}</p>
-            <p className="t-footnote text-ink-3">{MARK_LABEL[mark.state]}</p>
+            <p className="t-footnote text-ink-3">{byClosing ? 'Absent, because not marked before finishing. Choose Absent to confirm it.' : MARK_LABEL[mark.state]}</p>
           </div>
         </div>
         <div role="radiogroup" className="-mx-3 flex flex-col gap-0.5">
@@ -48,7 +50,7 @@ export function MarkSheet({ mark, busy, error, onChoose, onClose }: MarkSheetPro
                 role="radio"
                 aria-checked={current}
                 disabled={busy}
-                onClick={() => (current ? onClose() : onChoose(state))}
+                onClick={() => (current && !byClosing ? onClose() : onChoose(state))}
                 className={`flex min-h-14 items-center gap-3 rounded-[12px] px-3 text-left ${current ? 'bg-surface-2' : 'active:bg-line'}`}>
                 {icon && tone ? <Icon as={icon} size={20} className={tone} /> : <span className="w-5" />}
                 <span className={`t-body flex-1 text-ink ${current ? 'font-semibold' : ''}`}>{MARK_LABEL[state]}</span>
