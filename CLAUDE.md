@@ -597,9 +597,12 @@ with its final).
 Support lessons (spec §36; `api/support.ts`, sidebar Support lessons,
 `/support`; `screens/Support` splits by kind): extra help from a support
 teacher of the student's branch. HolliHop has no mark for support teachers,
-so the office chooses them among the synced teachers in the admin panel
-(Support teachers, each for one branch; a branch admin only for their own
-branches), with the topics (global) and the lessons. Students (enrolled
+so the office chooses them among the synced teachers in the admin panel, or
+makes the account of one HolliHop has no card for (spec 36.6: a teacher with
+an id below zero, no groups, `me.arena` false; when HolliHop gets their card
+the id changes under the same session, so never keep more than comforts
+under it) (Support teachers, each for one branch; a branch admin only for
+their own branches), with the topics (global) and the lessons. Students (enrolled
 only): their requests (open ones with the time, room or link once planned,
 Cancel my place or Take back the request until the notice the API gives;
 before, with who cancelled and why, and Rate it in stars with a word),
@@ -621,8 +624,15 @@ only shows them. Times are school time (`fromSchool`, `schoolWhen` in
 `components/support/parts`). Notifications of kind `support` link here.
 The mock is `mock/support.cjs` (the API's topics, which its migration
 brings from the old MakonBook; demo.teacher is an English support
-teacher of Novza; demo.student has a lesson booked, a request waiting and
-one to rate).
+teacher of Novza, demo.support one whose account the office made; `POST
+/v1/mock/join` joins the latter with a HolliHop card; demo.student has a
+lesson booked, a request waiting and one to rate).
+
+A teacher without groups (`noGroups` in `AppShell`): the pages that only work
+on groups (Assignments, Groups, Rating, Mock tests) leave the menu, the
+search and the phone's tabs, where Support lessons comes forward; their
+addresses still open. Today shows the way to the support lessons and where
+homework is marked (`SupportWork`) when a support teacher has no group.
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
@@ -630,7 +640,8 @@ the Customise menu in the header, a tick per widget, kept in this browser as
 are named in one row at the bottom to bring back). No dragging, no editor.
 
 The Arena (spec §32; `api/arena.ts`; sidebar Arena, `/arena/*`,
-`screens/arena/`): live 1-on-1 duels on approved multiple-choice bank
+`screens/arena/`; an account with `me.arena` false has no link to it and
+`RequireArena` answers its addresses, `hasArena`): live 1-on-1 duels on approved multiple-choice bank
 questions, SatTashkent's Duels built into the app. It has **its own frame and
 look** (`ArenaShell`: a top bar with the way back to SATMAKON, its own theme
 switch kept per device as `mb.arena.theme`, dark unless set to light, and

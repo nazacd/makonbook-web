@@ -1,10 +1,13 @@
-import { CalendarX, ChevronLeft, ChevronRight, DoorOpen, Users, type LucideIcon } from 'lucide-react';
+import { CalendarX, ChevronLeft, ChevronRight, DoorOpen, LifeBuoy, Smartphone, Users, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useOpenSession, useTeacherLessons, type TeacherLesson } from '@/api/attendance';
 import { describeError } from '@/api/errors';
 import { useFoundationToday, type Position } from '@/api/foundation';
+import { useHomeworkMarking } from '@/api/homework';
+import { useMe } from '@/api/queries';
+import { usePlanner } from '@/api/support';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { Notice } from '@/components/Notice';
@@ -50,6 +53,9 @@ export function TeacherToday() {
   const lessons = useTeacherLessons(date, offset === 0);
   const open = useOpenSession();
   const relative = relativeDay(offset);
+  const me = useMe().data;
+  // A support teacher without groups never has a lesson here: their work is on another page.
+  const supportOnly = !!me?.support && me.groups.length === 0;
   // Foundation groups with a lesson today, and where their lesson flow is (spec 42.3). Nothing while the course is off.
   const foundation = useFoundationToday(offset === 0);
   const positions = new Map<number, Position>(offset === 0 && foundation.isSuccess ? foundation.data.groups.map((g) => [g.group.id, g.position]) : []);
@@ -98,6 +104,8 @@ export function TeacherToday() {
         </div>
       ) : lessons.isError ? (
         <ErrorState title="Couldn’t load your lessons" message={describeError(lessons.error)} onRetry={() => void lessons.refetch()} retrying={lessons.isFetching} />
+      ) : list.length === 0 && supportOnly ? (
+        <SupportWork />
       ) : list.length === 0 ? (
         <EmptyState icon={CalendarX} title="No lessons" message="Nothing on your HolliHop schedule for this day." />
       ) : (
@@ -117,6 +125,40 @@ export function TeacherToday() {
             </li>
           ))}
         </ol>
+      )}
+    </div>
+  );
+}
+
+/** The way to a support teacher's work, for one without groups of their own. */
+function SupportWork() {
+  const planner = usePlanner().data;
+  const marking = useHomeworkMarking();
+  const waiting = (planner?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
+  const planned = planner?.sessions.length ?? 0;
+  const count = [waiting > 0 && `${waiting} ${waiting === 1 ? 'request' : 'requests'} waiting for a time`, planned > 0 && `${planned} ${planned === 1 ? 'session' : 'sessions'} planned`].filter(Boolean).join(', ');
+  return (
+    <div className="flex flex-col gap-3">
+      <Link to="/support" className="flex items-center gap-3.5 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-2">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-accent-tint text-accent">
+          <LifeBuoy size={20} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="t-headline block text-ink">Support lessons</span>
+          <span className="t-footnote block text-ink-2">{count || 'Your students’ requests, and the sessions you plan for them'}</span>
+        </span>
+        <ChevronRight size={17} className="shrink-0 text-ink-3" aria-hidden="true" />
+      </Link>
+      {marking && (
+        <div className="flex items-center gap-3.5 rounded-card border border-line bg-surface p-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-surface-2 text-ink-2">
+            <Smartphone size={20} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-headline block text-ink">Homework checks</span>
+            <span className="t-footnote block text-ink-2">You mark students’ homework in the SATMAKON phone app, not here.</span>
+          </span>
+        </div>
       )}
     </div>
   );

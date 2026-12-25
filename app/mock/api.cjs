@@ -1,8 +1,12 @@
 // A fictional MakonBook API for working on the app without the real one
 // (`npm run dev:mock -w app`, then `VITE_API_URL=http://127.0.0.1:8081 npm run dev -w app`).
 // Shaped by api/openapi.yaml; fictional people and groups only, nothing from
-// the school. Sign in as demo.student, demo.teacher or temp.student (the
-// temporary-password flow) with the password MB_DEMO_PASSWORD, default demo-pass.
+// the school. Sign in as demo.student, demo.teacher, demo.support (a support
+// teacher whose account the office made: an id below zero, no groups, no
+// Arena) or temp.student (the temporary-password flow) with the password
+// MB_DEMO_PASSWORD, default demo-pass. POST /v1/mock/join plays the sync
+// joining demo.support with their HolliHop card ({"groups": true}: with a
+// group of their own): another id, the same session.
 // The Foundation course is made up (mock/foundation.cjs); MOCK_FOUNDATION_PACKAGE=<file>
 // serves a real course package from outside the repo instead.
 const http = require('http');
@@ -21,6 +25,7 @@ const people = {
       { id: 502, name: 'MS NODIRA PRE SAT ENGLISH 14:00 MWF', discipline: 'PRE SAT ENGLISH', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['mon', 'wed', 'fri'], '14:00', '15:30', '7', ['NODIRA ALIYEVA'])] },
       { id: 504, name: 'MS NODIRA IV ALI VALIYEV 12:00 TT', discipline: 'PRE SAT ENGLISH', learning_type: 'INDIVIDUAL', office: 'NOVZA', session: null, schedule: [sched(['tue', 'thu'], '12:00', '13:00', '4', ['NODIRA ALIYEVA'])] },
       { id: 505, name: 'MS NODIRA DEMO OPEN ALL DAY', discipline: 'SAT PRACTICE', learning_type: 'GROUP', office: 'NOVZA', session: null, schedule: [sched(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], '00:00', '23:59', '1', ['NODIRA ALIYEVA'])] }] },
+  'demo.support': { kind: 'teacher', id: -1500001, first_name: 'Malika', last_name: 'Ergasheva', username: 'demo.support', must_change_password: false, arena: false, groups: [] },
 };
 const tokens = new Map();
 // Accounts (fictional): every existing person is enrolled with the shared
@@ -28,7 +33,7 @@ const tokens = new Map();
 // codes are always 123456 here. Google sign-in skips Google and comes back
 // with a made-up account (/v1/auth/google/start?as=name&email=…); Telegram's
 // page is a small form at /v1/auth/telegram/mock (Telegram id, name, phone).
-for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: true, has_password: true, email: null, login });
+for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: login === 'demo.support' ? '+998901110085' : p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: true, has_password: true, email: null, login });
 const passwords = new Map(); // login -> own password (sign-ups, resets)
 const codes = new Map(); // phone:purpose -> { code, at }
 // Names people type go through the automatic check (spec 33; mock/moderation.cjs).
@@ -398,6 +403,7 @@ http.createServer(async (req, res) => {
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
   if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
+  if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
   const login = tokens.get(auth); const me = login && people[login];
   if (!me) return err(res, 401, 'unauthorized', 'session ended');
   if (url === '/v1/auth/logout') { tokens.delete(auth); return json(res, 204); }
@@ -627,7 +633,7 @@ http.createServer(async (req, res) => {
     return json(res, 200, { received: (body.reviews || []).length, added });
   }
   if (url === '/v1/me/vocab/reviews') { const after = Number(new URL(req.url, 'http://x').searchParams.get('after') || 0); const mine = (reviews.get(login) || []).filter((r) => r.seq > after); return json(res, 200, { reviews: mine.slice(0, 1000), next: mine.length > 1000 ? mine[999].seq : null }); }
-  if (url === '/v1/teacher/lessons') { if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher'); const date = new URL(req.url, 'http://x').searchParams.get('date') || today(); return json(res, 200, { date, lessons: lessonsFor(date) }); }
+  if (url === '/v1/teacher/lessons') { if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher'); const date = new URL(req.url, 'http://x').searchParams.get('date') || today(); return json(res, 200, { date, lessons: lessonsFor(date).filter((l) => me.groups.some((g) => g.id === l.group_id)) }); }
   if (url === '/v1/attendance/sessions' && req.method === 'POST') {
     if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher');
     const date = body.date || today(); const lesson = lessonsFor(date).find((l) => l.group_id === body.group_id);

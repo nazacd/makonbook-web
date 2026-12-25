@@ -29,6 +29,9 @@ export function useAppConfig() {
 /** Signed up on the web without a phone number yet: everything is locked until it's proven. */
 export const needsPhone = (me: Profile | undefined) => !!me && me.kind === 'student' && me.status === 'registered' && !me.phone;
 
+/** The Arena is closed to support teachers whose account the office made (spec 36.6). An API that doesn't say has it for everyone. */
+export const hasArena = (me: Profile | undefined) => me?.arena !== false;
+
 // --- Email ---
 
 export function sendEmailCode(email: string) {
