@@ -69,6 +69,7 @@ const Roadmaps = page(() => import('@/screens/roadmap/Roadmaps'), 'Roadmaps');
 const Onboarding = page(() => import('@/screens/roadmap/Onboarding'), 'Onboarding');
 const DreamUniversity = page(() => import('@/screens/DreamUniversity'), 'DreamUniversity');
 const Library = page(() => import('@/screens/Library'), 'Library');
+const HomeworkSet = page(() => import('@/screens/teacher/HomeworkSet'), 'HomeworkSetPage');
 const LibraryReader = page(() => import('@/screens/LibraryReader'), 'LibraryReader');
 const RoadmapMap = page(() => import('@/screens/roadmap/RoadmapMap'), 'RoadmapMap');
 const RoadmapUnit = page(() => import('@/screens/roadmap/RoadmapUnit'), 'RoadmapUnit');
@@ -150,6 +151,7 @@ export function App() {
                   <Route path="/onboarding" element={<Onboarding />} />
                   <Route path="/dream" element={<DreamUniversity />} />
                   <Route path="/library/:id" element={<LibraryReader />} />
+                  <Route path="/homework/sets/:id" element={<HomeworkSet />} />
                   <Route path="/assessments/:id" element={<AssessmentRun />} />
                   <Route path="/foundation/attempts/:id" element={<FoundationRun />} />
                   <Route path="/practice/run/:code" element={<PracticeRun />} />
