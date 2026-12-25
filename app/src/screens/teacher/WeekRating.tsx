@@ -2,9 +2,8 @@ import { ArrowLeft, ArrowRight, CalendarOff, Check, ChevronLeft, ChevronRight, C
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 
-import type { NotCounted, RatingWeek, Suggestion, WeekSheet, WeekState, WeekStudent } from '@/api/coming';
 import { describeError } from '@/api/errors';
-import { CRITERIA, points, useRatingWeek, useRemoveWeek, useWeekAnswer, useWeekSheet, weekSpan, type Criterion } from '@/api/rating';
+import { CRITERIA, points, useRatingWeek, useRemoveWeek, useWeekAnswer, useWeekSheet, weekSpan, type Criterion, type NotCounted, type RatingWeek, type Suggestion, type WeekSheet, type WeekState, type WeekStudent } from '@/api/rating';
 import { Notice } from '@/components/Notice';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { Pill, Progress } from '@/components/ui';
@@ -133,7 +132,7 @@ function Overview({ d, onWeek, onGroup, onLesson }: { d: RatingWeek; onWeek: (we
                 </span>
               </span>
               {g.missing > 0 ? (
-                <Pill tone={g.state === 'closed' ? 'bad' : 'watch'}>{g.missing} left</Pill>
+                <Pill tone={g.state !== 'closed' ? 'watch' : g.pays === false ? 'neutral' : 'bad'}>{g.missing} left</Pill>
               ) : g.due > 0 ? (
                 <Pill tone="good">
                   <Check size={13} strokeWidth={3} aria-hidden="true" /> Done

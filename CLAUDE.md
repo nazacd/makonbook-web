@@ -540,8 +540,8 @@ A confirmed row goes to `lib/rating/queue` at once: one request at a time,
 what finds no connection waits there with `saved_at` and is sent later from
 any page, and an `older` or `refused` answer shows in the row. "Rate one
 lesson" is a small link to the lesson's sheet. The student's page then shows
-"Week by week" (`weeks`, out of 5). The types and calls the generated schema
-doesn't have yet are in `api/coming.ts` only. The mock:
+"Week by week" (`weeks`, out of 5). Only the main teacher pays for a missed
+week (`pays` false: not theirs, so nothing about a fine). The mock:
 `MOCK_WEEKLY=on|off|old|late|holiday`, also by `/v1/mock/switch`.
 
 The rating's operations (spec §29.6 to §29.11; the office's side is the

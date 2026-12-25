@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { formatDate } from '@/lib/schedule';
 
 import { ApiError, api, call, type Schemas } from './client';
-import { comingCall, type OfWeek, type RatingWeek, type Rules, type StudentWeek, type WeekSaved, type WeekSheet, type WeekInput } from './coming';
+import type { paths } from './schema';
 
 // The teachers' rating (spec 29): teachers rate each lesson on five things;
 // a month of ratings gives every student a figure and, with enough of them,
@@ -14,8 +14,8 @@ import { comingCall, type OfWeek, type RatingWeek, type Rules, type StudentWeek,
 // switched on), on their own day; what was due and not given is a fine, which
 // the teacher sees here and the office decides in the admin panel.
 
-export type MyRating = Omit<Schemas['MyRating'], 'rules' | 'history'> & { rules: Rules; history: (Schemas['MyRating']['history'][number] & OfWeek)[]; weeks?: StudentWeek[] };
-export type RatingRules = Rules;
+export type MyRating = Schemas['MyRating'];
+export type RatingRules = Schemas['RatingRules'];
 export type RatingScores = Schemas['RatingScores'];
 export type RatingBoardRow = Schemas['RatingBoardRow'];
 export type RatingGroup = Schemas['RatingGroup'];
@@ -23,9 +23,19 @@ export type RatingEntry = MyRating['history'][number];
 export type RatingSheet = Schemas['RatingSheet'];
 export type SheetStudent = RatingSheet['students'][number];
 export type TermGrade = Schemas['TermGrade'];
-type MissedAnswer = Awaited<ReturnType<typeof fetchMissed>>;
-export type MissedRating = MissedAnswer['items'][number] & OfWeek;
-export type MissedRatings = Omit<MissedAnswer, 'items' | 'rules'> & { items: MissedRating[]; rules: Rules };
+export type MissedRatings = Awaited<ReturnType<typeof fetchMissed>>;
+export type MissedRating = MissedRatings['items'][number];
+// Weekly ratings. An API that is live already may send none of it: `weeks`, a rule's `weekly_from` and an item's `week` are then missing.
+export type StudentWeek = Schemas['WeekGrade'];
+export type RatingWeek = Schemas['TeacherRatingWeek'];
+export type WeekSheet = Schemas['WeekRatingSheet'];
+export type WeekStudent = WeekSheet['students'][number];
+export type WeekState = Schemas['WeekState'];
+export type NotCounted = Schemas['WeekNotCounted'];
+export type Suggestion = NonNullable<Schemas['RatingSuggestion']>;
+export type WeekSaved = Schemas['WeekRatingsSaved'];
+type WeekBody = NonNullable<paths['/v1/teacher/groups/{id}/week-ratings/{week}']['put']['requestBody']>['content']['application/json'];
+export type WeekInput = WeekBody['ratings'][number];
 
 export type Criterion = keyof RatingScores;
 /** The five things, in the order they are shown, with what each is about. */
@@ -127,7 +137,7 @@ export function useRatingWeek(week: string | null) {
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<RatingWeek | { on: false }> => {
       try {
-        return await comingCall<RatingWeek>('GET', '/v1/teacher/rating/week', { params: { query: week ? { week } : {} } });
+        return await call(api.GET('/v1/teacher/rating/week', { params: { query: week ? { week } : {} } }));
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) return { on: false };
         throw e;
@@ -139,12 +149,12 @@ export function useRatingWeek(week: string | null) {
 export function useWeekSheet(group: number, week: string) {
   return useQuery({
     queryKey: weekSheetKey(group, week),
-    queryFn: () => comingCall<WeekSheet>('GET', '/v1/teacher/groups/{id}/week-ratings', { params: { path: { id: group }, query: { week } } }),
+    queryFn: () => call(api.GET('/v1/teacher/groups/{id}/week-ratings', { params: { path: { id: group }, query: { week } } })),
   });
 }
 
 export const saveWeek = (group: number, week: string, ratings: WeekInput[]) =>
-  comingCall<WeekSaved>('PUT', '/v1/teacher/groups/{id}/week-ratings/{week}', { params: { path: { id: group, week } }, body: { sent_at: new Date().toISOString(), ratings } });
+  call(api.PUT('/v1/teacher/groups/{id}/week-ratings/{week}', { params: { path: { id: group, week } }, body: { sent_at: new Date().toISOString(), ratings } }));
 
 /** Puts a save's answer on the group's sheet, and has the week counted again. */
 export function useWeekAnswer() {
@@ -175,7 +185,7 @@ export function useWeekAnswer() {
 export function useRemoveWeek(group: number, week: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (client_id: number) => comingCall<void>('DELETE', '/v1/teacher/groups/{id}/week-ratings/{week}/{client_id}', { params: { path: { id: group, week, client_id } } }),
+    mutationFn: (client_id: number) => call(api.DELETE('/v1/teacher/groups/{id}/week-ratings/{week}/{client_id}', { params: { path: { id: group, week, client_id } } })),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['rating'] }),
   });
 }

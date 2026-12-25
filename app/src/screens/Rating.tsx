@@ -3,8 +3,7 @@ import { useState } from 'react';
 
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import type { StudentWeek } from '@/api/coming';
-import { CRITERIA, monthName, points, useMyRating, weekSpan, type MyRating, type RatingEntry, type RatingScores } from '@/api/rating';
+import { CRITERIA, monthName, points, useMyRating, weekSpan, type MyRating, type RatingEntry, type RatingScores, type StudentWeek } from '@/api/rating';
 import { RatingBoard } from '@/components/rating/Board';
 import { Radar } from '@/components/rating/Radar';
 import { ErrorState, Skeleton } from '@/components/States';
