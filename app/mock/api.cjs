@@ -402,7 +402,7 @@ http.createServer(async (req, res) => {
     return signIn(res, p);
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
-  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
   if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
   const login = tokens.get(auth); const me = login && people[login];
   if (!me) return err(res, 401, 'unauthorized', 'session ended');

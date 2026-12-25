@@ -1,21 +1,24 @@
-import { CalendarDays, ChevronDown, Crown, GraduationCap, MessageSquareText, Sparkles, Star, Users } from 'lucide-react';
+import { CalendarCheck2, CalendarDays, ChevronDown, Crown, GraduationCap, MessageSquareText, Sparkles, Star, Users } from 'lucide-react';
 import { useState } from 'react';
 
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import { CRITERIA, monthName, points, useMyRating, type MyRating, type RatingEntry } from '@/api/rating';
+import type { StudentWeek } from '@/api/coming';
+import { CRITERIA, monthName, points, useMyRating, weekSpan, type MyRating, type RatingEntry, type RatingScores } from '@/api/rating';
 import { RatingBoard } from '@/components/rating/Board';
 import { Radar } from '@/components/rating/Radar';
 import { ErrorState, Skeleton } from '@/components/States';
 import { PageHeader, Progress as Bar, SelectMenu, Widget, WidgetLabel } from '@/components/ui';
-import { formatDate } from '@/lib/schedule';
+import { useNow } from '@/lib/clock';
+import { formatDate, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
 import { TeacherRating } from '@/screens/teacher/Rating';
 
 // "/rating" (spec 29). For a student: what their teachers thought of this
 // month's lessons. Their figure and their place, the five things it is made
 // of, where it comes from group by group, every rating with its comment, and
-// the school's board. One signal next to the test scores, and the page says
+// the school's board. Since the office switched to weekly ratings, week by
+// week with a grade of 0 to 5 as well. One signal next to the test scores, and the page says
 // so. Under it, the official term grades (spec 30), when the office has
 // entered any. Teachers get the lesson sheet (screens/teacher/Rating).
 
@@ -81,6 +84,12 @@ function Loaded({ d }: { d: MyRating }) {
   const [all, setAll] = useState(false);
   const m = d.mine;
   const ring = 2 * Math.PI * 52;
+  // Weekly ratings have begun: the weeks are shown, and the list below keeps the lessons only.
+  const today = schoolDate(useNow());
+  const from = d.rules.weekly_from;
+  const weekly = !!from && from <= today;
+  const weeks = weekly ? (d.weeks ?? []) : [];
+  const lessons = weekly ? d.history.filter((e) => !e.week) : d.history;
   return (
     <>
       <div className="grid gap-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -108,7 +117,7 @@ function Loaded({ d }: { d: MyRating }) {
               ) : (
                 <>
                   <p className="t-headline text-ink">{m.hidden ? 'Not shown on the board' : m.rating != null ? 'Not on the board yet' : 'No ratings yet this month'}</p>
-                  <p className="t-footnote mt-1 text-ink-2">{m.hidden ? 'The office keeps your name off the board. Your figure and your lessons are still here for you.' : m.rating != null ? toPlace(d) : `Your teachers rate each lesson. ${toPlace(d)}`}</p>
+                  <p className="t-footnote mt-1 text-ink-2">{m.hidden ? 'The office keeps your name off the board. Your figure and your lessons are still here for you.' : m.rating != null ? toPlace(d) : `${weekly ? 'Your teachers rate you once a week.' : 'Your teachers rate each lesson.'} ${toPlace(d)}`}</p>
                 </>
               )}
             </div>
@@ -145,10 +154,12 @@ function Loaded({ d }: { d: MyRating }) {
         </Widget>
       </div>
 
+      {weekly && <Weeks key={d.month} weeks={weeks} />}
+
       <Widget accent={ACCENT.groups} className="mt-3.5">
         <WidgetLabel icon={Users} label="Where it comes from" accent={ACCENT.groups} />
         {m.groups.length === 0 ? (
-          <p className="t-subhead text-ink-2">Nothing yet this month. It fills in by itself after your teachers rate a lesson.</p>
+          <p className="t-subhead text-ink-2">Nothing yet this month. It fills in by itself after your teachers rate {weekly ? 'the week' : 'a lesson'}.</p>
         ) : (
           <ul className="grid gap-2.5 sm:grid-cols-2">
             {m.groups.map((g) => (
@@ -164,7 +175,7 @@ function Loaded({ d }: { d: MyRating }) {
             ))}
           </ul>
         )}
-        <p className="t-caption mt-3 font-medium text-ink-3">In each group the newest lesson weighs most, so one hard day doesn’t decide the month.</p>
+        <p className="t-caption mt-3 font-medium text-ink-3">{weekly ? 'In each group the newest rating weighs most, so one hard week doesn’t decide the month.' : 'In each group the newest lesson weighs most, so one hard day doesn’t decide the month.'}</p>
       </Widget>
 
       {d.term_grades.length > 0 && (
@@ -201,25 +212,96 @@ function Loaded({ d }: { d: MyRating }) {
             </p>
           )}
         </Widget>
-        <Widget accent={ACCENT.history}>
-          <WidgetLabel icon={MessageSquareText} label="Lesson by lesson" accent={ACCENT.history} right={<span className="t-caption text-ink-2">{d.history.length} this month</span>} />
-          {d.history.length === 0 ? (
+        {(!weekly || lessons.length > 0) && <Widget accent={ACCENT.history}>
+          <WidgetLabel icon={MessageSquareText} label="Lesson by lesson" accent={ACCENT.history} right={<span className="t-caption text-ink-2">{lessons.length} this month</span>} />
+          {lessons.length === 0 ? (
             <p className="t-subhead text-ink-2">No lessons rated in {monthName(d.month)}.</p>
           ) : (
             <ul className="divide-y divide-line">
-              {(all ? d.history : d.history.slice(0, FEW)).map((e) => (
+              {(all ? lessons : lessons.slice(0, FEW)).map((e) => (
                 <Entry key={e.id} e={e} />
               ))}
             </ul>
           )}
-          {d.history.length > FEW && (
+          {lessons.length > FEW && (
             <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="t-subhead mt-3 font-semibold text-accent hover:underline">
-              {all ? 'Show fewer' : `Show all ${d.history.length}`}
+              {all ? 'Show fewer' : `Show all ${lessons.length}`}
             </button>
           )}
-        </Widget>
+        </Widget>}
       </div>
     </>
+  );
+}
+
+const outOfFive = (n: number) => (n >= 4 ? 'bg-good-tint text-good' : n >= 3 ? 'bg-watch-tint text-watch' : 'bg-bad-tint text-bad');
+
+/** The weeks that end in this month, newest first: a grade of 0 to 5 in each group. */
+function Weeks({ weeks }: { weeks: StudentWeek[] }) {
+  const by = new Map<string, StudentWeek[]>();
+  for (const w of weeks) by.set(w.week, [...(by.get(w.week) ?? []), w]);
+  return (
+    <Widget accent={ACCENT.mine} className="mt-3.5">
+      <WidgetLabel icon={CalendarCheck2} label="Week by week" accent={ACCENT.mine} right={<span className="t-caption text-ink-2">Grades are out of 5</span>} />
+      {weeks.length === 0 ? (
+        <p className="t-subhead text-ink-2">No week of this month has a grade yet. Your teachers give one by the end of each Sunday.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {[...by.values()].map((list) => (
+            <li key={list[0]!.week} className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0 md:flex-row md:gap-5">
+              <p className="t-subhead shrink-0 font-semibold text-ink md:w-[130px] md:pt-1">{weekSpan(list[0]!.week, list[0]!.until)}</p>
+              <ul className="flex min-w-0 flex-1 flex-col gap-1">
+                {list.map((w) => (
+                  <WeekLine key={w.group_id} w={w} />
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Widget>
+  );
+}
+
+function WeekLine({ w }: { w: StudentWeek }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="py-1">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 text-left">
+        <span className="min-w-0 flex-1">
+          <span className="t-subhead block truncate font-medium text-ink">{w.group_name}</span>
+          <span className="t-caption block font-medium text-ink-2">
+            {w.from === 'lessons' ? 'From your lessons that week' : w.teacher_name ? `By ${w.teacher_name}` : ''}
+            {w.comment && ', with a comment'}
+          </span>
+        </span>
+        <span className={`t-number rounded-full px-2.5 py-0.5 text-[15px] ${outOfFive(w.grade)}`} aria-label={`${points(w.grade)} of 5`}>
+          {points(w.grade)}
+        </span>
+        <ChevronDown size={16} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && <Five scores={w} comment={w.comment} />}
+    </li>
+  );
+}
+
+/** The five scores of a rating, and its comment. */
+function Five({ scores, comment }: { scores: RatingScores; comment?: string | null }) {
+  return (
+    <div className="rise mt-2">
+      <dl className="grid grid-cols-5 gap-1.5">
+        {CRITERIA.map((c) => (
+          <div key={c.key} className="rounded-chip bg-surface-2 px-1 py-1.5 text-center">
+            <dt className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3" title={c.label}>
+              <span className="sm:hidden">{c.short}</span>
+              <span className="hidden sm:inline">{c.label}</span>
+            </dt>
+            <dd className="t-number text-[16px] text-ink">{points(scores[c.key])}</dd>
+          </div>
+        ))}
+      </dl>
+      {comment && <p className="t-subhead mt-2 rounded-control border-l-4 border-l-primary bg-surface-2 px-3 py-2 text-ink">{comment}</p>}
+    </div>
   );
 }
 
@@ -239,22 +321,7 @@ function Entry({ e }: { e: RatingEntry }) {
         <span className={`t-number rounded-full px-2.5 py-0.5 text-[15px] ${tone}`}>{points(e.mean)}</span>
         <ChevronDown size={16} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="rise mt-2">
-          <dl className="grid grid-cols-5 gap-1.5">
-            {CRITERIA.map((c) => (
-              <div key={c.key} className="rounded-chip bg-surface-2 px-1 py-1.5 text-center">
-                <dt className="text-[10.5px] font-bold uppercase tracking-wide text-ink-3" title={c.label}>
-                  <span className="sm:hidden">{c.short}</span>
-                  <span className="hidden sm:inline">{c.label}</span>
-                </dt>
-                <dd className="t-number text-[16px] text-ink">{points(e[c.key])}</dd>
-              </div>
-            ))}
-          </dl>
-          {e.comment && <p className="t-subhead mt-2 rounded-control border-l-4 border-l-primary bg-surface-2 px-3 py-2 text-ink">{e.comment}</p>}
-        </div>
-      )}
+      {open && <Five scores={e} comment={e.comment} />}
     </li>
   );
 }

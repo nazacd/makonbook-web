@@ -527,6 +527,23 @@ open. Nothing is sent until Save; leaving with unsaved scores asks first.
 The Board tab is the same board for any of the last six months. The mock is
 `mock/rating.cjs`.
 
+Weekly ratings (the API's `/v1/teacher/rating/week` says `on` from the Monday
+the office sets; off or a 404 keeps the page above exactly as it is): each
+student once a week, whole scores of 0 to 5, until Sunday 23:59.
+`screens/teacher/WeekRating`: the week with the teacher's groups and who is
+left, then a group as a table (cards on a narrow screen, by the section's own
+width). The API's suggestions are dashed, with their reason under them, and
+**are saved only when the teacher confirms that student's row**; never add a
+button that takes them all. "Everyone" sets one score for those not rated
+yet, and each still has to be confirmed. The keyboard: 0 to 5, arrows, Enter.
+A confirmed row goes to `lib/rating/queue` at once: one request at a time,
+what finds no connection waits there with `saved_at` and is sent later from
+any page, and an `older` or `refused` answer shows in the row. "Rate one
+lesson" is a small link to the lesson's sheet. The student's page then shows
+"Week by week" (`weeks`, out of 5). The types and calls the generated schema
+doesn't have yet are in `api/coming.ts` only. The mock:
+`MOCK_WEEKLY=on|off|old|late`, also by `/v1/mock/switch`.
+
 The rating's operations (spec §29.6 to §29.11; the office's side is the
 admin panel in the API repo, `web/admin`: lesson calendars, missed ratings,
 the rules, term grades, who uses the platform). What the web shows of it: a
