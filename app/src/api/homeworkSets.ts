@@ -66,7 +66,7 @@ export function useSetPage(id: string, n: number, enabled = true) {
     queryKey: [...setKey(id), 'page', n],
     enabled: enabled && n > 0,
     staleTime: 60 * 60_000,
-    queryFn: () => comingCall<{ page: number; pages: number; image: Img }>('GET', `${BASE}/sets/{id}/pages/{n}`, { params: { path: { id, n } } }),
+    queryFn: () => comingCall<{ page: number; pages: number; image: Img | null }>('GET', `${BASE}/sets/{id}/pages/{n}`, { params: { path: { id, n } } }),
   });
 }
 

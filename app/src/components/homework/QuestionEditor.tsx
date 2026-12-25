@@ -18,7 +18,8 @@ export type Draft = { type: 'mcq' | 'grid_in'; passage: string; stem: string; ch
 export const BLANK: Draft = { type: 'mcq', passage: '', stem: '', choices: { A: '', B: '', C: '', D: '' }, correct: null, accepted: '', explanation: '', difficulty: null };
 
 const draftOf = (q: SetQuestion): Draft => ({ type: q.type, passage: q.passage ?? '', stem: q.stem, choices: { ...BLANK.choices, ...(q.choices ?? {}) }, correct: q.correct, accepted: (q.accepted ?? []).join('\n'), explanation: q.explanation ?? '', difficulty: q.difficulty });
-const forms = (text: string) => [...new Set(text.split('\n').map((x) => x.trim()).filter(Boolean))];
+/** The forms of a typed answer, one a line: ten at most, as the API takes them. */
+const forms = (text: string) => [...new Set(text.split('\n').map((x) => x.trim().slice(0, 100)).filter(Boolean))].slice(0, 10);
 const choicesOf = (d: Draft) => Object.fromEntries(LETTERS.filter((l) => d.choices[l]?.trim()).map((l) => [l, d.choices[l]!.trim()]));
 /** What an answer needs before it can be saved; null when it is whole. */
 export function answerGap(d: Draft): string | null {
@@ -46,7 +47,7 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
     }
     const text = next[part].trim();
     if (text === now[part].trim() || (part === 'stem' && !text)) return;
-    send({ [part]: text || (part === 'stem' ? text : null) });
+    send({ [part]: text });
   };
   return (
     <div className="flex flex-col gap-4">
@@ -229,7 +230,7 @@ function Pictures({ setId, q, images, onCrop }: { setId: string; q: SetQuestion;
             <li key={f.key} className="flex flex-wrap items-center gap-3 rounded-control border border-line p-3">
               {images[f.key] && <img src={images[f.key]!.url} alt={f.alt} className="h-20 w-28 shrink-0 rounded-[6px] border border-line bg-white object-contain" />}
               <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
-                <input defaultValue={f.alt} key={f.alt} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== f.alt && patch.mutate({ qid: q.id, body: { figures: q.figures.map((x) => (x.key === f.key ? { ...x, alt: e.target.value.trim() } : x)) } })} aria-label="What the picture shows" className="h-9 w-full rounded-chip border border-line bg-surface px-2.5 text-[14px] text-ink outline-none focus:border-accent" />
+                <input defaultValue={f.alt} key={f.alt} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== f.alt && patch.mutate({ qid: q.id, body: { figures: q.figures.map((x) => ({ key: x.key, alt: x.key === f.key ? e.target.value.trim() : x.alt })) } })} aria-label="What the picture shows" className="h-9 w-full rounded-chip border border-line bg-surface px-2.5 text-[14px] text-ink outline-none focus:border-accent" />
                 <span className="flex flex-wrap gap-1.5">
                   <button type="button" disabled={busy} onClick={() => onCrop(f.key)} className={small}>
                     <CropIcon size={14} aria-hidden="true" /> Cut it again
@@ -237,7 +238,7 @@ function Pictures({ setId, q, images, onCrop }: { setId: string; q: SetQuestion;
                   <button type="button" disabled={busy} onClick={() => choose(f.key)} className={small}>
                     <Upload size={14} aria-hidden="true" /> Another file
                   </button>
-                  <button type="button" disabled={busy} onClick={() => patch.mutate({ qid: q.id, body: { figures: q.figures.filter((x) => x.key !== f.key) } })} className={small} aria-label={`Take out the picture: ${f.alt}`}>
+                  <button type="button" disabled={busy} onClick={() => patch.mutate({ qid: q.id, body: { figures: q.figures.filter((x) => x.key !== f.key).map((x) => ({ key: x.key, alt: x.alt })) } })} className={small} aria-label={`Take out the picture: ${f.alt}`}>
                     <Trash2 size={14} aria-hidden="true" /> Take out
                   </button>
                 </span>

@@ -276,7 +276,7 @@ function UploadRow({ u }: { u: Upload }) {
     return (
       <li className="flex items-start gap-3 rounded-card border border-bad/30 bg-bad-tint px-4 py-3">
         <p className="t-subhead min-w-0 flex-1 text-ink">
-          <b>{u.title}</b>: {UPLOAD_ERROR[code] ?? (code === 'invalid_homework' && e instanceof ApiError ? e.message : describeError(e))}
+          <b>{u.title}</b>: {UPLOAD_ERROR[code] ?? describeError(e)}
         </p>
         {forget}
       </li>

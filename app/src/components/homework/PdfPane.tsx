@@ -90,6 +90,8 @@ export function PdfPane({ setId, pages, page, onPage, question, view, onView, cr
           <ErrorState title="The page didn’t load" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} />
         ) : !q.data ? (
           <Skeleton height={620} radius={6} />
+        ) : !q.data.image ? (
+          <p className="t-subhead py-10 text-center text-ink-2">There is no picture of this page. Open the PDF to see it.</p>
         ) : (
           <PageImage key={page} img={q.data.image} alt={`Page ${page} of the PDF`} zoom={zoom} cropping={cropping} onCrop={(b) => onCrop({ page, ...b })} />
         )}

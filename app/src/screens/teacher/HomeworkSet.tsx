@@ -97,7 +97,7 @@ function Failed({ s }: { s: Set_ }) {
 
 // --- Checking ---------------------------------------------------------------
 
-const DOT: Record<SetQuestion['state'], string> = { to_check: 'border-fill-watch bg-watch-tint text-watch', checked: 'border-line bg-surface text-ink', left_out: 'border-dashed border-line-strong bg-transparent text-ink-3 line-through' };
+const DOT: Record<SetQuestion['state'], string> = { to_check: 'border-fill-watch bg-watch-tint text-watch', ok: 'border-line bg-surface text-ink', left_out: 'border-dashed border-line-strong bg-transparent text-ink-3 line-through' };
 const FROM: Record<string, string> = { key: 'the PDF’s key', solution: 'a solution' };
 type Step = { qid: string; state: SetQuestion['state']; answer: string | null };
 
@@ -120,6 +120,8 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   const [page, setPage] = useState(q?.page ?? 1);
   const pane = useRef<HTMLDivElement>(null);
   const times = s.given.times;
+  // Not known for a moment: at least up to the last question's page.
+  const pages = s.file.pages ?? Math.max(1, ...list.map((x) => x.page ?? 1));
   const again = (n?: number) => setSaid(n ? `Finished homework marked again with the new answer: ${n}.` : null);
 
   const goto = (to: SetQuestion | undefined) => {
@@ -155,7 +157,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
     const last = steps.at(-1);
     if (!last || check.isPending) return;
     // A checked question whose answer was changed gets its old answer back; else it waits to be checked again.
-    const input: CheckInput = last.state === 'checked' && last.answer ? { do: 'answer', answer: last.answer } : { do: 'undo' };
+    const input: CheckInput = last.state === 'ok' && last.answer ? { do: 'answer', answer: last.answer } : { do: 'undo' };
     check.mutate(
       { qid: last.qid, ...input },
       {
@@ -198,7 +200,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
     else if (key === 'arrowright' || key === 'arrowdown') step(1);
     else if (key === 'arrowleft' || key === 'arrowup') step(-1);
     else if (key === '[') setPage((n) => Math.max(1, n - 1));
-    else if (key === ']') setPage((n) => Math.min(s.file.pages, n + 1));
+    else if (key === ']') setPage((n) => Math.min(pages, n + 1));
     else if (e.key === '?') setDialog('keys');
     else return;
     e.preventDefault();
@@ -216,7 +218,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   const pdfPane = (
     <PdfPane
       setId={s.id}
-      pages={s.file.pages}
+      pages={pages}
       page={page}
       onPage={setPage}
       question={q}
@@ -287,6 +289,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
               ))}
             </nav>
 
+            {s.note && <p className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">{s.note}</p>}
             {said && (
               <p role="status" className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">
                 {said}
@@ -339,7 +342,7 @@ function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; imag
       <article className={`rounded-card border bg-surface p-4 md:p-5 ${q.state === 'left_out' ? 'border-dashed border-line-strong opacity-70' : 'border-line'}`} aria-label={`Question ${q.number}`}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="t-headline mr-auto text-ink">Question {q.number}</h2>
-          {q.state === 'checked' && (
+          {q.state === 'ok' && (
             <Pill tone="good">
               <Check size={13} strokeWidth={3} aria-hidden="true" /> Checked
             </Pill>

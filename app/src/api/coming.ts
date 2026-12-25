@@ -131,25 +131,27 @@ export type HomeworkSet = {
   to_check: number;
   left_out: number;
   pictures: number;
+  /** Something to know, e.g. fewer questions than the PDF seems to have. */
+  note?: string | null;
   progress: { step: string; percent: number; text: string } | null;
   problem: { code: string; message: string; what_to_do: string; can_retry: boolean } | null;
   created_at: string;
   updated_at: string;
   archived: boolean;
   given: { times: number; last_at: string | null; groups: { id: number; name: string; times: number; last_at: string }[] };
-  file: { name: string; pages: number };
+  file: { name: string; pages: number | null };
 };
 export type AnswerKind = 'choice' | 'number' | 'expression' | 'list' | 'equation' | 'text';
 export type SetQuestion = {
   id: string;
   number: number;
-  state: 'to_check' | 'checked' | 'left_out';
+  state: 'to_check' | 'ok' | 'left_out';
   type: 'mcq' | 'grid_in';
   answer_kind: AnswerKind;
   passage: string | null;
   stem: string;
   choices: Record<string, string> | null;
-  figures: { key: string; alt: string }[];
+  figures: { key: string; alt: string; kind?: string }[];
   correct: string | null;
   accepted: string[] | null;
   /** The answer as it is shown, from whichever of the two. */
@@ -170,7 +172,7 @@ export type SetQuestions = { set: HomeworkSet; questions: SetQuestion[]; images:
 /** `marked_again`: finished work that changed with the answer. */
 export type SetCheck = { left: number; done: number; state: HomeworkSet['state']; question: SetQuestion | null; images: Images; checked?: SetQuestion; marked_again?: number };
 export type SetChanged = { question: SetQuestion; images: Images; set: HomeworkSet; marked_again?: number };
-export type QuestionPatch = Partial<Pick<SetQuestion, 'type' | 'passage' | 'stem' | 'choices' | 'correct' | 'accepted' | 'explanation' | 'difficulty' | 'figures'>> & { left_out?: boolean };
+export type QuestionPatch = Partial<Pick<SetQuestion, 'type' | 'passage' | 'stem' | 'choices' | 'correct' | 'accepted' | 'explanation' | 'difficulty'>> & { left_out?: boolean; figures?: { key: string; alt: string }[] };
 export type Crop = { key: string | null; page: number; x0: number; y0: number; x1: number; y1: number };
 /** What students get: no answers. */
 export type SetPreview = { title: string; subject: Subject; questions: { id: string; position: number; type: 'mcq' | 'grid_in'; answer_kind: AnswerKind; passage?: string | null; stem: string; choices?: Record<string, string> | null }[]; images: Images };
