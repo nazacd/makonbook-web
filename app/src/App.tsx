@@ -7,7 +7,7 @@ import { AuthProvider } from '@/auth/session';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PageLoading } from '@/components/PageLoading';
 import { AppShell } from '@/layouts/AppShell';
-import { RequireAuth, RequireGuest, RequirePhone } from '@/layouts/RequireAuth';
+import { RequireArena, RequireAuth, RequireGuest, RequirePhone } from '@/layouts/RequireAuth';
 import { AppearanceProvider } from '@/lib/appearance';
 import { Attendance } from '@/screens/Attendance';
 import { ChoosePassword } from '@/screens/ChoosePassword';
@@ -154,24 +154,26 @@ export function App() {
                   <Route path="/words/play/gap" element={<FillGap />} />
                   <Route path="/training-hall/drill" element={<Drill />} />
                   {/* The Arena (spec 32): its own frame and look. */}
-                  <Route path="/arena" element={<ArenaShell />}>
-                    <Route index element={<ArenaLobby />} />
-                    <Route path="search" element={<ArenaSearching />} />
-                    <Route path="bots" element={<ArenaBots />} />
-                    <Route path="duel/:id" element={<ArenaDuel />} />
-                    <Route path="result/:id" element={<ArenaResult />} />
-                    <Route path="review/:id" element={<ArenaReview />} />
-                    <Route path="ranks" element={<ArenaRanks />} />
-                    <Route path="players/:id" element={<ArenaPlayer />} />
-                    <Route path="rooms" element={<ArenaRooms />} />
-                    <Route path="live" element={<ArenaLive />} />
-                    <Route path="watch/:id" element={<ArenaWatch />} />
-                    <Route path="friends" element={<ArenaFriends />} />
-                    <Route path="chat" element={<ArenaChat />} />
-                    <Route path="chat/:channel" element={<ArenaChat />} />
-                    <Route path="cups" element={<ArenaCups />} />
-                    <Route path="cups/:id" element={<ArenaCup />} />
-                    <Route path="*" element={<Navigate to="/arena" replace />} />
+                  <Route element={<RequireArena />}>
+                    <Route path="/arena" element={<ArenaShell />}>
+                      <Route index element={<ArenaLobby />} />
+                      <Route path="search" element={<ArenaSearching />} />
+                      <Route path="bots" element={<ArenaBots />} />
+                      <Route path="duel/:id" element={<ArenaDuel />} />
+                      <Route path="result/:id" element={<ArenaResult />} />
+                      <Route path="review/:id" element={<ArenaReview />} />
+                      <Route path="ranks" element={<ArenaRanks />} />
+                      <Route path="players/:id" element={<ArenaPlayer />} />
+                      <Route path="rooms" element={<ArenaRooms />} />
+                      <Route path="live" element={<ArenaLive />} />
+                      <Route path="watch/:id" element={<ArenaWatch />} />
+                      <Route path="friends" element={<ArenaFriends />} />
+                      <Route path="chat" element={<ArenaChat />} />
+                      <Route path="chat/:channel" element={<ArenaChat />} />
+                      <Route path="cups" element={<ArenaCups />} />
+                      <Route path="cups/:id" element={<ArenaCup />} />
+                      <Route path="*" element={<Navigate to="/arena" replace />} />
+                    </Route>
                   </Route>
                 </Route>
                 <Route element={<AppShell />}>

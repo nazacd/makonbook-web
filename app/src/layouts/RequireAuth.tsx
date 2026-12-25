@@ -1,11 +1,13 @@
-import { Navigate, Outlet, useLocation } from 'react-router';
+import { Swords } from 'lucide-react';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
 
-import { needsPhone } from '@/api/accounts';
+import { hasArena, needsPhone } from '@/api/accounts';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
 import { useAuth } from '@/auth/session';
 import { Button, Spinner } from '@/components/Button';
 import { Notice } from '@/components/Notice';
+import { EmptyState } from '@/components/States';
 
 // Signed-in screens only. Who can see what is decided here, like the route
 // guards of the mobile app's layouts: signed out goes to /sign-in; while the
@@ -61,4 +63,18 @@ export function RequirePhone() {
   const me = useMe().data;
   if (needsPhone(me)) return <Navigate to="/" replace />;
   return <Outlet />;
+}
+
+/** The Arena's pages: an account without it (`me.arena` false) sees a plain word instead, and nothing of the Arena is asked for. */
+export function RequireArena() {
+  const me = useMe().data;
+  if (hasArena(me)) return <Outlet />;
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-6">
+      <EmptyState icon={Swords} title="Not for this account" message="The Arena isn’t part of your account." />
+      <Link to="/" className="lift inline-flex h-11 items-center rounded-full bg-primary px-5 text-[14px] font-bold text-on-primary hover:bg-primary-hover">
+        Back to Today
+      </Link>
+    </main>
+  );
 }

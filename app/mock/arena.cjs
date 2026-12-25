@@ -360,6 +360,7 @@ module.exports = function arena(ctx) {
     route(url, req, res, me, body, q) {
       if (!url.startsWith('/v1/arena/')) return false;
       if (me.status === 'registered' && !me.phone) return err(res, 403, 'phone_required', 'prove a phone number first');
+      if (me.arena === false) return err(res, 403, 'forbidden', 'the Arena is not for this account');
       const id = pid(me);
       const pathId = (s) => (s === 'me' ? id : Number(s));
       if (url === '/v1/arena/stream') {

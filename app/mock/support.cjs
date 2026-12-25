@@ -1,7 +1,8 @@
 // Fictional support lessons (spec 36) for the mock. HolliHop has no mark for
 // a support teacher, so the office chooses them (in the API's admin panel);
-// here three of Novza's teachers are: demo.teacher (Nodira, Reading and
-// Writing), and two made-up ones for Math and both subjects. demo.student
+// here four of Novza's are: demo.teacher (Nodira, Reading and Writing), two
+// made-up ones for Math and both subjects, and demo.support, whose account
+// the office made (spec 36.6) and who has a request waiting and a session. demo.student
 // has a lesson booked with Sarvar, a request waiting for Nodira, a lesson had
 // with Kamola to rate and one Sarvar cancelled; demo.teacher has students
 // waiting, a session tomorrow, one that ended an hour ago to close, and the
@@ -28,6 +29,8 @@ module.exports = function support(shared) {
   const teacherLogin = 'demo.teacher';
   for (const p of Object.values(people)) if (p.kind === 'teacher') p.support = p.login === teacherLogin || p.username === teacherLogin;
   people[teacherLogin].support = true;
+  const made = people['demo.support'];
+  made.support = true;
 
   const office = { id: 1, name: 'Novza' };
   // The API's own topics (its migration 00065, the old MakonBook's list).
@@ -60,6 +63,8 @@ module.exports = function support(shared) {
     { id: 84, login: null, name: 'Kamola Saidova', subjects: [], headline: 'Both subjects, for students starting out', bio: '', languages: 'Uzbek, English', room: '3', meeting_link: '', notice_hours: 2, active: true,
       hours: [{ weekday: 1, starts: '10:00', ends: '13:00' }, { weekday: 2, starts: '10:00', ends: '13:00' }, { weekday: 4, starts: '10:00', ends: '13:00' }] },
   ];
+  teachers.push({ id: made.id, login: 'demo.support', name: `${made.first_name} ${made.last_name}`, subjects: ['math'], headline: 'Math support for the first months', bio: '', languages: 'Uzbek, Russian', room: '5', meeting_link: '', notice_hours: 2, active: true,
+    hours: [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, starts: '09:00', ends: '18:00' })) });
   const others = { 2001: 'Ali Valiyev', 2002: 'Madina Karimova', 2003: 'Jasur Rahimov', 2004: 'Nilufar Tosheva', 2005: 'Bekzod Yusupov' };
   const studentName = (id) => (id === student.id ? `${student.first_name} ${student.last_name}` : others[id] || 'A student');
 
@@ -99,6 +104,11 @@ module.exports = function support(shared) {
   session(T.id, 13, at(-9, 16), 45, { status: 'cancelled', cancel_reason: 'Teachers’ meeting' });
   const sG = session(T.id, 10, at(-20, 15, 30), 60, { status: 'done' });
   request(2001, T.id, 10, Date.now() - 22 * DAY, { session_id: sG.id, status: 'done', rating: 4, feedback: '', rated_at: iso(at(-19, 10)) });
+
+  // demo.support's students.
+  request(2003, made.id, 1, Date.now() - DAY, { note: 'Systems of equations' });
+  const sM = session(made.id, 5, at(2, 10), 60);
+  request(2002, made.id, 5, Date.now() - 2 * DAY, { session_id: sM.id, status: 'booked' });
 
   const now = () => Date.now();
   const teacherOf = (id) => teachers.find((t) => t.id === id);
@@ -166,7 +176,7 @@ module.exports = function support(shared) {
   const text = (v, max) => String(v ?? '').trim().slice(0, max);
   const link = (v) => { const s = String(v ?? '').trim(); return !s || /^https?:\/\/\S+$/.test(s) ? s : null; };
 
-  return function route(url, req, res, me, body) {
+  function route(url, req, res, me, body) {
     let m;
     // Students.
     if (url.startsWith('/v1/me/support')) {
@@ -304,5 +314,11 @@ module.exports = function support(shared) {
       }
     }
     return false;
+  }
+  /** The sync joined a support teacher with their HolliHop card: everything of theirs goes on under the new id. */
+  route.joined = (from, to) => {
+    for (const t of teachers) if (t.id === from) t.id = to;
+    for (const x of [...sessions, ...requests]) if (x.teacher_id === from) x.teacher_id = to;
   };
+  return route;
 };
