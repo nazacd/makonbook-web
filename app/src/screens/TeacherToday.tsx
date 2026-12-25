@@ -2,6 +2,7 @@ import { CalendarX, ChevronLeft, ChevronRight, DoorOpen, LifeBuoy, Smartphone, U
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { supportOnly } from '@/api/accounts';
 import { useOpenSession, useTeacherLessons, type TeacherLesson } from '@/api/attendance';
 import { describeError } from '@/api/errors';
 import { useFoundationToday, type Position } from '@/api/foundation';
@@ -53,9 +54,8 @@ export function TeacherToday() {
   const lessons = useTeacherLessons(date, offset === 0);
   const open = useOpenSession();
   const relative = relativeDay(offset);
-  const me = useMe().data;
-  // A support teacher without groups never has a lesson here: their work is on another page.
-  const supportOnly = !!me?.support && me.groups.length === 0;
+  // Never has a lesson here: their work is on another page.
+  const onlySupport = supportOnly(useMe().data);
   // Foundation groups with a lesson today, and where their lesson flow is (spec 42.3). Nothing while the course is off.
   const foundation = useFoundationToday(offset === 0);
   const positions = new Map<number, Position>(offset === 0 && foundation.isSuccess ? foundation.data.groups.map((g) => [g.group.id, g.position]) : []);
@@ -104,7 +104,7 @@ export function TeacherToday() {
         </div>
       ) : lessons.isError ? (
         <ErrorState title="Couldn’t load your lessons" message={describeError(lessons.error)} onRetry={() => void lessons.refetch()} retrying={lessons.isFetching} />
-      ) : list.length === 0 && supportOnly ? (
+      ) : list.length === 0 && onlySupport ? (
         <SupportWork />
       ) : list.length === 0 ? (
         <EmptyState icon={CalendarX} title="No lessons" message="Nothing on your HolliHop schedule for this day." />

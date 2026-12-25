@@ -628,11 +628,12 @@ teacher of Novza, demo.support one whose account the office made; `POST
 /v1/mock/join` joins the latter with a HolliHop card; demo.student has a
 lesson booked, a request waiting and one to rate).
 
-A teacher without groups (`noGroups` in `AppShell`): the pages that only work
+Such a made account without groups (`supportOnly`): the pages that only work
 on groups (Assignments, Groups, Rating, Mock tests) leave the menu, the
 search and the phone's tabs, where Support lessons comes forward; their
 addresses still open. Today shows the way to the support lessons and where
-homework is marked (`SupportWork`) when a support teacher has no group.
+homework is marked (`SupportWork`). A HolliHop teacher whose groups have ended
+keeps the whole menu: old assignments and missed ratings are there.
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as

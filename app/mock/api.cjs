@@ -6,7 +6,7 @@
 // Arena) or temp.student (the temporary-password flow) with the password
 // MB_DEMO_PASSWORD, default demo-pass. POST /v1/mock/join plays the sync
 // joining demo.support with their HolliHop card ({"groups": true}: with a
-// group of their own): another id, the same session.
+// group of their own; else a HolliHop teacher without one): another id, the same session.
 // The Foundation course is made up (mock/foundation.cjs); MOCK_FOUNDATION_PACKAGE=<file>
 // serves a real course package from outside the repo instead.
 const http = require('http');

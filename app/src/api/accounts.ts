@@ -32,6 +32,9 @@ export const needsPhone = (me: Profile | undefined) => !!me && me.kind === 'stud
 /** The Arena is closed to support teachers whose account the office made (spec 36.6). An API that doesn't say has it for everyone. */
 export const hasArena = (me: Profile | undefined) => me?.arena !== false;
 
+/** Such a support teacher, with no group of their own: pages that only work on groups would stay empty. A HolliHop teacher whose groups have ended keeps them (old assignments, missed ratings). */
+export const supportOnly = (me: Profile | undefined) => !!me && me.kind === 'teacher' && !hasArena(me) && me.groups.length === 0;
+
 // --- Email ---
 
 export function sendEmailCode(email: string) {

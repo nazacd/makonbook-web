@@ -14,7 +14,7 @@ import { PageLoading } from '@/components/PageLoading';
 import { CommandSearch } from '@/components/shell/CommandSearch';
 import { LockedModal } from '@/components/shell/LockedModal';
 import { PhoneLocked, ProvePanelContext, ProvePhonePanel, useProvePanel } from '@/components/shell/ProvePhone';
-import { hasArena, needsPhone } from '@/api/accounts';
+import { hasArena, needsPhone, supportOnly } from '@/api/accounts';
 import { NotificationsDrawer } from '@/components/shell/NotificationsDrawer';
 import { AchievementToasts } from '@/components/achievements/Toasts';
 import { SeasonLayer } from '@/components/season/SeasonLayer';
@@ -81,8 +81,8 @@ const TEACHER: Item[] = [
   { to: '/universities', label: 'Universities', icon: GraduationCap },
 ];
 const TEACHER_TABS = ['/', '/assignments', '/groups', '/practice'];
-// A teacher without a group (a support teacher the office made an account
-// for, spec 36.6): the pages that only work on groups would be empty.
+// A support teacher the office made an account for (spec 36.6), without a
+// group: the pages that only work on groups would be empty.
 const GROUP_PAGES = ['/assignments', '/groups', '/rating', '/practice'];
 const NO_GROUPS_TABS = ['/', '/support', '/words', '/library'];
 
@@ -138,7 +138,7 @@ export function AppShell() {
   const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
   const foundation = useFoundationMap(teacher);
   // The groups come with `me`, so they are never "still loading" here.
-  const noGroups = teacher && me.groups.length === 0;
+  const noGroups = supportOnly(me);
   const teacherItems = TEACHER.filter((i) => (i.to !== '/support' || me?.support) && (i.to !== '/teach/foundation' || !!foundation.data) && !(noGroups && GROUP_PAGES.includes(i.to))).map((i) => (i.to === '/support' ? { ...i, count: supportWaiting } : i));
   const order = useNavOrder(usePerson());
   const everything = teacher ? teacherItems : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i));
