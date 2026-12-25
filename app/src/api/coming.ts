@@ -1,9 +1,8 @@
 import { api, call, type Schemas } from './client';
 
-// What the API has on two branches that weren't pushed when this was written
-// (makonbook-api claude/weekly-ratings and claude/store-requirements), typed
-// by hand here and nowhere else.
-// Once they are merged: `npm run api:pull -w app`, use the generated schemas
+// What the API has on a branch that isn't final yet (makonbook-api
+// claude/weekly-ratings), typed by hand here and nowhere else.
+// Once it is merged: `npm run api:pull -w app`, use the generated schemas
 // and typed calls, and delete this file. A server without them sends none of
 // it, so every field read from an existing answer is optional.
 
@@ -91,23 +90,3 @@ export type WeekSaved = {
 export type StudentWeek = Scores & { week: string; until: string; group_id: number; group_name: string; grade: number; from: 'week' | 'lessons'; comment: string | null; teacher_name: string | null };
 /** A rating or a fine that is a week's says which; a lesson's has null. */
 export type OfWeek = { week?: string | null; until?: string | null };
-
-// --- Permission for the AI, chat rules, reports ---
-
-/** In the profile. */
-export type Consent = {
-  /** Whether their text may go to the AI: null until they were asked. */
-  ai_permission?: { allowed: boolean | null; answered_at: string | null };
-  /** The highest version of the chat rules they accepted. */
-  chat_rules?: { version: number | null; accepted_at: string | null };
-  /** Names a person at the school has to look at first. */
-  names_waiting?: { username: string | null; first_name: string | null; last_name: string | null };
-};
-/** In GET /v1/app/config. */
-export type Config = { privacy_url?: string; contact_email?: string };
-/** PUT /v1/auth/username: `waiting` when a person looks at the name first. */
-export type UsernameSet = { username: string; waiting?: boolean };
-
-/** One thing Mako wrote: a message, the explanation of a homework mistake, a hint, or a question he made. */
-export type MakoAnswer = { message_id: number } | { thread_id: string } | { question_id: string; hint: number } | { remix_id: string };
-export type ReportReason = 'wrong' | 'unclear' | 'offensive' | 'other';

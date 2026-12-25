@@ -20,6 +20,9 @@ export function aiSends(me: Profile | undefined): string[] {
     ...(hasMako(me) ? ['What you ask Mako, with the exercise and your answer. That is how he writes his answers.'] : []),
     ...(hasArena(me) ? ['Your messages in the Arena, with a few messages before them. They are checked before others read them.'] : []),
     'Names you choose, for yourself or a cup, and word decks you share. They are checked too.',
+    'What you write when you report a message, a player or a mistake in a question.',
+    // The office's SAT results: a certificate's name is compared with the students' (the API's spec 37).
+    ...(hasMako(me) ? ['Your name and groups, if the office matches an SAT certificate to you.'] : []),
   ];
 }
 

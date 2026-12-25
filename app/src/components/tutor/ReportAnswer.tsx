@@ -1,8 +1,7 @@
 import { Flag } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { MakoAnswer, ReportReason } from '@/api/coming';
-import { useAiAnswer, useReportAnswer } from '@/api/consent';
+import { useAiAnswer, useReportAnswer, type MakoAnswer, type ReportReason } from '@/api/consent';
 import { describeError } from '@/api/errors';
 
 const REASONS: { value: ReportReason; label: string }[] = [

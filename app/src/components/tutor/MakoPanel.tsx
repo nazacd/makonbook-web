@@ -36,7 +36,7 @@ export type TutorTarget = {
   counted?: boolean;
 };
 
-type Line = TutorMessage & { pending?: boolean; /** This person reported it. */ reported?: boolean };
+type Line = TutorMessage & { pending?: boolean };
 
 /** Something the page asks of an open panel (its footer's Solve together); a new `n` asks again. */
 export type MakoCommand = { kind: 'solve'; n: number };

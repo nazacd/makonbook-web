@@ -92,7 +92,7 @@ export function AiSetting() {
     <div className="mt-4 flex items-center justify-between gap-4 border-t border-line pt-4">
       <div className="min-w-0">
         <p className="t-headline text-ink">My text and AI</p>
-        <p className="t-footnote text-ink-2">Whether your text may go to the AI behind Mako and the check of chats and names. Now: {answerWord(now).toLowerCase()}.</p>
+        <p className="t-footnote text-ink-2">Whether your text may go to an AI: for Mako, and to check chats, names and reports. Now: {answerWord(now).toLowerCase()}.</p>
       </div>
       <button type="button" onClick={() => setAsking(true)} className="inline-flex h-9 shrink-0 items-center rounded-full border border-line-strong px-3.5 text-[13px] font-semibold text-ink hover:bg-surface-2" aria-label="My text and AI: change">
         Change
