@@ -1,0 +1,72 @@
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+
+import { useAppConfig } from './accounts';
+import { ApiError } from './client';
+import { comingCall, type Config, type Consent, type MakoAnswer, type ReportReason } from './coming';
+import { meKey, useMe } from './queries';
+import type { Profile } from './types';
+
+// A person may say that their text must not go to the AI company behind Mako
+// and the check of chats and names. The phone app asks; the web never asks by
+// itself, but does what they said: after "no" Mako is off (with a way to
+// switch him on), homework goes on without him and chats can be read, not
+// written. The answer is the account's, in the profile. An older server
+// sends none of it: everything is as before.
+
+const consent = (me: Profile | undefined) => (me ?? {}) as Consent;
+
+/** true, false, null (not asked yet), or undefined: this server doesn't have the question. */
+export const aiAnswer = (me: Profile | undefined): boolean | null | undefined => consent(me).ai_permission?.allowed;
+export const useAiAnswer = () => aiAnswer(useMe().data);
+
+/** Names that wait for a person to look at them, because no AI may: until then the old ones show. */
+export const namesWaiting = (me: Profile | undefined) => consent(me).names_waiting ?? { username: null, first_name: null, last_name: null };
+
+/** Saves the answer; it can be changed at any time. What depends on it (Mako, homework mistakes) is read again. */
+export function useAnswerAi() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (allowed: boolean) => comingCall<Profile>('PUT', '/v1/me/ai-permission', { body: { allowed } }),
+    onSuccess: (me) => {
+      queryClient.setQueryData(meKey, me);
+      for (const queryKey of [['tutor'], ['foundation']]) void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+/** Refused because the person said no meanwhile (on their phone): the page learns it from the profile. */
+export function noteAiRefusal(queryClient: QueryClient, error: unknown) {
+  if (!(error instanceof ApiError) || error.code !== 'ai_not_allowed') return;
+  void queryClient.invalidateQueries({ queryKey: meKey });
+  void queryClient.invalidateQueries({ queryKey: ['foundation'] });
+}
+
+// --- The Arena's chat rules ---
+
+/** The same number and words as the phone app's: raise it when their words change so that people must read them again. */
+export const CHAT_RULES_VERSION = 1;
+/** False while the rules still have to be read; true from a server that doesn't ask. */
+export const rulesAccepted = (me: Profile | undefined) => {
+  const rules = consent(me).chat_rules;
+  return !rules || (rules.version ?? 0) >= CHAT_RULES_VERSION;
+};
+export const hasRules = (me: Profile | undefined) => !!consent(me).chat_rules;
+
+export function useAcceptRules() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => comingCall<Profile>('PUT', '/v1/me/chat-rules', { body: { version: CHAT_RULES_VERSION } }),
+    onSuccess: (me) => queryClient.setQueryData(meKey, me),
+  });
+}
+
+/** The privacy policy's page and the school's address, when the server names them. */
+export function useSchoolLinks(): Config {
+  return (useAppConfig().data ?? {}) as Config;
+}
+
+// --- Reporting what Mako wrote ---
+
+export function useReportAnswer() {
+  return useMutation({ mutationFn: ({ answer, reason, note }: { answer: MakoAnswer; reason: ReportReason; note: string }) => comingCall<{ reported: boolean }>('POST', '/v1/me/tutor/reports', { body: { ...answer, reason, note } }) });
+}

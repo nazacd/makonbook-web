@@ -45,6 +45,8 @@ export function describeError(error: unknown): string {
       return 'Enter your first name and surname (up to 60 characters each).';
     case 'name_not_allowed':
       return 'That name can’t be used here. Choose another one.';
+    case 'ai_not_allowed':
+      return 'You chose not to send your text to an AI, so this is off. You can change that in your Profile.';
     case 'muted':
       return 'Several of your messages were taken down today, so you can’t write for a while.';
     case 'invalid_email':

@@ -24,7 +24,8 @@ import { Reference } from '@/components/practice/Reference';
 import { ReportIssue } from '@/components/practice/ReportIssue';
 import { useTutorOpen } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
-import { MakoRow, useMakoHere } from '@/components/tutor/MakoButtons';
+import { AiPermissionDialog } from '@/components/consent/AiPermission';
+import { MakoRow, useMakoHere, useMakoOff } from '@/components/tutor/MakoButtons';
 import { MakoPanel, type MakoCommand } from '@/components/tutor/MakoPanel';
 import { RemixBody, RemixNote, RemixPassage, RemixPicker, RemixTag, RemixWash, remixErrorText, remixRetryable, useRemix } from '@/components/tutor/Remix';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
@@ -179,7 +180,11 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   const review = checks[q.id];
   // Mako the tutor (spec 34): not in a competition or a Question Rush.
   const makoHere = useMakoHere();
-  const makoAllowed = makoHere && a.kind !== 'competition' && (a.kind !== 'practice' || ownPace);
+  const makoFits = a.kind !== 'competition' && (a.kind !== 'practice' || ownPace);
+  const makoAllowed = makoHere && makoFits;
+  // Off by the student's own choice about the AI: his place says so and can switch him on.
+  const makoOff = useMakoOff() && makoFits;
+  const [askingAi, setAskingAi] = useState(false);
   const tools = useTutorOpen(q.id, a.id, makoAllowed).data?.tools;
   // A remix takes the question's place until it is closed or the question changes.
   const remix = useRemix(q.id, a.id);
@@ -496,6 +501,12 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
   // below), in a bar above the footer on narrower windows. Remix first asks
   // how hard (`RemixPicker`).
   const makoButtons = (inFooter: boolean) => {
+    if (makoOff)
+      return (
+        <button type="button" onClick={() => setAskingAi(true)} title="Mako is off, because you chose not to send your text to an AI. Switch him on" className="t-footnote flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong px-3.5 font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink">
+          Mako is off<span className={`text-accent ${inFooter ? 'hidden xl:inline' : ''}`}>Switch on</span>
+        </button>
+      );
     const word = inFooter ? 'hidden 2xl:inline' : '';
     const pad = inFooter ? 'px-2.5 2xl:px-3.5' : 'px-3.5';
     return (
@@ -533,10 +544,11 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
       </>
     );
   };
-  const makoBar = makoAllowed && !paused;
+  const makoBar = (makoAllowed || makoOff) && !paused;
 
   return (
     <div className="flex h-dvh flex-col bg-paper">
+      {askingAi && <AiPermissionDialog onClose={() => setAskingAi(false)} />}
       <header className="relative grid h-[68px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-line bg-bar px-1.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <button type="button" onClick={leave} aria-label={a.competition ? 'Go back (the clock keeps running)' : 'Go back: your answers are saved'} className="t-subhead flex h-10 items-center gap-1 rounded-chip pl-1.5 pr-2.5 font-semibold text-ink-2 hover:bg-paper-2 hover:text-ink">

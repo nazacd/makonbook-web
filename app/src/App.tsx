@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import { noteAiRefusal } from '@/api/consent';
 import { ApiError } from '@/api/client';
 import { AuthProvider } from '@/auth/session';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -108,7 +109,11 @@ const ArenaCups = page(() => import('@/screens/arena/Cups'), 'Cups');
 const ArenaCup = page(() => import('@/screens/arena/Cups'), 'CupPage');
 const ArenaWatch = lazy(() => import('@/screens/arena/Duel').then((m) => ({ default: () => <m.Duel spectator /> })));
 
-const queryClient = new QueryClient({
+// Someone may say no to the AI on their phone while this page is open.
+const onError = (error: unknown) => noteAiRefusal(queryClient, error);
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError }),
+  mutationCache: new MutationCache({ onError }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,

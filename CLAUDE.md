@@ -657,6 +657,21 @@ the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
 are named in one row at the bottom to bring back). No dragging, no editor.
 
+Permission for the AI (`api/consent.ts`, `components/consent`): a person may
+say that their text must not go to the AI company behind Mako and the check
+of chats and names. The phone app asks; **the web never asks by itself** and
+does what they said: with `ai_permission.allowed` false Mako's places say he
+is off with a way to switch him on (`MakoOff`, `useMakoOff`), homework goes
+on without his step, chats are to read only, and names wait for a person
+(`names_waiting`). A `403 ai_not_allowed` means they said it meanwhile: the
+profile is read again (`noteAiRefusal`; the query client does it for every
+query and mutation). The choice stands in the Profile (`AiSetting`), and the
+question's words are the phone app's (`consent/words.ts`: change both). The
+Arena's chat rules stand in the message box's place until accepted
+(`CHAT_RULES_VERSION`), and "Report this answer" (`tutor/ReportAnswer`) under
+everything Mako writes. A server without `ai_permission` shows none of it.
+The mock: `MOCK_CONSENT=on|old`, `POST /v1/mock/names` accepts waiting names.
+
 The Arena (spec §32; `api/arena.ts`; sidebar Arena, `/arena/*`,
 `screens/arena/`; an account with `me.arena` false has no link to it and
 `RequireArena` answers its addresses, `hasArena`): live 1-on-1 duels on approved multiple-choice bank

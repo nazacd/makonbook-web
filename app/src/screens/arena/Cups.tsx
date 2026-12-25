@@ -7,6 +7,7 @@ import {
   type ArenaCard, type ArenaCup, type ArenaCupSummary, type ArenaCupTie, type CupFormat, type Subject,
 } from '@/api/arena';
 import { ApiError } from '@/api/client';
+import { useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
 
 import { usePrefs } from './Lobby';
@@ -558,6 +559,9 @@ const localInput = (t: number) => {
 
 function MakeCup({ onClose }: { onClose: () => void }) {
   const make = useMakeCup();
+  // Names aren't sent to the AI: the cup is made at once, and a person looks at its name.
+  const namesOff = useAiAnswer() === false;
+  const [made, setMade] = useState<{ id: string; name: string } | null>(null);
   const navigate = useNavigate();
   const [prefs] = usePrefs();
   const teacher = useArenaMe().data?.player.teacher ?? false;
@@ -582,7 +586,7 @@ function MakeCup({ onClose }: { onClose: () => void }) {
     const startsAt = startIn > 0 ? new Date(Date.now() + startIn * 60_000) : new Date(at);
     make.mutate(
       { name: name.trim(), public: listed, subject, format, best_of: bestOf, size, starts_at: startsAt.toISOString(), join: play, ...(password ? { password } : {}) },
-      { onSuccess: (c) => navigate(`/arena/cups/${c.id}`) },
+      { onSuccess: (c) => (namesOff && c.name !== name.trim() ? setMade({ id: c.id, name: c.name }) : navigate(`/arena/cups/${c.id}`)) },
     );
   };
   // A name the automatic check refused goes under the name (spec 33).
@@ -597,7 +601,13 @@ function MakeCup({ onClose }: { onClose: () => void }) {
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(); }}>
+        {made && (
+          <div role="status">
+            <p className="text-[14px] leading-5 text-a-ink">Your cup is ready. It is called “{made.name}” until our team has looked at the name you chose.</p>
+            <button type="button" className="ar-btn ar-btn-solid mt-4 w-full" onClick={() => navigate(`/arena/cups/${made.id}`)}>Open the cup</button>
+          </div>
+        )}
+        <form hidden={!!made} onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(); }}>
           <label className="flex flex-col gap-1 text-[12px] font-semibold text-a-soft">
             Name
             <input value={name} onChange={(e) => { setName(e.target.value.slice(0, 60)); if (nameRefused) make.reset(); }} placeholder={teacher ? 'Group 7 Friday cup' : 'Saturday blitz'} required autoFocus

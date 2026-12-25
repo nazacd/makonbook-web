@@ -248,7 +248,8 @@ module.exports = function cups(x) {
         const at = Date.parse(body.starts_at); if (!at || at < Date.now() - 60e3 || at > Date.now() + 14 * 86400e3) return err(res, 422, 'invalid_arena', 'a start within two weeks');
         if ([...all.values()].filter((c) => c.creator === id && c.status === 'registration').length >= 3) return err(res, 409, 'too_many_cups', 'you have three cups waiting to start');
         if (!require('./moderation.cjs').judge(name, 'cup_name').allowed) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another");
-        const c = make(id, { ...body, name, starts: Math.max(at, Date.now() + 60e3) });
+        // Someone who said no to the AI: a person looks at the name first, the cup is made at once.
+        const c = make(id, { ...body, name: me.ai_permission?.allowed === false ? 'Cup K7Q2' : name, starts: Math.max(at, Date.now() + 60e3) });
         return json(res, 201, full(c, id));
       }
       if (url === '/v1/arena/cups/join' && req.method === 'POST') {

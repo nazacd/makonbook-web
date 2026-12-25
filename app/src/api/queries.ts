@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, api, call } from './client';
+import type { UsernameSet } from './coming';
 import type { MyAttendance, Profile } from './types';
 
 export const meKey = ['me'] as const;
@@ -52,8 +53,10 @@ export function useChangePassword() {
 export function useSetUsername() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (username: string) => call(api.PUT('/v1/auth/username', { body: { username } })),
-    onSuccess: ({ username }) => {
+    mutationFn: (username: string): Promise<UsernameSet> => call(api.PUT('/v1/auth/username', { body: { username } })),
+    onSuccess: ({ username, waiting }) => {
+      // A person at the school looks at it first: the old one stays until then.
+      if (waiting) return queryClient.invalidateQueries({ queryKey: meKey });
       queryClient.setQueryData<Profile>(meKey, (me) => me && { ...me, username });
     },
   });

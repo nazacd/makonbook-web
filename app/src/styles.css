@@ -1087,7 +1087,8 @@ html[data-season="winter"]:not([data-season-fx="off"]) .mb-frost-light::after { 
 .ar-ping { animation: ar-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
 .ar-pop { animation: ar-pop .32s cubic-bezier(.3, 1.4, .5, 1) both; }
 .ar-rise { animation: ar-rise .4s ease both; }
-.ar-fade { animation: fade .2s ease both; }
+/* Not `both`: a kept end state would hold the page's sheets under the tab bar. */
+.ar-fade { animation: fade .2s ease backwards; }
 .ar-confetti { position: absolute; width: 5px; height: 5px; border-radius: 50%; opacity: .75; animation: ar-drift 9s linear infinite; }
 @keyframes ar-breathe { 0%, 100% { opacity: .5; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
 @keyframes ar-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.8); } }
