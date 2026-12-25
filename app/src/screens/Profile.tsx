@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { formatUzPhone, needsPhone } from '@/api/accounts';
+import { namesWaiting } from '@/api/consent';
 import { useGoals } from '@/api/learning';
 import { countryName } from '@/api/universities';
 import { useMe, useParentCode } from '@/api/queries';
@@ -12,6 +13,7 @@ import { EditProfile } from '@/components/accounts/EditProfile';
 import { PhotoEditor } from '@/components/accounts/PhotoEditor';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark } from '@/components/brand/Logo';
+import { AiSetting } from '@/components/consent/AiPermission';
 import { GoalsModal } from '@/components/dashboard/GoalsModal';
 import { UniversityBadge } from '@/components/onboarding/Crest';
 import { SCENES } from '@/components/season/scenes';
@@ -53,6 +55,7 @@ export function Profile() {
   const [editing, setEditing] = useState(false);
   const [photo, setPhoto] = useState(false);
   const name = normalCase(`${profile.first_name} ${profile.last_name}`);
+  const waiting = namesWaiting(profile);
   const g = goals.data;
   const days = g?.exam_date ? Math.round((Date.parse(`${g.exam_date}T00:00:00Z`) - Date.parse(`${schoolDate(now)}T00:00:00Z`)) / 86_400_000) : null;
 
@@ -79,6 +82,7 @@ export function Profile() {
       </div>
       <SeasonalEffects />
       <Sounds />
+      <AiSetting />
       <button type="button" onClick={() => void signOut()} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-control border border-line text-[14px] font-bold text-bad hover:bg-bad-tint">
         <LogOut size={16} aria-hidden="true" /> Sign out
       </button>
@@ -105,6 +109,11 @@ export function Profile() {
                 {student ? 'Student' : 'Teacher'}
                 {profile.status === 'registered' ? <Pill tone="neutral">Free account</Pill> : <Pill tone="primary">SATMAKON {student ? 'student' : 'teacher'}</Pill>}
               </p>
+              {(waiting.first_name || waiting.last_name) && (
+                <p role="status" className="t-footnote mt-2 max-w-md text-ink-2">
+                  <b className="font-semibold text-ink">{[waiting.first_name ?? profile.first_name, waiting.last_name ?? profile.last_name].join(' ')}</b>: our team will look at your new name first. Until then the old one stays.
+                </p>
+              )}
               <div className="mt-3.5 flex flex-wrap gap-2">
                 <button type="button" onClick={() => setEditing(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-bold text-on-primary hover:bg-primary-hover">
                   <Pencil size={14} aria-hidden="true" /> Edit profile
@@ -123,6 +132,7 @@ export function Profile() {
                   <Pencil size={13} aria-hidden="true" />
                 </Link>
               </span>
+              {waiting.username && <span className="t-caption block font-medium text-ink-2">{waiting.username} waits for our team to look at it</span>}
             </Fact>
             <Fact icon={Mail} label="Email">
               <span className="break-all">{profile.email ?? 'Not added'}</span>

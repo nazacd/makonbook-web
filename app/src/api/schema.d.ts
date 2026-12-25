@@ -607,8 +607,59 @@ export interface paths {
          *     back to HolliHop's — only for people in HolliHop: a registered student
          *     needs both. A name typed here goes through the automatic check (spec
          *     33): `422 name_not_allowed` when it is unfit to show other students.
+         *     For someone who said no to the AI (spec 45.2) a new name waits for a
+         *     person instead: it is in the answer's `names_waiting`, and the old one
+         *     stays meanwhile.
          */
         put: operations["saveProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/ai-permission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say whether the AI may read what you write
+         * @description Spec 45.1. Whether what a person writes may go to the AI company
+         *     behind Mako and the check of chat. Asked once by the app, changed at
+         *     any time. Not asked: everything works as before. No: nothing of theirs
+         *     is sent; Mako and writing in the Arena's chats answer `403
+         *     ai_not_allowed`, a homework mistake doesn't need Mako, and names, cup
+         *     names and shared decks wait for a person.
+         */
+        put: operations["setAIPermission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/chat-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept the Arena chat's rules
+         * @description Spec 45.3. `version` is the edition of the rules the app shows; ask
+         *     again when the profile's `chat_rules.version` is null or lower. An
+         *     older edition never replaces a newer one. Nothing is refused to
+         *     someone who hasn't accepted them.
+         */
+        put: operations["acceptChatRules"];
         post?: never;
         delete?: never;
         options?: never;
@@ -637,7 +688,9 @@ export interface paths {
          *     number and linked accounts are free for a new account afterwards.
          *     SAT MAKON's own students and teachers (`status: enrolled`, teachers)
          *     get `403 school_account`: they are in the school's records and only
-         *     the office removes them.
+         *     the office removes them. Sign in with Apple is also revoked at Apple,
+         *     afterwards (spec 21.9). The body is optional, and nothing in it can
+         *     stop the deletion.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -3438,7 +3491,9 @@ export interface paths {
         };
         /**
          * A teacher's fines for ratings that were due and not given
-         * @description Spec 29.8. Each is one student of one lesson. A fine of a lesson with
+         * @description Spec 29.8. Each is one student of one lesson, or of one week (29.12).
+         *     A week's fine is only the main teacher's: the one with the most of the
+         *     group's lessons that week (those with equally many share it). A fine of a lesson with
          *     several teachers is split between them (`share_uzs`).
          */
         get: operations["missedRatings"];
@@ -3649,6 +3704,7 @@ export interface paths {
          *     from) and the student's month in this group. A lesson can be rated on
          *     its own day and for `rules.edit_days` after (by default none: until
          *     midnight, school time), and only on a day the group has a lesson;
+         *     in a week rated as a whole (29.12) too, but none is due then;
          *     anything else reads with `editable` false. Opening today's sheet of a
          *     lesson that must be rated writes what is due for it. 403 for a group
          *     the teacher doesn't teach.
@@ -3703,6 +3759,105 @@ export interface paths {
          * @description While the lesson can still be changed (409 `rating_closed` after, `not_lesson_day` for a day without a lesson). 404 if there was none.
          */
         delete: operations["removeRating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/rating/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A week of all the teacher's groups, to rate each student once
+         * @description Spec 29.12. From the Monday the office sets (`weekly_from`) a teacher
+         *     rates each student of a group once a week, 0 to 5. `on` says whether
+         *     this week is rated so; while it is false the lessons are rated one by
+         *     one (`/v1/teacher/groups/{id}/ratings`), and there are no groups here.
+         *     `missing` counts the students whose rating is due and not given yet,
+         *     by the week or by a lesson of it.
+         */
+        get: operations["teacherRatingWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/groups/{id}/week-ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A group's week to rate
+         * @description Spec 29.12. The group's students now, each with the weekly rating if
+         *     there is one, the ratings of single lessons, the attendance, last
+         *     week's rating and suggestions for the five scores (never saved by the
+         *     API; null where nothing is known). 409 `weekly_off` for a week before
+         *     `weekly_from`; 403 for a group the teacher doesn't teach.
+         */
+        get: operations["weekRatingSheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/groups/{id}/week-ratings/{week}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save weekly ratings, of one student or of many
+         * @description Spec 29.12. Each student on their own: what can't be saved is
+         *     `refused` with a code and the rest is saved. Safe to send again. A
+         *     rating counts from when the teacher made it: now, less the time from
+         *     `saved_at` to `sent_at` by the phone's clock (now without them). One
+         *     made before the week closed is taken until `accepts_until`; an older
+         *     one never takes the place of a newer one (`older`). The same request
+         *     again (the same `saved_at`) changes nothing, whatever came between;
+         *     without `saved_at` a request is a new rating, made when it came. Times that can't be are taken as made now. Whole
+         *     requests
+         *     fail with 409 `weekly_off`, 422 `invalid_date`, 422 `invalid_rating`
+         *     (no ratings, or more than 100), 503 `unavailable` (try again).
+         */
+        put: operations["saveWeekRatings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/teacher/groups/{id}/week-ratings/{week}/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back a student's weekly rating
+         * @description While the week is open (409 `rating_closed` after, 409 `weekly_off` before `weekly_from`). 404 if there was none.
+         */
+        delete: operations["removeWeekRating"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3878,7 +4033,8 @@ export interface paths {
          *     tools, today's allowance, the hints already opened in this set, and
          *     earlier conversations. `403 tutor_off` in a Question Rush, an exam or
          *     a competition still being played; `403 enrolled_only` for free
-         *     accounts and teachers.
+         *     accounts and teachers; `403 ai_not_allowed` for someone who said no to
+         *     the AI (spec 45.1), here and for the hints, remixes and messages.
          */
         get: operations["tutorOpen"];
         put?: never;
@@ -3947,6 +4103,32 @@ export interface paths {
         get: operations["tutorThread"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tutor/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report an answer of Mako
+         * @description Spec 45.5. Names exactly one answer: `message_id` (his message in a
+         *     conversation), `thread_id` (his explanation of a homework mistake),
+         *     `question_id` with `hint` (1 to 3), or `remix_id`. Once per person and
+         *     answer: sent again, nothing changes. The office reads the question,
+         *     what was asked just before and this answer; not the rest of the
+         *     conversation. Also for someone who said no to the AI since. At most 30
+         *     a day (`429 rate_limited`).
+         */
+        post: operations["tutorReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5050,9 +5232,82 @@ export interface paths {
          * Change the rating's rules (the rating right)
          * @description Spec 29.6. They apply from now: to the months as they are computed,
          *     and to what closes and is fined afterwards. 422 `invalid_rating` for
-         *     a value out of range.
+         *     a value out of range. Fewer extra days
+         *     count for weeks from the next one on. `weekly_from` is changed by itself
+         *     (`/v1/admin/rating/weekly`); here it is ignored.
          */
         put: operations["adminSaveRatingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rating/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * From which Monday a week is rated, not a lesson (the rating right)
+         * @description Spec 29.12. A Monday still to come, or null to take it back. Once it
+         *     has come it stays: 409 `weekly_started`. 422 `invalid_rating` for a
+         *     day that isn't a Monday to come.
+         */
+        put: operations["adminSetWeeklyRatings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rating/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A week's ratings by group and teacher, with who is missing
+         * @description Spec 29.12. The groups of the admin's branches with a lesson that
+         *     week, by name. A settled group's figures are as it was settled;
+         *     the others' as they stand now.
+         */
+        get: operations["adminRatingWeek"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/rating/weeks/{week}/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a week as off, for a branch or the whole school, or take the mark back
+         * @description Spec 29.12. While a week is marked nobody is asked for it or fined. A
+         *     week to come, this one, or the one just past until it is settled.
+         *     Taken back, the week is counted as if it had never been marked: at
+         *     its usual time, or within ten minutes when that has passed; possible
+         *     until a week after the usual time. 409 `rating_closed` after either.
+         *     The whole school only by an admin of every branch (404 otherwise);
+         *     404 too when there is no mark to take back. Every change is kept with
+         *     who, when and why.
+         */
+        put: operations["adminRatingWeekOff"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5072,7 +5327,7 @@ export interface paths {
          * @description Spec 29.7. A group's lesson days are its schedule's (from HolliHop),
          *     with the changes made here: a day cancelled or a lesson added. A
          *     group that is `required` has ratings due for its first lessons of
-         *     each week.
+         *     each week, or one a week (29.12).
          */
         get: operations["adminRatingGroups"];
         put?: never;
@@ -6017,7 +6272,9 @@ export interface paths {
          * @description Spec 36.6. What was cancelled stays cancelled, and their teachers are attached again by hand. An account made
          *     here starts like a new one: the last 4 digits of the phone, once (409 as when making one, if the number is
          *     someone's by now), and so does a teacher joined from one whose card has no lessons any more. 409 `support_on`
-         *     when they are on, `support_off` when they are fired in HolliHop, or were chosen from it and have no lessons there.
+         *     when they are on, `support_off` when they are fired in HolliHop, deleted there (make a new account), or were chosen
+         *     from it and have no lessons there. 503 `unavailable` with `Retry-After` when a sync is giving the numbers out
+         *     for longer than a few seconds, as for every change of an account.
          */
         post: operations["adminSwitchSupportOn"];
         delete?: never;
@@ -6061,8 +6318,9 @@ export interface paths {
          * They are one person; join them
          * @description Spec 36.6. Everything of the account (password, sessions, linked accounts, attached teachers, checks, support
          *     lessons, ratings) becomes the HolliHop teacher's, and the account goes. It can't be undone. It needs the
-         *     support right for both people: the teacher one the admin may choose from HolliHop, and of their branches if a
-         *     support teacher already (403 `support_ask_manager`). 409 `support_not_joinable`: a student's number, several
+         *     support right for both people: the teacher has a lesson in one of the admin's branches (now, or within 14 days),
+         *     and is of their branches if a support teacher already; a teacher with no lesson now is for someone who sees
+         *     every branch (403 `support_ask_manager`). 409 `support_not_joinable`: a student's number, several
          *     HolliHop people have it, or the teacher no longer works.
          */
         post: operations["adminJoinSupportAccount"];
@@ -6841,6 +7099,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tutor/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mako's answers students reported (the reports right) */
+        get: operations["adminTutorReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tutor/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Resolve a reported answer, or open it again (the reports right) */
+        put: operations["adminSetTutorReport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/waiting-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Texts waiting for a person (the arena right)
+         * @description Spec 45.2. Names, cup names and shared decks of those who don't let the AI read them, oldest first, at most 200.
+         */
+        get: operations["adminWaitingTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/waiting-texts/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a waiting text, or not (the arena right)
+         * @description Accepted, the person has the name, the cup its name, and other
+         *     students see the deck. The writer of a name is told either way.
+         */
+        post: operations["adminDecideWaitingText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/practice/reports": {
         parameters: {
             query?: never;
@@ -7357,7 +7690,8 @@ export interface paths {
          *     `removed`. In a match's chat, a spectator's message reaches the
          *     players only once the open question closes. `429 slow_down`; `403
          *     muted` (with `muted_until`) for a player whose messages kept being
-         *     taken down.
+         *     taken down; `403 ai_not_allowed` for someone who said no to the AI
+         *     (spec 45.1): they read the chats, and don't write in them.
          */
         post: operations["arenaSend"];
         delete?: never;
@@ -7399,7 +7733,7 @@ export interface paths {
         head?: never;
         /**
          * Edit one's own message
-         * @description Checked again like a new one (spec 33); a message taken down can't be edited. `403 muted`.
+         * @description Checked again like a new one (spec 33); a message taken down can't be edited. `403 muted`; `403 ai_not_allowed` (spec 45.1).
          */
         patch: operations["arenaEditMessage"];
         trace?: never;
@@ -7425,7 +7759,8 @@ export interface paths {
          *     weeks); a listed cup is announced in the global chat. `409
          *     too_many_cups` when the reader has three waiting to start; `422
          *     name_not_allowed` when the automatic check (spec 33) finds the name
-         *     unfit to list.
+         *     unfit to list. For someone who said no to the AI (spec 45.2) the cup is
+         *     made as "Cup <code>" and gets its name when a person accepts it.
          */
         post: operations["arenaMakeCup"];
         delete?: never;
@@ -8131,6 +8466,121 @@ export interface paths {
          *     changed, whichever came first.
          */
         get: operations["adminSchoolStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The school's employees (the staff right)
+         * @description Spec 44. Everyone who works at SAT MAKON, from the office's staff list and the panel, those still working first, in the list's order; with the branches to choose from. A teacher's photo is their portrait (spec 37.10).
+         */
+        get: operations["adminEmployees"];
+        put?: never;
+        /**
+         * Add an employee
+         * @description Spec 44. A HolliHop employee newly joined is asked of HolliHop for their name and position (503 `unavailable` when it doesn't answer). A teacher, employee or panel account joined to another employee answers 409 `employee_linked`.
+         */
+        post: operations["adminAddEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/employees/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People an employee can be joined to
+         * @description Spec 44. Teachers (ours, HolliHop's and office accounts), the panel's SATMAKON accounts and HolliHop's employees whose name has `q` (two letters at least); each says the employee they are joined to already. Without HolliHop, or while it doesn't answer (`employees_missing`), its employees are left out.
+         */
+        get: operations["adminEmployeePeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an employee
+         * @description Spec 44. The whole record, as POST takes it. A teacher joined now who has no portrait takes the employee's photo as their portrait. `left` true keeps the day they were first marked as left.
+         */
+        put: operations["adminChangeEmployee"];
+        post?: never;
+        /**
+         * Remove an employee
+         * @description Spec 44. Their own photo goes with them; a teacher's portrait stays.
+         */
+        delete: operations["adminDeleteEmployee"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/employees/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an employee's photo
+         * @description Spec 44. The picture is the raw body (JPEG, PNG or WebP, at most
+         *     512 KB and 4096 pixels a side); its bytes decide what it is. A
+         *     teacher's becomes their portrait (spec 37.10), on the results board
+         *     and in the app too. The old photo is deleted; the new one has a new URL.
+         */
+        put: operations["adminSetEmployeePhoto"];
+        post?: never;
+        /**
+         * Take an employee's photo away
+         * @description Spec 44. A teacher's portrait goes with it.
+         */
+        delete: operations["adminRemoveEmployeePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A photo, on the panel's origin
+         * @description Spec 44. An employee's photo or a teacher's portrait, for anyone signed in to the panel (the profile shows their own). The same photo is public at `/v1/photos/{id}`.
+         */
+        get: operations["adminPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9309,7 +9759,7 @@ export interface components {
          * @description What the panel lets someone see or do; every admin route needs one (else 403 `forbidden`).
          * @enum {string}
          */
-        AdminRight: "school" | "results" | "results_settings" | "activity" | "attendance" | "hollihop" | "merge_accounts" | "rating" | "exams" | "support" | "support_lessons" | "support_topics" | "parents" | "practice" | "reports" | "arena" | "courses" | "course_reviews" | "access";
+        AdminRight: "school" | "staff" | "results" | "results_settings" | "activity" | "attendance" | "hollihop" | "merge_accounts" | "rating" | "exams" | "support" | "support_lessons" | "support_topics" | "parents" | "practice" | "reports" | "arena" | "courses" | "course_reviews" | "access";
         PracticeTestSummary: {
             /** @description The bank's test id, e.g. DAY12 */
             code: string;
@@ -10092,6 +10542,10 @@ export interface components {
             off_by: string | null;
             /** @description POST …/on works: they are off (and not gone from HolliHop), or a joined support teacher let go while their card had no lessons */
             can_switch_on: boolean;
+            /** @description They came from an account made here: they stay a support teacher whatever their lessons in HolliHop, until switched off here or fired there */
+            joined: boolean;
+            /** @description HolliHop doesn't list their card any more; if they work here again, a new account is the way */
+            deleted: boolean;
             /** @description Planned sessions at one hour, both kept when two accounts of theirs were joined */
             overlaps: {
                 /** Format: date-time */
@@ -10176,7 +10630,7 @@ export interface components {
             /** @description The admin has the support right for both people; otherwise a manager decides */
             can_decide: boolean;
             /**
-             * @description name: not exactly the same first name and surname; branch: the same, but the teacher teaches (or gives support lessons) in a branch that neither is the account's nor belongs to who made it; student: a student's number; shared: several HolliHop people have it; failed: the sync tried to join them and couldn't
+             * @description name: not exactly the same first name and surname; branch: the same, but the teacher teaches (or gives support lessons) in a branch that neither is the account's nor belongs to who made it (as their rights are now); student: a student's number; shared: several HolliHop people have it; failed: the sync tried to join them and couldn't
              * @enum {string}
              */
             reason: "name" | "branch" | "student" | "shared" | "failed";
@@ -12566,6 +13020,62 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            /** @description Mako's answer, and the reader reported it (in a conversation read again) */
+            reported?: boolean;
+        };
+        TutorReported: {
+            reported: boolean;
+        };
+        /** @description An answer of Mako a student reported, with the words as they were (spec 45.5). */
+        AdminTutorReport: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description What he said: in a conversation, about a homework mistake, a hint, a new question he made
+             * @enum {string}
+             */
+            kind: "message" | "explanation" | "hint" | "remix";
+            /**
+             * Format: uuid
+             * @description The bank's question; null for a course's exercise
+             */
+            question_id: string | null;
+            course: string | null;
+            course_item: string | null;
+            /** @description The passage, the question and its choices, in the content format */
+            question: string;
+            /** @description What the student had asked; empty for a hint or a remix */
+            asked: string;
+            answer: string;
+            /** @enum {string} */
+            reason: "wrong" | "unclear" | "offensive" | "other";
+            note: string;
+            /** @enum {string} */
+            status: "open" | "resolved";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description The admin's name */
+            resolved_by: string | null;
+            student: components["schemas"]["PracticeStudent"];
+        };
+        /** @description A name, a cup's name or a shared deck of someone who doesn't let the AI read it (spec 45.2). */
+        AdminWaitingText: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "username" | "first_name" | "last_name" | "cup_name" | "deck";
+            text: string;
+            /** Format: date-time */
+            created_at: string;
+            person: {
+                /** @enum {string} */
+                kind: "student" | "teacher";
+                id: number;
+                first_name: string;
+                last_name: string;
+            };
         };
         TutorThread: {
             /** Format: uuid */
@@ -12848,6 +13358,342 @@ export interface components {
             attendance: number;
             behavior: number;
         };
+        /** @description The five things a week is rated on, each 0 to 5 (a point is two of 0 to 10), with one decimal where it is a mean */
+        WeekScores: {
+            homework: number;
+            progress: number;
+            activity: number;
+            attendance: number;
+            behavior: number;
+        };
+        /** @description A student's week in a group, 0 to 5 */
+        WeekGrade: components["schemas"]["WeekScores"] & {
+            /**
+             * Format: date
+             * @description Its Monday
+             */
+            week: string;
+            /**
+             * Format: date
+             * @description Its Sunday
+             */
+            until: string;
+            group_id: number;
+            group_name: string;
+            /** @description The mean of the five, one decimal */
+            grade: number;
+            /**
+             * @description week: the teacher's weekly rating; lessons: worked out from the week's lesson ratings (also before weekly ratings began)
+             * @enum {string}
+             */
+            from: "week" | "lessons";
+            /** @description Null with `lessons` */
+            comment: string | null;
+            /** @description Null with `lessons` */
+            teacher_name: string | null;
+        };
+        /** @description A week (Monday to Sunday, school time) and until when it can be rated */
+        WeekLimits: {
+            /**
+             * Format: date
+             * @description Its Monday
+             */
+            week: string;
+            /**
+             * Format: date
+             * @description Its Sunday
+             */
+            until: string;
+            /**
+             * Format: date
+             * @description The last day to rate it, until 23:59: the Sunday, or later with the office's extra days
+             */
+            closes_on: string;
+            /**
+             * Format: date-time
+             * @description The midnight after `closes_on`
+             */
+            closes_at: string;
+        };
+        WeekCounts: {
+            students: number;
+            /** @description With a rating of the week or of a lesson in it, due or not */
+            rated: number;
+            /** @description Whose rating must be given */
+            due: number;
+            /** @description Due and not given yet */
+            missing: number;
+        };
+        /**
+         * @description not_open: the week, or the group's first lesson of it, is still to come; no_lessons: the group has none that week
+         * @enum {string}
+         */
+        WeekState: "open" | "not_open" | "closed" | "no_lessons";
+        /**
+         * @description Why nothing is due in the week and nobody is fined; null: it is
+         *     counted. week_off: the office marked it (a holiday); days_unknown:
+         *     HolliHop's lesson days weren't read; worker_down: the platform was
+         *     down in the week's last hours; teachers_unknown: nobody knows who
+         *     taught one of the group's lessons, or none of them has a teacher.
+         * @enum {string|null}
+         */
+        WeekNotCounted: "week_off" | "days_unknown" | "worker_down" | "teachers_unknown" | null;
+        TeacherRatingWeek: components["schemas"]["WeekLimits"] & components["schemas"]["WeekCounts"] & {
+            /** @description This week is rated as a whole; false: by lesson, and nothing is listed */
+            on: boolean;
+            /** Format: date */
+            weekly_from: string | null;
+            /**
+             * Format: date
+             * @description The current week's Monday
+             */
+            this_week: string;
+            state: components["schemas"]["WeekState"];
+            /**
+             * Format: date-time
+             * @description A rating made before `closes_at` and sent later is taken until then
+             */
+            accepts_until: string;
+            /** @description The weeks that can be rated now, newest first */
+            open_weeks: (components["schemas"]["WeekLimits"] & {
+                missing: number;
+            })[];
+            /** @description The teacher's groups, by name */
+            groups: (components["schemas"]["WeekCounts"] & {
+                id: number;
+                name: string;
+                office: string;
+                /** @description The office switched the group on: missing ratings are fined */
+                required: boolean;
+                state: components["schemas"]["WeekState"];
+                not_counted: components["schemas"]["WeekNotCounted"];
+                /** @description A missed rating's fine would be this teacher's, or a share of it: they have the most of the group's lessons this week. False for a stand-in, who can rate all the same */
+                pays: boolean;
+                lessons: string[];
+                /**
+                 * Format: date
+                 * @description The first lesson; null with none
+                 */
+                opens_on: string | null;
+            })[];
+            rules: components["schemas"]["RatingRules"];
+        };
+        /** @description A weekly rating as it is saved */
+        WeekRating: components["schemas"]["WeekScores"] & {
+            grade: number;
+            comment: string;
+            /** @description Who saved it last */
+            teacher_name: string;
+            /**
+             * Format: date-time
+             * @description When the teacher made it
+             */
+            given_at: string;
+            /**
+             * Format: date-time
+             * @description When it came
+             */
+            updated_at: string;
+        };
+        /** @description A score the platform would give, with the reason; null where nothing is known */
+        RatingSuggestion: null | {
+            score: number;
+            /** @enum {string} */
+            code: "attendance" | "homework_checks" | "homework_app" | "level_check" | "homework_answers" | "last_rating";
+            /** @description A few words, in English */
+            reason: string;
+            /**
+             * @description The numbers behind it, by code. attendance: lessons, came, late;
+             *     homework_checks: checks, done; homework_app: homeworks, done,
+             *     exercises, exercises_done; level_check: checks, percent;
+             *     homework_answers: answers, right; last_rating: none.
+             */
+            facts: {
+                [key: string]: number;
+            };
+        };
+        WeekRatingSheet: components["schemas"]["WeekLimits"] & {
+            group: {
+                id: number;
+                name: string;
+            };
+            required: boolean;
+            /** @description Whose a missed rating's fine is: the teacher with the most of the group's lessons this week, or those with equally many, who share it */
+            teachers: string[];
+            state: components["schemas"]["WeekState"];
+            not_counted: components["schemas"]["WeekNotCounted"];
+            /** Format: date */
+            opens_on: string | null;
+            /** Format: date-time */
+            accepts_until: string;
+            lessons: string[];
+            rated: number;
+            due: number;
+            missing: number;
+            rules: components["schemas"]["RatingRules"];
+            /** @description The group's students now, by surname */
+            students: {
+                client_id: number;
+                first_name: string;
+                last_name: string;
+                photo_url: string | null;
+                /** @description The rating must be given */
+                due: boolean;
+                /**
+                 * @description Why it needn't be: the group isn't switched on; the week isn't counted (the group's `not_counted`); no lesson of theirs this week; joined on the day of the last lesson or later; absent from every lesson. They can be rated all the same
+                 * @enum {string|null}
+                 */
+                not_due: "not_required" | "not_counted" | "no_lessons" | "joined_late" | "absent" | null;
+                rated: boolean;
+                /** @description The week's grade, 0 to 5: the weekly rating's, else the lessons' */
+                grade: number | null;
+                rating: null | components["schemas"]["WeekRating"];
+                /** @description Their lessons of the week */
+                attendance: {
+                    /** Format: date */
+                    date: string;
+                    /**
+                     * @description Null: not known
+                     * @enum {string|null}
+                     */
+                    state: "present" | "late" | "absent" | null;
+                }[];
+                lesson_ratings: {
+                    /** Format: date */
+                    date: string;
+                    grade: number;
+                    teacher_name: string;
+                }[];
+                /** @description The rating of the week before, or null */
+                last_week: null | (components["schemas"]["WeekScores"] & {
+                    /** Format: date */
+                    week: string;
+                    grade: number;
+                    /** @description This teacher gave it */
+                    mine: boolean;
+                });
+                suggestions: {
+                    homework: components["schemas"]["RatingSuggestion"];
+                    progress: components["schemas"]["RatingSuggestion"];
+                    activity: components["schemas"]["RatingSuggestion"];
+                    attendance: components["schemas"]["RatingSuggestion"];
+                    behavior: components["schemas"]["RatingSuggestion"];
+                };
+            }[];
+        };
+        WeekRatingsSaved: components["schemas"]["WeekCounts"] & {
+            /** Format: date */
+            week: string;
+            state: components["schemas"]["WeekState"];
+            /** @description One for each rating sent, in that order */
+            results: {
+                client_id: number;
+                /**
+                 * @description older: a newer rating is there and stays
+                 * @enum {string}
+                 */
+                status: "saved" | "older" | "refused";
+                /**
+                 * @description Why it was refused; sending it again won't help
+                 * @enum {string|null}
+                 */
+                code: "rating_closed" | "not_open" | "no_lessons" | "not_in_group" | "invalid_rating" | null;
+                message: string | null;
+                /** @description As it is saved now; null when refused, or when it was taken back since (`older`) */
+                rating: null | components["schemas"]["WeekRating"];
+            }[];
+        };
+        /** @description Why a week isn't counted for the whole school (its figures are 0 then); null when it is */
+        WeekSkip: null | {
+            /** @enum {string} */
+            reason: "week_off" | "days_unknown" | "worker_down";
+            /** @description The office's reason for a week off */
+            note: string;
+        };
+        AdminRatingWeek: components["schemas"]["WeekLimits"] & components["schemas"]["WeekCounts"] & {
+            /** @description False: the week is rated by lesson, and nothing is listed */
+            on: boolean;
+            /** Format: date */
+            weekly_from: string | null;
+            /** Format: date */
+            this_week: string;
+            state: components["schemas"]["WeekState"];
+            /**
+             * Format: date-time
+             * @description When missing ratings become fines
+             */
+            settles_at: string;
+            not_counted: components["schemas"]["WeekSkip"];
+            /** @description The office's marks of this week as off */
+            off: {
+                /** @description Null: the whole school */
+                office_id: number | null;
+                office: string;
+                reason: string;
+                by: string;
+                /** @description The ratings due and not given that count again when it is taken back (0 while another mark covers them) */
+                missing: number;
+                /** @description Why the week isn't counted all the same when it is taken back; null: it is */
+                otherwise: components["schemas"]["WeekNotCounted"];
+                can_take_back: boolean;
+            }[];
+            /** @description Every mark and taking back of this week, newest first */
+            off_log: {
+                office_id: number | null;
+                office: string;
+                /** @description Marked; false: taken back */
+                off: boolean;
+                reason: string;
+                by: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+            /**
+             * Format: date-time
+             * @description The usual time has passed, and the week waits until then at most for HolliHop's lesson days to be read
+             */
+            waiting_until: string | null;
+            /** @description The week isn't settled yet */
+            can_mark_off: boolean;
+            fines: number;
+            /** @description The fines not waived */
+            open_uzs: number;
+            groups: (components["schemas"]["WeekCounts"] & {
+                id: number;
+                name: string;
+                office: string;
+                required: boolean;
+                state: components["schemas"]["WeekState"];
+                settled: boolean;
+                not_counted: components["schemas"]["WeekNotCounted"];
+                lessons: string[];
+                /** @description Whose a fine is (the most of the week's lessons) */
+                teachers: string[];
+                missing_students: {
+                    client_id: number;
+                    name: string;
+                    /** @description Once the week is settled */
+                    fine: null | {
+                        id: number;
+                        amount_uzs: number;
+                        /** @enum {string} */
+                        status: "open" | "waived";
+                    };
+                }[];
+            })[];
+            /** @description The most missing first. A student two teachers share counts for each */
+            teachers: {
+                id: number;
+                name: string;
+                groups: number;
+                /** @description Of those due */
+                rated: number;
+                due: number;
+                missing: number;
+                /** @description Their share of the fines not waived */
+                open_uzs: number;
+            }[];
+        };
         /** @description The rating's rules as they are now (the rating right changes them, spec 29.6) */
         RatingRules: {
             /** @description The weight of the newest rating in a group's month figure */
@@ -12864,6 +13710,11 @@ export interface components {
             required_per_week: number;
             /** @description The fine for a rating that was due and not given */
             fine_uzs: number;
+            /**
+             * Format: date
+             * @description The Monday from which each student is rated once a week, 0 to 5, and not by lesson (29.12); null: not set
+             */
+            weekly_from: string | null;
         };
         RatingBoardRow: {
             rank: number;
@@ -12884,6 +13735,8 @@ export interface components {
             qualifies: boolean;
         };
         MyRating: {
+            /** @description The weeks that end in the month, newest first, a line a group: the week's grade, 0 to 5 (29.12) */
+            weeks: components["schemas"]["WeekGrade"][];
             /** @description Every official term result (spec 30), newest first */
             term_grades: components["schemas"]["TermGrade"][];
             /** @description YYYY-MM */
@@ -12909,8 +13762,21 @@ export interface components {
             /** @description The month's ratings, newest first */
             history: (components["schemas"]["RatingScores"] & {
                 id: number;
-                /** Format: date */
+                /**
+                 * Format: date
+                 * @description The lesson's; a weekly rating's: the day it was given
+                 */
                 date: string;
+                /**
+                 * Format: date
+                 * @description A weekly rating (29.12): the week's Monday. Null: a lesson's
+                 */
+                week: string | null;
+                /**
+                 * Format: date
+                 * @description The week's Sunday, else null
+                 */
+                until: string | null;
                 group_id: number;
                 group_name: string;
                 teacher_name: string;
@@ -13163,6 +14029,18 @@ export interface components {
             updated_by: string;
             /** Format: date-time */
             updated_at: string;
+            /**
+             * Format: date
+             * @description The Monday from which a week is rated, not a lesson (29.12); null: not set
+             */
+            readonly weekly_from?: string | null;
+            /** @description That Monday has come: it can't be changed any more */
+            readonly weekly_started?: boolean;
+            /**
+             * Format: date
+             * @description The first Monday that can be set
+             */
+            readonly next_monday?: string;
         };
         AdminRatingGroup: {
             id: number;
@@ -13192,6 +14070,17 @@ export interface components {
             }[];
         };
         AdminRatingReport: {
+            /** @description The settled weeks (29.12) that end in the month, newest first */
+            weeks: {
+                not_counted: components["schemas"]["WeekSkip"];
+                /** Format: date */
+                week: string;
+                /** Format: date */
+                until: string;
+                expected: number;
+                completed: number;
+                missed: number;
+            }[];
             month: string;
             /** @description The fine as it is set now */
             fine_uzs: number;
@@ -13214,8 +14103,18 @@ export interface components {
             }[];
             penalties: {
                 id: number;
-                /** Format: date */
+                /**
+                 * Format: date
+                 * @description The lesson's; a week's fine is of its Sunday
+                 */
                 date: string;
+                /**
+                 * Format: date
+                 * @description A weekly rating's: the week's Monday. Null: a lesson's
+                 */
+                week: string | null;
+                /** Format: date */
+                until: string | null;
                 group_id: number;
                 group_name: string;
                 office: string;
@@ -13472,7 +14371,7 @@ export interface components {
             /**
              * @description homework (a parent's): the support teacher marked the child's homework not done (spec 43.4);
              *     assignment: work from a teacher, or its deadline (spec 23); rating:
-             *     a teacher rated a lesson (spec 29); exam: a mid-term or final exam,
+             *     a teacher rated a lesson or a week (spec 29); exam: a mid-term or final exam,
              *     its time, results or a re-check (spec 35); support: a support
              *     lesson or request (spec 36); arena: a friend request or a cup
              *     (spec 32); practice: a new mock test; competition: a contest
@@ -13495,7 +14394,7 @@ export interface components {
         ParentNotification: {
             id: number;
             /**
-             * @description attendance: the child was absent (told 10 minutes after the lesson's end or after its attendance was finished or its marks last changed, whichever is latest) or late; homework: the support teacher marked the child's homework not done (link /parent/homework); rating: a teacher rated a lesson; exam: a term exam's results; office: the office answered this phone's report. More may come.
+             * @description attendance: the child was absent (told 10 minutes after the lesson's end or after its attendance was finished or its marks last changed, whichever is latest) or late; homework: the support teacher marked the child's homework not done (link /parent/homework); rating: a teacher rated a lesson or a week; exam: a term exam's results; office: the office answered this phone's report. More may come.
              * @enum {string}
              */
             kind: "attendance" | "homework" | "rating" | "exam" | "office";
@@ -13746,6 +14645,106 @@ export interface components {
             all_branches: boolean;
             /** @description The branches they can see (all of them but for an admin). */
             offices: components["schemas"]["Office"][];
+            /** @description Spec 44. Their photo as an employee, or their teacher portrait (spec 37.10), on the panel's origin; null when there is none. */
+            photo_url: string | null;
+            /** @description Who they are on the school's employees' list (spec 44); null when they aren't on it. */
+            employee: null | {
+                name: string;
+                /** @description The list's, else HolliHop's */
+                position: string;
+                /** @description The branch's name, or empty */
+                office: string;
+                phone: string;
+            };
+        };
+        EmployeesListing: {
+            employees: components["schemas"]["Employee"][];
+            offices: components["schemas"]["Office"][];
+        };
+        EmployeeLink: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** @description A HolliHop employee's position */
+            position?: string;
+            /** @description A HolliHop teacher who no longer teaches here */
+            fired?: boolean;
+            /** @description A teacher who is an account made in the panel (spec 36.6), not a HolliHop card */
+            office?: boolean;
+        };
+        /** @description Spec 44. One of the school's people. */
+        Employee: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            office_id: number | null;
+            office_name: string;
+            /** @description As the list or the office has it; HolliHop's is with `hollihop_employee` */
+            position: string;
+            /** @description E.164 where it reads as a number */
+            phone: string;
+            note: string;
+            /**
+             * Format: int32
+             * @description Their number on the staff list, which a new load updates
+             */
+            list_row: number | null;
+            /** @description The teacher they are (HolliHop's, or an office account) */
+            teacher: null | components["schemas"]["EmployeeLink"];
+            /** @description HolliHop's employee they are */
+            hollihop_employee: null | components["schemas"]["EmployeeLink"];
+            /** @description The SATMAKON panel account they are (spec 13.2) */
+            account: null | components["schemas"]["EmployeeLink"];
+            /** @description On the panel's origin */
+            photo_url: string | null;
+            /** @description The photo is their teacher portrait (spec 37.10) */
+            portrait: boolean;
+            /**
+             * Format: date-time
+             * @description When they were marked as left
+             */
+            left_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by: string;
+        };
+        EmployeeInput: {
+            name: string;
+            /** Format: int32 */
+            office_id?: number | null;
+            position?: string;
+            /** @description Any common format; kept in E.164 */
+            phone?: string;
+            note?: string;
+            /** Format: int32 */
+            teacher_id?: number | null;
+            /**
+             * Format: int32
+             * @description HolliHop's employee id
+             */
+            employee_id?: number | null;
+            /** Format: int32 */
+            account_id?: number | null;
+            left?: boolean;
+        };
+        EmployeePerson: {
+            /** @enum {string} */
+            type: "teacher" | "employee" | "account";
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** @description A HolliHop employee's position, Teacher, or an account's username */
+            position: string;
+            fired: boolean;
+            /** @description A teacher who is an account made in the panel (spec 36.6), not a HolliHop card */
+            office: boolean;
+            offices: string[];
+            /**
+             * Format: int32
+             * @description The employee they are joined to already
+             */
+            staff_id: number | null;
         };
         Office: {
             /** @description HolliHop office id */
@@ -13776,6 +14775,8 @@ export interface components {
         };
         Username: {
             username: string;
+            /** @description In the answer: a person reads it first (spec 45.2); not to be sent */
+            waiting?: boolean;
         };
         Profile: {
             /** @enum {string} */
@@ -13810,6 +14811,25 @@ export interface components {
             support?: boolean;
             /** @description The Arena is open to them: false for a support teacher whose account the office made (spec 36.6), who has no groups either */
             arena?: boolean;
+            /** @description Whether the AI may read what they write (`PUT /v1/me/ai-permission`, spec 45.1) */
+            ai_permission?: {
+                /** @description null: not asked yet */
+                allowed: boolean | null;
+                /** Format: date-time */
+                answered_at: string | null;
+            };
+            /** @description The latest edition of the Arena chat's rules they accepted (`PUT /v1/me/chat-rules`, spec 45.3) */
+            chat_rules?: {
+                version: number | null;
+                /** Format: date-time */
+                accepted_at: string | null;
+            };
+            /** @description New names a person reads before they show, for someone who said no to the AI (spec 45.2); null: none */
+            names_waiting?: {
+                username: string | null;
+                first_name: string | null;
+                last_name: string | null;
+            };
             /** @description Current and upcoming groups (enrolled in, or teaching). */
             groups: components["schemas"]["Group"][];
         };
@@ -13982,6 +15002,13 @@ export interface components {
             /** @description The server sends push notifications (spec 39): the phone app asks for permission and registers its token only then */
             push?: boolean;
             /**
+             * @description The address for the app's rules and privacy pages; absent while none is set
+             * @example help@example.com
+             */
+            contact_email?: string;
+            /** @description The privacy policy */
+            privacy_url?: string;
+            /**
              * @description The web app's origin (`https://sat.makonbook.uz`), where Google's
              *     and Telegram's callbacks live; empty when neither is configured.
              *     The phone app opens `{web_origin}/v1/auth/google/start?return=app`
@@ -14002,7 +15029,7 @@ export interface components {
                  * @description Stable machine-readable code.
                  * @enum {string}
                  */
-                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "role_protected" | "own_access" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "similar_done" | "similar_open" | "support_attached" | "support_not_available" | "phone_hollihop_teacher" | "phone_support_teacher" | "phone_switched_off" | "phone_taken" | "support_confirm" | "support_off" | "support_on" | "support_not_joinable" | "support_ask_manager" | "lesson_clash" | "check_not_open" | "check_closed" | "mark_changed" | "nothing_to_take_back" | "students_unmarked" | "invalid_homework_check" | "not_support_teacher" | "remix_failed" | "remix_limit" | "invalid_tutor" | "invalid_push_token" | "invalid_push" | "no_course" | "marker_unavailable" | "not_markable" | "no_items" | "no_extra_practice" | "attempt_finished" | "not_own_pace" | "not_a_test" | "item_final" | "self_item" | "not_self_item" | "invalid_answer" | "students_only" | "not_foundation_group" | "not_course_group" | "place_not_ready" | "place_not_learning" | "extra_stop_not_here" | "nothing_to_undo" | "flow_changed" | "position_retired" | "reason_required";
+                code: "not_found" | "internal" | "unavailable" | "bad_request" | "unauthorized" | "forbidden" | "rate_limited" | "invalid_credentials" | "account_locked" | "password_change_required" | "wrong_password" | "weak_password" | "invalid_username" | "username_taken" | "attendance_disabled" | "too_early" | "lesson_over" | "session_closed" | "invalid_code" | "code_expired" | "not_in_roster" | "device_already_used" | "marked_absent" | "edit_window_closed" | "not_admin" | "set_by_admin" | "role_protected" | "own_access" | "fired" | "version_conflict" | "invalid_question" | "invalid_attempt" | "attempt_id_taken" | "invalid_reviews" | "invalid_parent_code" | "invalid_report" | "test_not_found" | "invalid_parked" | "report_id_taken" | "invalid_goals" | "sms_unavailable" | "invalid_phone" | "too_many_tries" | "invalid_ticket" | "invalid_profile" | "no_account" | "google_taken" | "invalid_email" | "email_taken" | "email_unavailable" | "telegram_unavailable" | "telegram_no_phone" | "phone_already_set" | "phone_required" | "photo_too_large" | "invalid_photo" | "google_unavailable" | "apple_unavailable" | "school_account" | "enrolled_only" | "invalid_onboarding" | "not_needed" | "lesson_locked" | "no_questions" | "finished" | "invalid_answers" | "invalid_assessment" | "invalid_assignment" | "assignment_closed" | "not_open" | "not_an_assessment" | "has_work" | "invalid_page" | "invalid_games" | "invalid_deck" | "too_many_decks" | "deck_too_small" | "own_deck" | "invalid_practice" | "practice_open" | "already_checked" | "not_mergeable" | "competition_locked" | "invalid_competition" | "time_up" | "already_attempted" | "not_live" | "not_checkable" | "in_match" | "invalid_arena" | "not_your_match" | "match_over" | "question_closed" | "already_answered" | "invalid_choice" | "match_not_over" | "blocked" | "not_friends" | "not_accepting" | "no_room" | "slow_down" | "yourself" | "no_cup" | "cup_full" | "cup_started" | "wrong_password" | "not_cup_creator" | "too_few_players" | "too_many_cups" | "muted" | "name_not_allowed" | "tutor_off" | "tutor_limit" | "tutor_busy" | "tutor_unavailable" | "not_remixable" | "similar_done" | "similar_open" | "support_attached" | "support_not_available" | "phone_hollihop_teacher" | "phone_support_teacher" | "phone_switched_off" | "phone_taken" | "support_confirm" | "support_off" | "support_on" | "support_not_joinable" | "support_ask_manager" | "lesson_clash" | "check_not_open" | "check_closed" | "mark_changed" | "nothing_to_take_back" | "students_unmarked" | "invalid_homework_check" | "not_support_teacher" | "remix_failed" | "remix_limit" | "invalid_tutor" | "ai_not_allowed" | "not_possible" | "invalid_push_token" | "invalid_push" | "no_course" | "marker_unavailable" | "not_markable" | "no_items" | "no_extra_practice" | "attempt_finished" | "not_own_pace" | "not_a_test" | "item_final" | "self_item" | "not_self_item" | "invalid_answer" | "students_only" | "not_foundation_group" | "not_course_group" | "place_not_ready" | "place_not_learning" | "extra_stop_not_here" | "nothing_to_undo" | "flow_changed" | "position_retired" | "reason_required";
                 /** @description Human-readable explanation; may change. */
                 message: string;
                 /** @description For a rejected form (`invalid_question`): what is wrong, per field (e.g. `stem`, `choices.B`). For `lesson_locked` and `enrolled_only` (the courses, spec 42.3): `lock`, why it is locked: `enrolled_only`, `not_started` (the group's teacher has not started it nor done the place before) or `previous_lesson`. */
@@ -14046,6 +15073,8 @@ export interface components {
             open_reports: number;
             /** @description Players muted now */
             muted: number;
+            /** @description Texts waiting for a person (spec 45.2) */
+            waiting: number;
         };
         AdminArenaPerson: {
             /** Format: int64 */
@@ -14087,10 +15116,10 @@ export interface components {
             severity: "none" | "low" | "medium" | "high";
             reason: string;
             /**
-             * @description What the check did: removed the message, renamed the cup, found it already taken down, left it to the office (none), or didn't judge it (cheating); undone by the office
+             * @description What the check did: removed the message, renamed the cup, found it already taken down, left it to the office (none), or didn't judge it (not_judged: cheating; withheld: its writer doesn't let the AI read it); undone by the office
              * @enum {string}
              */
-            action: "none" | "removed" | "renamed" | "already" | "not_judged" | "undone";
+            action: "none" | "removed" | "renamed" | "already" | "not_judged" | "withheld" | "undone";
             /** @description What was judged */
             text?: string;
             /** @description A renamed cup's name before */
@@ -15885,7 +16914,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Saved (lower-cased) */
+            /** @description Saved (lower-cased); or, with `waiting` true, kept for a person to read first (spec 45.2), the old one staying meanwhile */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -16093,6 +17122,8 @@ export interface operations {
                     /** @description The rules of `/v1/auth/password` */
                     password: string;
                     device_id?: string;
+                    /** @description For an app that asks before sign-up whether the AI may read what they write (spec 45.1). False: the names aren't sent to it; the account starts as "Student" and they wait for a person (`names_waiting`). Left out: not asked */
+                    ai_permission?: boolean;
                 };
             };
         };
@@ -16432,6 +17463,8 @@ export interface operations {
                 "application/json": {
                     /** @description Apple's identity token (`identityToken` of the credential) */
                     identity_token: string;
+                    /** @description Apple's one-time code (`authorizationCode` of the credential). Always send it: with it, deleting the account can revoke the sign-in at Apple (spec 21.9) */
+                    authorization_code?: string;
                     /** @description The given name Apple handed the app, if it did */
                     first_name?: string;
                     /** @description The family name Apple handed the app, if it did */
@@ -16950,6 +17983,62 @@ export interface operations {
             };
         };
     };
+    setAIPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    allowed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The profile, with the answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    acceptChatRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The profile, with the version accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -16978,7 +18067,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description A new one-time code of Sign in with Apple, for someone who signed in with an app that didn't send one */
+                    apple_authorization_code?: string;
+                };
+            };
+        };
         responses: {
             /** @description Deleted; the token no longer works */
             204: {
@@ -23083,8 +24179,21 @@ export interface operations {
                         open_uzs: number;
                         items: {
                             id: number;
-                            /** Format: date */
+                            /**
+                             * Format: date
+                             * @description The lesson's; a week's fine is of its Sunday
+                             */
                             date: string;
+                            /**
+                             * Format: date
+                             * @description A weekly rating's fine (29.12): the week's Monday. Null: a lesson's
+                             */
+                            week: string | null;
+                            /**
+                             * Format: date
+                             * @description The week's Sunday, else null
+                             */
+                            until: string | null;
                             group_id: number;
                             group_name: string;
                             student_name: string;
@@ -23478,6 +24587,144 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    teacherRatingWeek: {
+        parameters: {
+            query?: {
+                /** @description Any day of the week; this week without it */
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherRatingWeek"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    weekRatingSheet: {
+        parameters: {
+            query?: {
+                /** @description Any day of the week; this week without it */
+                week?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group's week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekRatingSheet"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    saveWeekRatings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                /** @description Any day of the week */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description When this request leaves, by the phone's clock
+                     */
+                    sent_at?: string;
+                    ratings: {
+                        client_id: number;
+                        homework: number;
+                        progress: number;
+                        activity: number;
+                        attendance: number;
+                        behavior: number;
+                        /** @description Left out or null: the saved one stays; empty: it goes */
+                        comment?: string | null;
+                        /**
+                         * Format: date-time
+                         * @description When the teacher made it, by the phone's clock
+                         */
+                        saved_at?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description How each went, in the order sent, and the group's figures now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekRatingsSaved"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    removeWeekRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                week: string;
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     room: {
         parameters: {
             query?: never;
@@ -23724,8 +24971,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description Set up on the server, and the reader is an enrolled student */
+                        /** @description Set up on the server, the reader is an enrolled student, and didn't say no to the AI */
                         available: boolean;
+                        /** @description Their answer about the AI (`/v1/me/ai-permission`); null: not asked yet */
+                        permission: boolean | null;
                         /** @description Typed messages left today */
                         left: number;
                         limit: number;
@@ -23852,6 +25101,73 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    tutorReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: int64 */
+                    message_id?: number;
+                    /** Format: uuid */
+                    thread_id?: string;
+                    /** Format: uuid */
+                    question_id?: string;
+                    hint?: number;
+                    /** Format: uuid */
+                    remix_id?: string;
+                    /** @enum {string} */
+                    reason: "wrong" | "unclear" | "offensive" | "other";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description They had reported it before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorReported"];
+                };
+            };
+            /** @description Reported */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorReported"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            /** @description Not an answer Mako gave them */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_tutor`: no such reason, a long note, or not exactly one answer named */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["Error"];
         };
     };
     tutorRemix: {
@@ -25980,6 +27296,106 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminSetWeeklyRatings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    from: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The rules as saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminRatingWeek: {
+        parameters: {
+            query?: {
+                /** @description Any day of the week; this week without it */
+                week?: string;
+                /** @description One of the admin's branches */
+                office_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRatingWeek"];
+                };
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminRatingWeekOff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                /** @description Any day of the week */
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Null: the whole school */
+                    office_id: number | null;
+                    /** @description Mark it; false: take the mark back */
+                    off: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
     };
@@ -29210,6 +30626,145 @@ export interface operations {
             413: components["responses"]["Error"];
         };
     };
+    adminTutorReports: {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved";
+                /** @description The next page: the id of the last report of the page before */
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first, 100 a page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reports: components["schemas"]["AdminTutorReport"][];
+                        /** @description There are older ones */
+                        more: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    adminSetTutorReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "open" | "resolved";
+                };
+            };
+        };
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTutorReport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    adminWaitingTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The texts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        texts: components["schemas"]["AdminWaitingText"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    adminDecideWaitingText: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accept: boolean;
+                    /** @description The text as it was read */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            /** @description Decided already, or taken back */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `version_conflict`: its writer changed it meanwhile; `not_possible`: someone else has the username now (it no longer waits, and its writer is told so) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     adminPracticeReports: {
         parameters: {
             query?: {
@@ -30162,6 +31717,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
         };
@@ -31398,6 +32954,287 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    adminEmployees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The employees */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeesListing"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminAddEmployee: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeInput"];
+            };
+        };
+        responses: {
+            /** @description The employee */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            /** @description `employee_linked`: the teacher, employee or account is another employee's */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_employee` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    adminEmployeePeople: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        people: components["schemas"]["EmployeePerson"][];
+                        /** @description HolliHop didn't answer: its employees aren't among them */
+                        employees_missing: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adminChangeEmployee: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmployeeInput"];
+            };
+        };
+        responses: {
+            /** @description The employee */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description `employee_linked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_employee` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    adminDeleteEmployee: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminSetEmployeePhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The employee */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description `photo_too_large`: over 512 KB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `invalid_photo`: not a JPEG, PNG or WebP picture, or over 4096 pixels a side */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    adminRemoveEmployeePhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Any value. Proves the request comes from the admin panel's own page. */
+                "X-MakonBook-Admin": components["parameters"]["AdminCSRF"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The employee */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Employee"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    adminPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     adminPlaces: {
         parameters: {
             query?: never;
@@ -31652,7 +33489,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
-            /** @description `enrolled_only`: a free account (Mako isn't needed then); `students_only` */
+            /** @description `enrolled_only`: a free account (Mako isn't needed then); `ai_not_allowed`: they said no to the AI (nor is he then; an explanation they already have still comes back); `students_only` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -31836,7 +33673,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
-            /** @description `enrolled_only`: a free account (Mako isn't needed then); `students_only` */
+            /** @description `enrolled_only`: a free account (Mako isn't needed then); `ai_not_allowed`: they said no to the AI (nor is he then; an explanation they already have still comes back); `students_only` */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -681,7 +681,8 @@ module.exports = function foundation(ctx) {
 
   // --- Homework mistakes (spec 43.1) ---------------------------------
   const isEnrolled = (cid) => !Object.values(people).some((p) => p.id === cid && p.status === 'registered');
-  const makoRequired = (cid) => isEnrolled(cid) && mako() !== 'off';
+  const saidNo = (cid) => Object.values(people).some((p) => p.id === cid && p.ai_permission?.allowed === false);
+  const makoRequired = (cid) => isEnrolled(cid) && mako() !== 'off' && !saidNo(cid);
   const similarOf = (cid, place) => mine(cid, place, 'homework_similar');
   /** The core homework's exercises by their first final state. */
   function coreFirst(cid, l) {
@@ -757,6 +758,7 @@ module.exports = function foundation(ctx) {
     }
     if (step === 'mako') {
       if (!isEnrolled(me.id)) return { status: 403, code: 'enrolled_only' };
+      if (saidNo(me.id)) return { status: 403, code: 'ai_not_allowed' };
       const kept = revisions.get(`${me.id} ${place}`)?.explained;
       const mode = mako();
       if (mode === 'off') return { status: 503, code: 'tutor_unavailable' };

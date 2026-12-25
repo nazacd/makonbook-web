@@ -53,7 +53,9 @@ export function useSetUsername() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (username: string) => call(api.PUT('/v1/auth/username', { body: { username } })),
-    onSuccess: ({ username }) => {
+    onSuccess: ({ username, waiting }) => {
+      // A person at the school looks at it first: the old one stays until then.
+      if (waiting) return queryClient.invalidateQueries({ queryKey: meKey });
       queryClient.setQueryData<Profile>(meKey, (me) => me && { ...me, username });
     },
   });

@@ -527,6 +527,23 @@ open. Nothing is sent until Save; leaving with unsaved scores asks first.
 The Board tab is the same board for any of the last six months. The mock is
 `mock/rating.cjs`.
 
+Weekly ratings (the API's `/v1/teacher/rating/week` says `on` from the Monday
+the office sets; off or a 404 keeps the page above exactly as it is): each
+student once a week, whole scores of 0 to 5, until Sunday 23:59.
+`screens/teacher/WeekRating`: the week with the teacher's groups and who is
+left, then a group as a table (cards on a narrow screen, by the section's own
+width). The API's suggestions are dashed, with their reason under them, and
+**are saved only when the teacher confirms that student's row**; never add a
+button that takes them all. "Everyone" sets one score for those not rated
+yet, and each still has to be confirmed. The keyboard: 0 to 5, arrows, Enter.
+A confirmed row goes to `lib/rating/queue` at once: one request at a time,
+what finds no connection waits there with `saved_at` and is sent later from
+any page, and an `older` or `refused` answer shows in the row. "Rate one
+lesson" is a small link to the lesson's sheet. The student's page then shows
+"Week by week" (`weeks`, out of 5). Only the main teacher pays for a missed
+week (`pays` false: not theirs, so nothing about a fine). The mock:
+`MOCK_WEEKLY=on|off|old|late|holiday`, also by `/v1/mock/switch`.
+
 The rating's operations (spec §29.6 to §29.11; the office's side is the
 admin panel in the API repo, `web/admin`: lesson calendars, missed ratings,
 the rules, term grades, who uses the platform). What the web shows of it: a
@@ -639,6 +656,21 @@ Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
 are named in one row at the bottom to bring back). No dragging, no editor.
+
+Permission for the AI (`api/consent.ts`, `components/consent`): a person may
+say that their text must not go to the AI company behind Mako and the check
+of chats and names. The phone app asks; **the web never asks by itself** and
+does what they said: with `ai_permission.allowed` false Mako's places say he
+is off with a way to switch him on (`MakoOff`, `useMakoOff`), homework goes
+on without his step, chats are to read only, and names wait for a person
+(`names_waiting`). A `403 ai_not_allowed` means they said it meanwhile: the
+profile is read again (`noteAiRefusal`; the query client does it for every
+query and mutation). The choice stands in the Profile (`AiSetting`), and the
+question's words are the phone app's (`consent/words.ts`: change both). The
+Arena's chat rules stand in the message box's place until accepted
+(`CHAT_RULES_VERSION`), and "Report this answer" (`tutor/ReportAnswer`) under
+everything Mako writes. A server without `ai_permission` shows none of it.
+The mock: `MOCK_CONSENT=on|old`, `POST /v1/mock/names` accepts waiting names.
 
 The Arena (spec §32; `api/arena.ts`; sidebar Arena, `/arena/*`,
 `screens/arena/`; an account with `me.arena` false has no link to it and

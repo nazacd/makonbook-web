@@ -362,6 +362,7 @@ module.exports = function arena(ctx) {
       if (me.status === 'registered' && !me.phone) return err(res, 403, 'phone_required', 'prove a phone number first');
       if (me.arena === false) return err(res, 403, 'forbidden', 'the Arena is not for this account');
       const id = pid(me);
+      if (me.ai_permission?.allowed === false && ((req.method === 'POST' && /^\/v1\/arena\/chat\/[^/]+$/.test(url)) || (req.method === 'PATCH' && url.startsWith('/v1/arena/messages/')))) return err(res, 403, 'ai_not_allowed', 'You chose not to let the AI read what you write.');
       const pathId = (s) => (s === 'me' ? id : Number(s));
       if (url === '/v1/arena/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-accel-buffering': 'no' });

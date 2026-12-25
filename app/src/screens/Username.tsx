@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
+import { namesWaiting } from '@/api/consent';
 import { useMe, useSetUsername } from '@/api/queries';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
@@ -29,7 +30,9 @@ function problemWith(value: string): string | null {
 export function Username() {
   useTitle('Username');
   const navigate = useNavigate();
-  const currentUsername = useMe().data?.username ?? '';
+  const me = useMe().data;
+  const currentUsername = me?.username ?? '';
+  const waiting = namesWaiting(me).username;
   const save = useSetUsername();
   const [value, setValue] = useState(currentUsername);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -77,6 +80,7 @@ export function Username() {
           hint="3–30 characters: letters, numbers, dots and underscores."
           autoFocus
         />
+        {waiting && <Notice tone="info" message={`${waiting} waits for our team to look at it. Until then the old one stays.`} />}
         {problem && <Notice tone="error" message={problem} />}
         <Button type="submit" label="Save" loading={save.isPending} disabled={!canSave && !save.isPending} />
       </form>

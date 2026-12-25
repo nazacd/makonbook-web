@@ -1,9 +1,10 @@
-import { AlarmClock, CalendarDays, CalendarOff, Check, CircleCheck, Crown, MessageSquare, Minus, Plus, Save, Trash2, Users } from 'lucide-react';
+import { AlarmClock, ArrowLeft, CalendarDays, CalendarOff, Check, CircleCheck, Crown, MessageSquare, Minus, Plus, Save, Trash2, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
-import { CRITERIA, monthName, points, useMissedRatings, useRatingBoard, useRatingSheet, useRemoveRating, useSaveRatings, uzs, type Criterion, type MissedRating, type RatingInput, type RatingRules, type RatingSheet, type SheetStudent } from '@/api/rating';
+import { CRITERIA, monthName, points, useMissedRatings, useRatingBoard, useRatingSheet, useRatingWeek, useRemoveRating, useSaveRatings, uzs, weekSpan, type Criterion, type MissedRating, type RatingInput, type RatingRules, type RatingSheet, type SheetStudent } from '@/api/rating';
 import type { Profile } from '@/api/types';
 import { Notice } from '@/components/Notice';
 import { RatingBoard } from '@/components/rating/Board';
@@ -13,6 +14,8 @@ import { useNow } from '@/lib/clock';
 import { confirm } from '@/lib/confirm';
 import { addDays, formatDate, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
+
+import { WeekLoading, WeekTab, type WeekDrafts } from './WeekRating';
 
 // The teacher's "/rating" (spec 29): rate a lesson, look at the board, or
 // see what was missed. A lesson is one sheet: the group's students, five
@@ -24,6 +27,9 @@ import { useTitle } from '@/lib/title';
 // tab, 29.8). Where the app's attendance was taken, the sheet says who was
 // late or absent and suggests the attendance score from it; the teacher
 // decides. Nothing is sent until Save.
+//
+// Once the office has switched to weekly ratings (`on`), the week comes first
+// (WeekRating) and this sheet stays behind "Rate one lesson".
 
 type Row = Record<Criterion, number | null> & { comment: string };
 type Draft = Record<number, Row>;
@@ -47,27 +53,45 @@ export function TeacherRating() {
   const me = useMe().data as Profile;
   const groups = me.groups;
   const [tab, setTab] = useState<'rate' | 'board' | 'missed'>('rate');
+  const [params, setParams] = useSearchParams();
+  const lesson = params.get('view') === 'lesson';
+  const showLesson = (on: boolean) => setParams(on ? { view: 'lesson' } : {});
+  const week = useRatingWeek(null);
+  const weekly = !!week.data?.on;
+  // Scores chosen and not confirmed yet survive a look at another group or tab.
+  const [drafts, setDrafts] = useState<WeekDrafts>({});
   const toPay = useMissedRatings(null).data?.items.filter((i) => i.status === 'open').length;
   return (
     <div className="mx-auto w-full max-w-[1100px]">
       <PageHeader
         icon={Crown}
         title="Rating"
-        subtitle="Rate each lesson on five things. A month of ratings is a student’s figure and their place on the board."
+        subtitle={weekly ? 'Once a week, five scores of 0 to 5 for each student. A month of ratings is their figure and their place on the board.' : 'Rate each lesson on five things. A month of ratings is a student’s figure and their place on the board.'}
         actions={
           <Segmented
             label="Rating"
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'rate', label: 'Rate a lesson' },
+              { value: 'rate', label: weekly ? 'Rate' : 'Rate a lesson' },
               { value: 'board', label: 'The board' },
               { value: 'missed', label: 'Missed', count: toPay || undefined },
             ]}
           />
         }
       />
-      {tab === 'board' ? <BoardTab /> : tab === 'missed' ? <MissedTab /> : groups.length === 0 ? <EmptyState icon={Users} title="No groups yet" message="Your groups appear here once the office puts you on their schedule." /> : <RateTab groups={groups} />}
+      {tab === 'board' ? <BoardTab /> : tab === 'missed' ? <MissedTab /> : groups.length === 0 ? <EmptyState icon={Users} title="No groups yet" message="Your groups appear here once the office puts you on their schedule." /> : week.isPending ? <WeekLoading /> : week.isError ? <ErrorState title="The ratings didn’t load" message={describeError(week.error)} onRetry={() => void week.refetch()} retrying={week.isFetching} /> : !weekly ? (
+        <RateTab groups={groups} />
+      ) : lesson ? (
+        <>
+          <button type="button" onClick={() => showLesson(false)} className="t-subhead mb-3 inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+            <ArrowLeft size={15} aria-hidden="true" /> The week
+          </button>
+          <RateTab groups={groups} />
+        </>
+      ) : (
+        <WeekTab drafts={drafts} setDrafts={setDrafts} onLesson={() => showLesson(true)} />
+      )}
     </div>
   );
 }
@@ -105,12 +129,20 @@ function BoardTab() {
 // teacher; a waived one stays in the list, struck from the sum.
 function MissedTab() {
   const months = useLastMonths();
+  const now = useNow();
   const [month, setMonth] = useState(months[0]!);
   const q = useMissedRatings(month);
   const d = q.data;
+  // A lesson's together, and a week's together.
   const lessons = new Map<string, MissedRating[]>();
-  for (const i of d?.items ?? []) lessons.set(`${i.date}:${i.group_id}`, [...(lessons.get(`${i.date}:${i.group_id}`) ?? []), i]);
+  for (const i of d?.items ?? []) {
+    const key = `${i.week ?? ''}:${i.date}:${i.group_id}`;
+    lessons.set(key, [...(lessons.get(key) ?? []), i]);
+  }
   const open = d?.items.filter((i) => i.status === 'open').length ?? 0;
+  // Weekly from a Monday of this month or earlier: the weeks' rule goes with it.
+  const weekly = d?.rules.weekly_from;
+  const weeks = !!d && !!weekly && weekly <= `${d.month}-31` && weekly <= schoolDate(now);
   return (
     <section className="widget">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -123,9 +155,14 @@ function MissedTab() {
         <ErrorState title="The list didn’t load" message={describeError(q.error)} onRetry={() => void q.refetch()} retrying={q.isFetching} />
       ) : (
         <>
-          <p className="t-footnote max-w-[720px] text-ink-2">
-            In the groups the office switched on, the first {d.rules.required_per_week} lessons of each week must be rated {deadline(d.rules)}. Each student left without a rating is a fine of {uzs(d.rules.fine_uzs)}; teachers who share a lesson share its fines. The office can waive one.
-          </p>
+          {weeks && (
+            <p className="t-footnote max-w-[720px] text-ink-2">
+              {weekly! > `${d.month}-01` ? `From ${formatDate(weekly!)}: in` : 'In'} the groups the office switched on, every student gets a rating once a week, by the end of Sunday{d.rules.edit_days > 0 ? ` and ${d.rules.edit_days} more ${d.rules.edit_days === 1 ? 'day' : 'days'}` : ''}. One left out costs {uzs(d.rules.fine_uzs)}. Only the main teacher pays for a missed week: the one with the most of the group’s lessons that week. If there was a good reason, talk to the office: they can waive it.
+            </p>
+          )}
+          {(!weeks || weekly! > `${d.month}-01`) && <p className={`t-footnote max-w-[720px] text-ink-2 ${weeks ? 'mt-1.5' : ''}`}>
+            {weeks ? 'Before that: in' : 'In'} the groups the office switched on, the first {d.rules.required_per_week} lessons of each week must be rated {deadline(d.rules)}. Each student left without a rating is a fine of {uzs(d.rules.fine_uzs)}; teachers who share a lesson share its fines. The office can waive one.
+          </p>}
           {d.items.length === 0 ? (
             <div className="mt-4 flex items-center gap-3 rounded-control bg-good-tint px-4 py-3.5 text-good">
               <CircleCheck size={20} aria-hidden="true" className="shrink-0" />
@@ -133,8 +170,8 @@ function MissedTab() {
             </div>
           ) : (
             <>
-              <dl className="mt-4 grid grid-cols-3 gap-2.5">
-                <Figure label="To pay" value={uzs(d.open_uzs)} tone={d.open_uzs > 0 ? 'text-bad' : 'text-ink'} />
+              <dl className="mt-4 grid grid-cols-[1.5fr_1fr_1fr] gap-2.5 sm:grid-cols-3">
+                <Figure label="To pay" value={uzs(d.open_uzs)} tone={d.open_uzs > 0 && !weeks ? 'text-bad' : 'text-ink'} />
                 <Figure label="Not rated" value={String(open)} />
                 <Figure label="Waived" value={String(d.items.length - open)} />
               </dl>
@@ -143,9 +180,9 @@ function MissedTab() {
                   const first = items[0]!;
                   const sum = items.reduce((n, i) => n + (i.status === 'open' ? i.share_uzs : 0), 0);
                   return (
-                    <li key={`${first.date}:${first.group_id}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
+                    <li key={`${first.week ?? ''}:${first.date}:${first.group_id}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
                       <div className="min-w-0 sm:w-[250px] sm:shrink-0">
-                        <p className="t-subhead font-semibold text-ink">{formatDate(first.date)}</p>
+                        <p className="t-subhead font-semibold text-ink">{first.week && first.until ? `Week of ${weekSpan(first.week, first.until)}` : formatDate(first.date)}</p>
                         <p className="t-caption truncate font-medium text-ink-2">{first.group_name}</p>
                       </div>
                       <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">

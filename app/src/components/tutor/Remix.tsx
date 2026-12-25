@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Check, Shuffle, X } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 
 import { ApiError } from '@/api/client';
+import { noteAiRefusal } from '@/api/consent';
 import { describeError } from '@/api/errors';
 import { checkRemix, requestRemix, useTutorRefresh, type RemixLevel, type TutorRemix } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
@@ -10,6 +12,8 @@ import { GridInInput } from '@/components/practice/GridInInput';
 import { RichContent } from '@/components/practice/RichContent';
 import { useDialog } from '@/lib/dialog';
 import { formatDate, schoolDate } from '@/lib/schedule';
+
+import { ReportAnswer } from './ReportAnswer';
 
 // A remix (spec 34.1, after OnePrep's): a new question on the same skill,
 // shown in place of the question it came from. While Mako makes it the
@@ -40,6 +44,7 @@ export function useRemix(questionId: string, assessmentId?: string) {
   const turn = useRef(0); // the newest request wins; closing drops one that answers late
   const lastLevel = useRef<RemixLevel>('same'); // a retry asks for the same again
   const refresh = useTutorRefresh();
+  const queryClient = useQueryClient();
 
   const start = async (chosen?: RemixLevel) => {
     const level = chosen ?? lastLevel.current;
@@ -55,6 +60,7 @@ export function useRemix(questionId: string, assessmentId?: string) {
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       if (mine === turn.current) setState({ status: 'ready', remix });
     } catch (error) {
+      noteAiRefusal(queryClient, error);
       if (mine === turn.current) setState({ status: 'error', error, at: Date.now() });
     }
   };
@@ -274,6 +280,7 @@ export function RemixBody({ ctl, passage = true, large = true }: { ctl: RemixCon
           </div>
         </section>
       )}
+      <ReportAnswer key={remix.id} answer={{ remix_id: remix.id }} what="question" />
       {ctl.checkError != null && <p className="t-caption mt-4 rounded-[10px] bg-bad-tint px-3 py-2 text-bad">{describeError(ctl.checkError)}</p>}
     </>
   );
@@ -307,7 +314,7 @@ export function RemixNote({ text, onClose, onRetry }: { text: string; onClose: (
  * its buttons): the wash over a space while it is made, then the remix with
  * Check, Another remix, Ask Mako and Close.
  */
-export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk: () => void; actions?: ReactNode }) {
+export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; /** Left out while Mako is off. */ onAsk?: () => void; actions?: ReactNode }) {
   const [picking, setPicking] = useState(false);
   const s = ctl.state;
   if (s.status === 'idle') return null;
@@ -336,15 +343,15 @@ export function RemixInline({ ctl, onAsk, actions }: { ctl: RemixControl; onAsk:
           </div>
           <RemixBody ctl={ctl} large={false} />
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onAsk} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface pl-1.5 pr-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
+            {onAsk && <button type="button" onClick={onAsk} className="t-footnote flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface pl-1.5 pr-3.5 font-semibold text-ink hover:border-accent hover:text-accent">
               <span className="relative size-6 overflow-hidden rounded-full bg-accent-tint">
                 <Panda className="absolute left-1/2 top-px w-[25px] -translate-x-1/2" gaze={false} label="" initial="happy" />
               </span>
               Ask Mako
-            </button>
+            </button>}
             {actions}
             <span className="relative ml-auto flex gap-2">
-              {remix.answered ? (
+              {remix.answered ? onAsk && (
                 <button type="button" onClick={() => setPicking((v) => !v)} aria-expanded={picking} className="lift t-footnote flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">
                   <Shuffle size={14} aria-hidden="true" /> Another remix
                 </button>

@@ -34,6 +34,13 @@ const tokens = new Map();
 // with a made-up account (/v1/auth/google/start?as=name&email=…); Telegram's
 // page is a small form at /v1/auth/telegram/mock (Telegram id, name, phone).
 for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: login === 'demo.support' ? '+998901110085' : p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: true, has_password: true, email: null, login });
+// Whether their text may go to the AI, the chat rules, names a person looks at
+// first. The phone app asks; here `PUT /v1/me/ai-permission` plays it.
+// MOCK_CONSENT=old (also by the switch) is an API from before all this.
+const freshConsent = () => ({ ai_permission: { allowed: null, answered_at: null }, chat_rules: { version: null, accepted_at: null }, names_waiting: { username: null, first_name: null, last_name: null } });
+function setConsent(on) { for (const p of Object.values(people)) if (on) { if (!p.ai_permission) Object.assign(p, freshConsent()); } else for (const k of Object.keys(freshConsent())) delete p[k]; }
+setConsent(process.env.MOCK_CONSENT !== 'old');
+const saidNo = (p) => p.ai_permission?.allowed === false;
 const passwords = new Map(); // login -> own password (sign-ups, resets)
 const codes = new Map(); // phone:purpose -> { code, at }
 // Names people type go through the automatic check (spec 33; mock/moderation.cjs).
@@ -48,7 +55,7 @@ const byEmail = (email) => (email ? Object.values(people).find((p) => p.email ==
 const normAny = (raw) => { const d = String(raw || '').replace(/\D/g, ''); return d.length >= 7 ? '+' + (d.length === 9 ? '998' + d : d) : null; };
 function newPerson({ first, last, phone = null, email = null, photo = false }) {
   const id = nextSelfId--; const login = 'u' + -id;
-  const p = { kind: 'student', id, first_name: first || 'New', last_name: last || 'Student', username: null, must_change_password: false, status: 'registered', phone, email, google: false, telegram: false, onboarded: false, has_password: false, photo_url: photo ? `/v1/photos/p${-id}` : null, groups: [], login };
+  const p = { kind: 'student', id, first_name: first || 'New', last_name: last || 'Student', username: null, must_change_password: false, status: 'registered', phone, email, google: false, telegram: false, onboarded: false, has_password: false, photo_url: photo ? `/v1/photos/p${-id}` : null, groups: [], login, ...(process.env.MOCK_CONSENT === 'old' ? {} : freshConsent()) };
   people[login] = p; return p;
 }
 function linkTelegram(p, id) { if (!tgLinks.has(id) && !p.telegram) { tgLinks.set(id, p.login); p.telegram = true; } }
@@ -297,7 +304,7 @@ http.createServer(async (req, res) => {
   const body = chunks.length && !isImage ? JSON.parse(raw.toString()) : {};
   const auth = req.headers.authorization?.replace(/^Bearer /, '');
   const url = req.url.split('?')[0];
-  if (url === '/v1/app/config') return json(res, 200, { min_app_version: { android: '1.0.0', ios: '1.0.0' }, signup: true, google: true, reset: true, email: true, telegram: true });
+  if (url === '/v1/app/config') return json(res, 200, { min_app_version: { android: '1.0.0', ios: '1.0.0' }, signup: true, google: true, reset: true, email: true, telegram: true, ...(process.env.MOCK_CONSENT === 'old' ? {} : { privacy_url: 'https://example.com/privacy', contact_email: 'help@example.com' }) });
   if (url === '/v1/auth/email/start' && req.method === 'POST') {
     const email = String(body.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err(res, 422, 'invalid_email', 'not an email address');
     codes.set(`${email}:email`, { code: '123456', at: Date.now(), tries: 0 }); console.log(`email to ${email}: 123456`);
@@ -402,12 +409,16 @@ http.createServer(async (req, res) => {
     return signIn(res, p);
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
-  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER']) if (k in body) process.env[k] = String(body[k]); return json(res, 204); }
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } return json(res, 204); }
+  // The team accepts every name that waits.
+  if (url === '/v1/mock/names' && req.method === 'POST') { for (const p of Object.values(people)) for (const [k, v] of Object.entries(p.names_waiting || {})) if (v) { p[k] = v; p.names_waiting[k] = null; } return json(res, 204); }
   if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
   const login = tokens.get(auth); const me = login && people[login];
   if (!me) return err(res, 401, 'unauthorized', 'session ended');
   if (url === '/v1/auth/logout') { tokens.delete(auth); return json(res, 204); }
   if (url === '/v1/me') return json(res, 200, me);
+  if (me.ai_permission && url === '/v1/me/ai-permission' && req.method === 'PUT') { me.ai_permission = { allowed: !!body.allowed, answered_at: new Date().toISOString() }; return json(res, 200, me); }
+  if (me.chat_rules && url === '/v1/me/chat-rules' && req.method === 'PUT') { me.chat_rules = { version: Math.max(me.chat_rules.version || 0, Number(body.version) || 1), accepted_at: new Date().toISOString() }; return json(res, 200, me); }
   if (url === '/v1/me/gamification') {
     if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
     if (me.status === 'enrolled') gamification.seed(login);
@@ -487,6 +498,7 @@ http.createServer(async (req, res) => {
   }
 
   if (url === '/v1/me/profile' && req.method === 'PUT') {
+    if (saidNo(me)) { for (const k of ['first_name', 'last_name']) { const v = String(body[k] || '').trim(); me.names_waiting[k] = v && v !== me[k] ? v : null; } return json(res, 200, me); }
     for (const k of ['first_name', 'last_name']) {
       const v = body[k] == null ? null : String(body[k]).trim();
       if (v === '' || (v && v.length > 60)) return err(res, 422, 'invalid_profile', 'names are 1–60 characters');
@@ -504,6 +516,7 @@ http.createServer(async (req, res) => {
   }
   if (me.must_change_password) return err(res, 403, 'password_change_required', 'change the password first');
   if (url === '/v1/auth/username') { if (body.username === 'taken') return err(res, 409, 'username_taken', 'taken');
+    if (saidNo(me)) { me.names_waiting.username = body.username; return json(res, 200, { username: body.username, waiting: true }); }
     if (!nameOK(body.username)) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another"); me.username = body.username; return json(res, 200, { username: body.username }); }
   if (url === '/v1/me/photo' && req.method === 'PUT') {
     if (!isImage) return err(res, 422, 'invalid_photo', 'send the picture as image/jpeg, png or webp');

@@ -12,6 +12,7 @@ const UNLIMITED = new Set(['demo.student']); // the API's demo student has no al
 const LEVELS = ['easier', 'same', 'harder'];
 
 module.exports = ({ assessments, packages, answerLog, json, err }) => {
+  const reports = new Set();
   const threads = new Map(); // id -> { id, owner, question_id, remix_id, assessment_id, kind, step, messages: [], updated }
   const sent = new Map(); // login -> [times of typed messages]
   const hintsOpened = new Map(); // `${assessment}|${question}` -> n
@@ -98,7 +99,16 @@ module.exports = ({ assessments, packages, answerLog, json, err }) => {
   return function route(url, req, res, me, body, query) {
     if (!url.startsWith('/v1/me/tutor')) return false;
     if (!me) return err(res, 401, 'unauthorized', 'sign in');
-    if (url === '/v1/me/tutor' && req.method === 'GET') return json(res, 200, { available: enrolled(me), left: left(me.login), limit: LIMIT });
+    const no = me.ai_permission?.allowed === false;
+    if (url === '/v1/me/tutor' && req.method === 'GET') return json(res, 200, { available: enrolled(me) && !no, left: left(me.login), limit: LIMIT, ...(me.ai_permission ? { permission: me.ai_permission.allowed } : {}) });
+    if (url === '/v1/me/tutor/reports' && req.method === 'POST' && me.ai_permission) {
+      const which = ['message_id', 'thread_id', 'question_id', 'remix_id'].filter((k) => body[k] != null);
+      if (which.length !== 1 || !['wrong', 'unclear', 'offensive', 'other'].includes(body.reason) || (body.note || '').length > 500) return err(res, 422, 'invalid_tutor', 'one answer and a reason');
+      const key = `${me.login}|${which[0]}|${body[which[0]]}|${body.hint || ''}`; const again = reports.has(key); reports.add(key);
+      for (const t of threads.values()) if (t.owner === me.login) for (const x of t.messages) if (x.id === body.message_id) x.reported = true;
+      return json(res, again ? 200 : 201, { reported: true });
+    }
+    if (no && (/\/v1\/me\/tutor\/questions\//.test(url) || (url === '/v1/me/tutor/messages' && req.method === 'POST'))) return err(res, 403, 'ai_not_allowed', 'You chose not to let the AI read what you write.');
 
     const qm = /^\/v1\/me\/tutor\/questions\/([^/]+)(\/hints|\/remix)?$/.exec(url);
     if (qm) {

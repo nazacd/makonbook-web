@@ -1,11 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, History, Lightbulb, Plus, Shuffle, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
+import { noteAiRefusal } from '@/api/consent';
 import { describeError } from '@/api/errors';
 import { fetchThread, openHints, sendTutor, useTutorOpen, useTutorRefresh, type TutorMessage, type TutorSendInput } from '@/api/tutor';
 import { Panda } from '@/components/mascot/Panda';
 import { RichContent } from '@/components/practice/RichContent';
+
+import { ReportAnswer } from './ReportAnswer';
 
 // Mako the tutor's panel (spec 34): on the test screen of a laptop a pane at
 // the right whose width the student drags (`layout="pane"`, inside a
@@ -56,6 +60,11 @@ export function MakoPanel({
   const remix = !!target.remixId;
   const open = useTutorOpen(remix ? null : target.questionId, target.assessmentId);
   const refresh = useTutorRefresh();
+  const queryClient = useQueryClient();
+  const failed = (e: unknown) => {
+    noteAiRefusal(queryClient, e);
+    setError(e);
+  };
   const [hints, setHints] = useState<string[] | null>(null);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [kind, setKind] = useState<'ask' | 'solve'>('ask');
@@ -130,7 +139,7 @@ export function MakoPanel({
       setSolve(newKind === 'solve' ? { step: out.step, steps: out.steps, finished: out.finished } : null);
       void refresh();
     } catch (e) {
-      setError(e);
+      failed(e);
       setLines((l) => l.filter((x) => !x.pending));
     } finally {
       setDraft('');
@@ -153,7 +162,7 @@ export function MakoPanel({
       const out = await openHints(target.questionId, target.assessmentId, shownHints.length + 1);
       setHints(out.hints);
     } catch (e) {
-      setError(e);
+      failed(e);
     } finally {
       setBusy(false);
     }
@@ -268,6 +277,7 @@ export function MakoPanel({
                       <Lightbulb size={13} aria-hidden="true" /> Hint {n + 1} of {data?.hints_total ?? 3}
                     </p>
                     <RichContent text={h} images={NO_IMAGES} links={NO_LINKS} className="rich t-subhead text-ink" />
+                    <ReportAnswer answer={{ question_id: target.questionId, hint: n + 1 }} what="hint" />
                   </div>
                 ))}
                 {lines.length === 0 && shownHints.length === 0 && (
@@ -381,6 +391,7 @@ function Bubble({ m }: { m: Line }) {
   return (
     <div className="mb-2.5 max-w-[92%] rounded-[14px] rounded-tl-[4px] bg-surface-2 px-3 py-2.5">
       <RichContent text={m.body} images={NO_IMAGES} links={NO_LINKS} className="rich t-subhead text-ink" />
+      {m.id > 0 && <ReportAnswer answer={{ message_id: m.id }} reported={m.reported} />}
     </div>
   );
 }

@@ -6,8 +6,11 @@ import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { isAbsent, lessonsById, useFoundationMap, useHomework, useMakoExplains, useMakoLimit, useMistakeSolution, useNextSimilar, type FoundationItem, type Homework, type Mistake, type MistakeSolution, type Worked } from '@/api/foundation';
 import { Spinner } from '@/components/Button';
+import { MakoOff } from '@/components/consent/AiPermission';
 import { AnswerBox, AnswerOf, Card, Lines, Problem } from '@/components/lesson/Blocks';
 import { fieldsOf } from '@/components/lesson/AnswerInput';
+import { ReportAnswer } from '@/components/tutor/ReportAnswer';
+import { useMakoOff } from '@/components/tutor/MakoButtons';
 import { MathProvider, Paras, Rich } from '@/components/lesson/Math';
 import { Panda } from '@/components/mascot/Panda';
 import { Notice } from '@/components/Notice';
@@ -80,6 +83,7 @@ function Loaded({ h, lessonId }: { h: Homework; lessonId: string }) {
   const [params, setParams] = useSearchParams();
   const now = useNow();
   const limitedUntil = useMakoLimit(now, h);
+  const makoOff = useMakoOff();
   const list = h.mistakes;
   const p = h.progress;
   const done = list.filter((m) => m.done).length;
@@ -131,6 +135,7 @@ function Loaded({ h, lessonId }: { h: Homework; lessonId: string }) {
           <p className="t-subhead mt-3 text-ink-2">{p.mako_required ? 'For each mistake: see the solution, go over it with Mako, then solve three similar problems.' : 'For each mistake: see the solution, then solve three similar problems.'}</p>
         </section>
       )}
+      {makoOff && left.length > 0 && <MakoOff line="Mako is off, because you chose not to send your text to an AI. You can finish your homework without him." />}
       <ol className="flex flex-col gap-3">
         {list.map((m, i) => (
           <li key={m.item}>
@@ -426,6 +431,7 @@ function MakoStep({ n, m, lessonId, current, limitedUntil }: { n: number; m: Mis
             </span>
             <div className="min-w-0 flex-1 rounded-card rounded-tl-[6px] border border-line bg-surface px-4 py-3" role="status">
               <MakoText text={text} />
+              {q.data?.thread_id && <ReportAnswer answer={{ thread_id: q.data.thread_id }} />}
             </div>
           </div>
           <button type="button" onClick={() => setShown(false)} className="t-subhead self-start font-bold text-accent hover:underline">

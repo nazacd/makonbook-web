@@ -5,7 +5,11 @@ import { Link, useParams } from 'react-router';
 
 import { arenaKey, messagesKey, markRead, olderMessages, useArenaMe, useBlock, useChats, useDeleteMessage, useEditMessage, useMessages, useReport, useSend, type ArenaChatEntry, type ArenaMessage } from '@/api/arena';
 import { ApiError } from '@/api/client';
+import { hasRules, rulesAccepted, useAcceptRules, useAiAnswer, useSchoolLinks } from '@/api/consent';
 import { describeError } from '@/api/errors';
+import { useMe } from '@/api/queries';
+import { AiPermissionDialog } from '@/components/consent/AiPermission';
+import { RULES, RULES_AFTER } from '@/components/consent/words';
 import { usePerson } from '@/lib/practice/hooks';
 
 import { ART, ArenaAvatar, Muted, NameLine } from './parts';
@@ -123,6 +127,12 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
   const person = usePerson();
   const send = useSend(channel);
   const me = useArenaMe();
+  const profile = useMe().data;
+  // Every message is checked by an AI before others read it: someone who said no reads along.
+  const aiOff = useAiAnswer() === false;
+  const mustRead = !rulesAccepted(profile);
+  const [reading, setReading] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [now] = useState(() => Date.now());
   const mutedUntil = me.data?.muted_until && Date.parse(me.data.muted_until) > now ? me.data.muted_until : null;
   const [text, setText] = useState('');
@@ -137,7 +147,7 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [lastState, mutedUntil]);
+  }, [lastState, mutedUntil, aiOff, mustRead, reading]);
   useEffect(() => {
     if (lastId && !channel.startsWith('match-')) void markRead(channel, lastId).then(() => queryClient.invalidateQueries({ queryKey: ['arena', person, 'chats'] }));
   }, [channel, lastId, queryClient, person]);
@@ -187,7 +197,7 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
               </button>
             )}
             <ol className="flex flex-col gap-3">
-              {list.map((m) => <Line key={m.id} m={m} channel={channel} />)}
+              {list.map((m) => <Line key={m.id} m={m} channel={channel} readOnly={aiOff} />)}
             </ol>
           </>
         )}
@@ -197,7 +207,17 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
           Several of your messages were taken down today, so you can write again at <b className="font-semibold text-a-ink">{untilText(mutedUntil)}</b>. You can still read along.
         </p>
       )}
-      {!messages.isError && !mutedUntil && (
+      {!messages.isError && !mutedUntil && aiOff && (
+        <p className="shrink-0 border-t border-a-line px-3 py-3 text-[13px] leading-[18px] text-a-soft" role="status">
+          You can read the chats but not write, because an AI checks messages and you chose not to send it your text.{' '}
+          <button type="button" onClick={() => setAsking(true)} className="font-semibold text-a-brand hover:underline">
+            Change this
+          </button>
+        </p>
+      )}
+      {asking && <AiPermissionDialog onClose={() => setAsking(false)} />}
+      {!messages.isError && !mutedUntil && !aiOff && (mustRead || reading) && <Rules mustRead={mustRead} onClose={() => setReading(false)} />}
+      {!messages.isError && !mutedUntil && !aiOff && !mustRead && !reading && (
         <form className="shrink-0 border-t border-a-line p-2" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <div className="flex items-end gap-2">
             <textarea
@@ -219,13 +239,49 @@ export function ChatPane({ channel, note }: { channel: string; note?: string }) 
             </button>
           </div>
           {sendError && <p className="mt-1 text-[12px] text-a-red">{sendError}</p>}
+          {hasRules(profile) && (
+            <button type="button" onClick={() => setReading(true)} className="mt-1 px-1 text-[12px] text-a-soft hover:text-a-ink hover:underline">
+              Chat rules
+            </button>
+          )}
         </form>
       )}
     </div>
   );
 }
 
-function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
+/** The chat rules, in the message box's place: once before the first message, and whenever someone wants to read them. */
+function Rules({ mustRead, onClose }: { mustRead: boolean; onClose: () => void }) {
+  const accept = useAcceptRules();
+  const { contact_email } = useSchoolLinks();
+  return (
+    <section aria-label="Chat rules" className="flex max-h-[70%] shrink-0 flex-col border-t border-a-line px-3 py-3 text-[13px] leading-[18px] text-a-ink">
+      <div className="min-h-0 overflow-y-auto">
+      <h2 className="mb-1.5 text-[14px] font-semibold">Chat rules</h2>
+      <ul className="flex list-disc flex-col gap-1 pl-4 marker:text-a-brand">
+        {RULES.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-a-soft">{RULES_AFTER}</p>
+      {contact_email && (
+        <p className="mt-2">
+          Write to us:{' '}
+          <a href={`mailto:${contact_email}`} className="font-semibold text-a-brand hover:underline">
+            {contact_email}
+          </a>
+        </p>
+      )}
+      </div>
+      {accept.isError && <p className="mt-2 text-a-red">{describeError(accept.error)}</p>}
+      <button type="button" disabled={accept.isPending} onClick={() => (mustRead ? accept.mutate() : onClose())} className={`ar-btn mt-3 h-9 shrink-0 self-start px-3 text-[13px] ${mustRead ? 'ar-btn-solid' : ''}`}>
+        {mustRead ? 'I’ll keep to them' : 'Close'}
+      </button>
+    </section>
+  );
+}
+
+function Line({ m, channel, readOnly }: { m: ArenaMessage; channel: string; /** Their own messages can be deleted, not changed. */ readOnly: boolean }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(m.body);
@@ -260,7 +316,7 @@ function Line({ m, channel }: { m: ArenaMessage; channel: string }) {
               <span role="menu" className="absolute right-0 top-7 z-10 flex w-40 flex-col rounded-[6px] border border-a-line bg-a-surface py-1 shadow-lg" onMouseLeave={() => setMenu(false)}>
                 {m.mine ? (
                   <>
-                    {!m.removed && <MenuButton icon={Pencil} label="Edit" onClick={() => { setEditing(true); setDraft(m.body); setMenu(false); }} />}
+                    {!m.removed && !readOnly && <MenuButton icon={Pencil} label="Edit" onClick={() => { setEditing(true); setDraft(m.body); setMenu(false); }} />}
                     <MenuButton icon={Trash2} label="Delete" onClick={() => { del.mutate(m.id); setMenu(false); }} />
                   </>
                 ) : (

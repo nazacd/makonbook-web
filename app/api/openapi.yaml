@@ -192,7 +192,7 @@ paths:
             schema: { $ref: "#/components/schemas/Username" }
       responses:
         "200":
-          description: Saved (lower-cased)
+          description: Saved (lower-cased); or, with `waiting` true, kept for a person to read first (spec 45.2), the old one staying meanwhile
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Username" }
@@ -339,6 +339,7 @@ paths:
                 last_name: { type: string, description: 1–60 characters after trimming }
                 password: { type: string, minLength: 8, maxLength: 128, description: The rules of `/v1/auth/password` }
                 device_id: { type: string, maxLength: 100 }
+                ai_permission: { type: boolean, description: "For an app that asks before sign-up whether the AI may read what they write (spec 45.1). False: the names aren't sent to it; the account starts as \"Student\" and they wait for a person (`names_waiting`). Left out: not asked" }
       responses:
         "200":
           description: Signed in
@@ -592,6 +593,7 @@ paths:
               required: [identity_token]
               properties:
                 identity_token: { type: string, description: "Apple's identity token (`identityToken` of the credential)" }
+                authorization_code: { type: string, maxLength: 2000, description: "Apple's one-time code (`authorizationCode` of the credential). Always send it: with it, deleting the account can revoke the sign-in at Apple (spec 21.9)" }
                 first_name: { type: string, maxLength: 400, description: "The given name Apple handed the app, if it did" }
                 last_name: { type: string, maxLength: 400, description: "The family name Apple handed the app, if it did" }
                 device_id: { type: string, maxLength: 100 }
@@ -934,6 +936,9 @@ paths:
         back to HolliHop's — only for people in HolliHop: a registered student
         needs both. A name typed here goes through the automatic check (spec
         33): `422 name_not_allowed` when it is unfit to show other students.
+        For someone who said no to the AI (spec 45.2) a new name waits for a
+        person instead: it is in the answer's `names_waiting`, and the old one
+        stays meanwhile.
       operationId: saveProfile
       tags: [accounts]
       security: [{ bearer: [] }]
@@ -960,6 +965,62 @@ paths:
           description: "`invalid_profile`, `name_not_allowed`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
+  /v1/me/ai-permission:
+    put:
+      summary: Say whether the AI may read what you write
+      description: |
+        Spec 45.1. Whether what a person writes may go to the AI company
+        behind Mako and the check of chat. Asked once by the app, changed at
+        any time. Not asked: everything works as before. No: nothing of theirs
+        is sent; Mako and writing in the Arena's chats answer `403
+        ai_not_allowed`, a homework mistake doesn't need Mako, and names, cup
+        names and shared decks wait for a person.
+      operationId: setAIPermission
+      tags: [accounts]
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allowed]
+              properties:
+                allowed: { type: boolean }
+      responses:
+        "200":
+          description: The profile, with the answer
+          content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/me/chat-rules:
+    put:
+      summary: Accept the Arena chat's rules
+      description: |
+        Spec 45.3. `version` is the edition of the rules the app shows; ask
+        again when the profile's `chat_rules.version` is null or lower. An
+        older edition never replaces a newer one. Nothing is refused to
+        someone who hasn't accepted them.
+      operationId: acceptChatRules
+      tags: [accounts]
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        "200":
+          description: The profile, with the version accepted
+          content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
   /v1/me:
     get:
       summary: The logged-in person, with their groups
@@ -984,10 +1045,20 @@ paths:
         number and linked accounts are free for a new account afterwards.
         SAT MAKON's own students and teachers (`status: enrolled`, teachers)
         get `403 school_account`: they are in the school's records and only
-        the office removes them.
+        the office removes them. Sign in with Apple is also revoked at Apple,
+        afterwards (spec 21.9). The body is optional, and nothing in it can
+        stop the deletion.
       operationId: deleteMe
       tags: [accounts]
       security: [{ bearer: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                apple_authorization_code: { type: string, maxLength: 2000, description: "A new one-time code of Sign in with Apple, for someone who signed in with an app that didn't send one" }
       responses:
         "204": { description: Deleted; the token no longer works }
         "401": { $ref: "#/components/responses/Error" }
@@ -4996,7 +5067,9 @@ paths:
     get:
       summary: A teacher's fines for ratings that were due and not given
       description: |
-        Spec 29.8. Each is one student of one lesson. A fine of a lesson with
+        Spec 29.8. Each is one student of one lesson, or of one week (29.12).
+        A week's fine is only the main teacher's: the one with the most of the
+        group's lessons that week (those with equally many share it). A fine of a lesson with
         several teachers is split between them (`share_uzs`).
       operationId: missedRatings
       tags: [rating]
@@ -5019,10 +5092,12 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, date, group_id, group_name, student_name, status, share_uzs]
+                      required: [id, date, week, until, group_id, group_name, student_name, status, share_uzs]
                       properties:
                         id: { type: integer }
-                        date: { type: string, format: date }
+                        date: { type: string, format: date, description: "The lesson's; a week's fine is of its Sunday" }
+                        week: { type: [string, "null"], format: date, description: "A weekly rating's fine (29.12): the week's Monday. Null: a lesson's" }
+                        until: { type: [string, "null"], format: date, description: "The week's Sunday, else null" }
                         group_id: { type: integer }
                         group_name: { type: string }
                         student_name: { type: string }
@@ -5262,6 +5337,7 @@ paths:
         from) and the student's month in this group. A lesson can be rated on
         its own day and for `rules.edit_days` after (by default none: until
         midnight, school time), and only on a day the group has a lesson;
+        in a week rated as a whole (29.12) too, but none is due then;
         anything else reads with `editable` false. Opening today's sheet of a
         lesson that must be rated writes what is due for it. 403 for a group
         the teacher doesn't teach.
@@ -5334,6 +5410,126 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
         - { name: date, in: path, required: true, schema: { type: string, format: date } }
+        - { name: client_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /v1/teacher/rating/week:
+    get:
+      summary: A week of all the teacher's groups, to rate each student once
+      description: |
+        Spec 29.12. From the Monday the office sets (`weekly_from`) a teacher
+        rates each student of a group once a week, 0 to 5. `on` says whether
+        this week is rated so; while it is false the lessons are rated one by
+        one (`/v1/teacher/groups/{id}/ratings`), and there are no groups here.
+        `missing` counts the students whose rating is due and not given yet,
+        by the week or by a lesson of it.
+      operationId: teacherRatingWeek
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date }, description: "Any day of the week; this week without it" }
+      responses:
+        "200":
+          description: The week
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeacherRatingWeek" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/week-ratings:
+    get:
+      summary: A group's week to rate
+      description: |
+        Spec 29.12. The group's students now, each with the weekly rating if
+        there is one, the ratings of single lessons, the attendance, last
+        week's rating and suggestions for the five scores (never saved by the
+        API; null where nothing is known). 409 `weekly_off` for a week before
+        `weekly_from`; 403 for a group the teacher doesn't teach.
+      operationId: weekRatingSheet
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: week, in: query, required: false, schema: { type: string, format: date }, description: "Any day of the week; this week without it" }
+      responses:
+        "200":
+          description: The group's week
+          content: { application/json: { schema: { $ref: "#/components/schemas/WeekRatingSheet" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/week-ratings/{week}:
+    put:
+      summary: Save weekly ratings, of one student or of many
+      description: |
+        Spec 29.12. Each student on their own: what can't be saved is
+        `refused` with a code and the rest is saved. Safe to send again. A
+        rating counts from when the teacher made it: now, less the time from
+        `saved_at` to `sent_at` by the phone's clock (now without them). One
+        made before the week closed is taken until `accepts_until`; an older
+        one never takes the place of a newer one (`older`). The same request
+        again (the same `saved_at`) changes nothing, whatever came between;
+        without `saved_at` a request is a new rating, made when it came. Times that can't be are taken as made now. Whole
+        requests
+        fail with 409 `weekly_off`, 422 `invalid_date`, 422 `invalid_rating`
+        (no ratings, or more than 100), 503 `unavailable` (try again).
+      operationId: saveWeekRatings
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: week, in: path, required: true, schema: { type: string, format: date }, description: "Any day of the week" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ratings]
+              properties:
+                sent_at: { type: string, format: date-time, description: "When this request leaves, by the phone's clock" }
+                ratings:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [client_id, homework, progress, activity, attendance, behavior]
+                    properties:
+                      client_id: { type: integer }
+                      homework: { type: integer, minimum: 0, maximum: 5 }
+                      progress: { type: integer, minimum: 0, maximum: 5 }
+                      activity: { type: integer, minimum: 0, maximum: 5 }
+                      attendance: { type: integer, minimum: 0, maximum: 5 }
+                      behavior: { type: integer, minimum: 0, maximum: 5 }
+                      comment: { type: [string, "null"], maxLength: 500, description: "Left out or null: the saved one stays; empty: it goes" }
+                      saved_at: { type: string, format: date-time, description: "When the teacher made it, by the phone's clock" }
+      responses:
+        "200":
+          description: How each went, in the order sent, and the group's figures now
+          content: { application/json: { schema: { $ref: "#/components/schemas/WeekRatingsSaved" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/teacher/groups/{id}/week-ratings/{week}/{client_id}:
+    delete:
+      summary: Take back a student's weekly rating
+      description: While the week is open (409 `rating_closed` after, 409 `weekly_off` before `weekly_from`). 404 if there was none.
+      operationId: removeWeekRating
+      tags: [rating]
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: week, in: path, required: true, schema: { type: string, format: date } }
         - { name: client_id, in: path, required: true, schema: { type: integer } }
       responses:
         "204": { description: Removed }
@@ -5497,9 +5693,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [available, left, limit]
+                required: [available, permission, left, limit]
                 properties:
-                  available: { type: boolean, description: "Set up on the server, and the reader is an enrolled student" }
+                  available: { type: boolean, description: "Set up on the server, the reader is an enrolled student, and didn't say no to the AI" }
+                  permission: { type: [boolean, "null"], description: "Their answer about the AI (`/v1/me/ai-permission`); null: not asked yet" }
                   left: { type: integer, description: Typed messages left today }
                   limit: { type: integer }
         "401": { $ref: "#/components/responses/Error" }
@@ -5513,7 +5710,8 @@ paths:
         tools, today's allowance, the hints already opened in this set, and
         earlier conversations. `403 tutor_off` in a Question Rush, an exam or
         a competition still being played; `403 enrolled_only` for free
-        accounts and teachers.
+        accounts and teachers; `403 ai_not_allowed` for someone who said no to
+        the AI (spec 45.1), here and for the hints, remixes and messages.
       operationId: tutorOpen
       tags: [tutor]
       security: [{ bearer: [] }]
@@ -5609,6 +5807,52 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/TutorThread" } } }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+
+  /v1/me/tutor/reports:
+    post:
+      summary: Report an answer of Mako
+      description: |
+        Spec 45.5. Names exactly one answer: `message_id` (his message in a
+        conversation), `thread_id` (his explanation of a homework mistake),
+        `question_id` with `hint` (1 to 3), or `remix_id`. Once per person and
+        answer: sent again, nothing changes. The office reads the question,
+        what was asked just before and this answer; not the rest of the
+        conversation. Also for someone who said no to the AI since. At most 30
+        a day (`429 rate_limited`).
+      operationId: tutorReport
+      tags: [tutor]
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                message_id: { type: integer, format: int64 }
+                thread_id: { type: string, format: uuid }
+                question_id: { type: string, format: uuid }
+                hint: { type: integer, minimum: 1, maximum: 3 }
+                remix_id: { type: string, format: uuid }
+                reason: { type: string, enum: [wrong, unclear, offensive, other] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: They had reported it before
+          content: { application/json: { schema: { $ref: "#/components/schemas/TutorReported" } } }
+        "201":
+          description: Reported
+          content: { application/json: { schema: { $ref: "#/components/schemas/TutorReported" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404":
+          description: Not an answer Mako gave them
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_tutor`: no such reason, a long note, or not exactly one answer named"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/Error" }
 
   /v1/me/tutor/questions/{id}/remix:
     post:
@@ -7011,7 +7255,9 @@ paths:
       description: |
         Spec 29.6. They apply from now: to the months as they are computed,
         and to what closes and is fined afterwards. 422 `invalid_rating` for
-        a value out of range.
+        a value out of range. Fewer extra days
+        count for weeks from the next one on. `weekly_from` is changed by itself
+        (`/v1/admin/rating/weekly`); here it is ignored.
       operationId: adminSaveRatingSettings
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -7027,6 +7273,90 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/weekly:
+    put:
+      summary: From which Monday a week is rated, not a lesson (the rating right)
+      description: |
+        Spec 29.12. A Monday still to come, or null to take it back. Once it
+        has come it stays: 409 `weekly_started`. 422 `invalid_rating` for a
+        day that isn't a Monday to come.
+      operationId: adminSetWeeklyRatings
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from: { type: [string, "null"], format: date }
+      responses:
+        "200":
+          description: The rules as saved
+          content: { application/json: { schema: { $ref: "#/components/schemas/RatingSettings" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/weeks:
+    get:
+      summary: A week's ratings by group and teacher, with who is missing
+      description: |
+        Spec 29.12. The groups of the admin's branches with a lesson that
+        week, by name. A settled group's figures are as it was settled;
+        the others' as they stand now.
+      operationId: adminRatingWeek
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date }, description: "Any day of the week; this week without it" }
+        - { name: office_id, in: query, required: false, schema: { type: integer }, description: "One of the admin's branches" }
+      responses:
+        "200":
+          description: The week
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminRatingWeek" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/admin/rating/weeks/{week}/off:
+    put:
+      summary: Mark a week as off, for a branch or the whole school, or take the mark back
+      description: |
+        Spec 29.12. While a week is marked nobody is asked for it or fined. A
+        week to come, this one, or the one just past until it is settled.
+        Taken back, the week is counted as if it had never been marked: at
+        its usual time, or within ten minutes when that has passed; possible
+        until a week after the usual time. 409 `rating_closed` after either.
+        The whole school only by an admin of every branch (404 otherwise);
+        404 too when there is no mark to take back. Every change is kept with
+        who, when and why.
+      operationId: adminRatingWeekOff
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: week, in: path, required: true, schema: { type: string, format: date }, description: "Any day of the week" }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [office_id, off, reason]
+              properties:
+                office_id: { type: [integer, "null"], description: "Null: the whole school" }
+                off: { type: boolean, description: "Mark it; false: take the mark back" }
+                reason: { type: string, minLength: 1, maxLength: 220 }
+      responses:
+        "204": { description: Saved }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
   /v1/admin/rating/groups:
     get:
       summary: The groups with lessons, whether they must be rated, and their lesson days
@@ -7034,7 +7364,7 @@ paths:
         Spec 29.7. A group's lesson days are its schedule's (from HolliHop),
         with the changes made here: a day cancelled or a lesson added. A
         group that is `required` has ratings due for its first lessons of
-        each week.
+        each week, or one a week (29.12).
       operationId: adminRatingGroups
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -8358,7 +8688,9 @@ paths:
         Spec 36.6. What was cancelled stays cancelled, and their teachers are attached again by hand. An account made
         here starts like a new one: the last 4 digits of the phone, once (409 as when making one, if the number is
         someone's by now), and so does a teacher joined from one whose card has no lessons any more. 409 `support_on`
-        when they are on, `support_off` when they are fired in HolliHop, or were chosen from it and have no lessons there.
+        when they are on, `support_off` when they are fired in HolliHop, deleted there (make a new account), or were chosen
+        from it and have no lessons there. 503 `unavailable` with `Retry-After` when a sync is giving the numbers out
+        for longer than a few seconds, as for every change of an account.
       operationId: adminSwitchSupportOn
       tags: [admin]
       security: [{ adminCookie: [] }]
@@ -8395,8 +8727,9 @@ paths:
       description: |
         Spec 36.6. Everything of the account (password, sessions, linked accounts, attached teachers, checks, support
         lessons, ratings) becomes the HolliHop teacher's, and the account goes. It can't be undone. It needs the
-        support right for both people: the teacher one the admin may choose from HolliHop, and of their branches if a
-        support teacher already (403 `support_ask_manager`). 409 `support_not_joinable`: a student's number, several
+        support right for both people: the teacher has a lesson in one of the admin's branches (now, or within 14 days),
+        and is of their branches if a support teacher already; a teacher with no lesson now is for someone who sees
+        every branch (403 `support_ask_manager`). 409 `support_not_joinable`: a student's number, several
         HolliHop people have it, or the teacher no longer works.
       operationId: adminJoinSupportAccount
       tags: [admin]
@@ -9479,6 +9812,107 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
 
+  /v1/admin/tutor/reports:
+    get:
+      summary: Mako's answers students reported (the reports right)
+      operationId: adminTutorReports
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved], default: open } }
+        - { name: before, in: query, schema: { type: integer, format: int64 }, description: "The next page: the id of the last report of the page before" }
+      responses:
+        "200":
+          description: Newest first, 100 a page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports, more]
+                properties:
+                  reports: { type: array, items: { $ref: "#/components/schemas/AdminTutorReport" } }
+                  more: { type: boolean, description: There are older ones }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/tutor/reports/{id}:
+    put:
+      summary: Resolve a reported answer, or open it again (the reports right)
+      operationId: adminSetTutorReport
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [open, resolved] }
+      responses:
+        "200":
+          description: The report
+          content: { application/json: { schema: { $ref: "#/components/schemas/AdminTutorReport" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/waiting-texts:
+    get:
+      summary: Texts waiting for a person (the arena right)
+      description: Spec 45.2. Names, cup names and shared decks of those who don't let the AI read them, oldest first, at most 200.
+      operationId: adminWaitingTexts
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The texts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [texts]
+                properties:
+                  texts: { type: array, items: { $ref: "#/components/schemas/AdminWaitingText" } }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /v1/admin/waiting-texts/{id}/decide:
+    post:
+      summary: Accept a waiting text, or not (the arena right)
+      description: |
+        Accepted, the person has the name, the cup its name, and other
+        students see the deck. The writer of a name is told either way.
+      operationId: adminDecideWaitingText
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accept, text]
+              properties:
+                accept: { type: boolean }
+                text: { type: string, description: The text as it was read }
+      responses:
+        "204": { description: Decided }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404":
+          description: Decided already, or taken back
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "409":
+          description: "`version_conflict`: its writer changed it meanwhile; `not_possible`: someone else has the username now (it no longer waits, and its writer is told so)"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
   /v1/admin/practice/reports:
     get:
       summary: Students' issue reports on questions (the reports right)
@@ -10093,7 +10527,8 @@ paths:
         `removed`. In a match's chat, a spectator's message reaches the
         players only once the open question closes. `429 slow_down`; `403
         muted` (with `muted_until`) for a player whose messages kept being
-        taken down.
+        taken down; `403 ai_not_allowed` for someone who said no to the AI
+        (spec 45.1): they read the chats, and don't write in them.
       operationId: arenaSend
       tags: [arena]
       security: [{ bearer: [] }]
@@ -10143,7 +10578,7 @@ paths:
   /v1/arena/messages/{id}:
     patch:
       summary: Edit one's own message
-      description: Checked again like a new one (spec 33); a message taken down can't be edited. `403 muted`.
+      description: Checked again like a new one (spec 33); a message taken down can't be edited. `403 muted`; `403 ai_not_allowed` (spec 45.1).
       operationId: arenaEditMessage
       tags: [arena]
       security: [{ bearer: [] }]
@@ -10163,6 +10598,7 @@ paths:
           description: The message
           content: { application/json: { schema: { $ref: "#/components/schemas/ArenaMessage" } } }
         "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
     delete:
@@ -10206,7 +10642,8 @@ paths:
         weeks); a listed cup is announced in the global chat. `409
         too_many_cups` when the reader has three waiting to start; `422
         name_not_allowed` when the automatic check (spec 33) finds the name
-        unfit to list.
+        unfit to list. For someone who said no to the AI (spec 45.2) the cup is
+        made as "Cup <code>" and gets its name when a person accepts it.
       operationId: arenaMakeCup
       tags: [arena]
       security: [{ bearer: [] }]
@@ -11082,6 +11519,185 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/employees:
+    get:
+      summary: The school's employees (the staff right)
+      description: >-
+        Spec 44. Everyone who works at SAT MAKON, from the office's staff list and the panel, those still working
+        first, in the list's order; with the branches to choose from. A teacher's photo is their portrait (spec 37.10).
+      operationId: adminEmployees
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      responses:
+        "200":
+          description: The employees
+          content: { application/json: { schema: { $ref: "#/components/schemas/EmployeesListing" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Add an employee
+      description: >-
+        Spec 44. A HolliHop employee newly joined is asked of HolliHop for their name and position (503 `unavailable`
+        when it doesn't answer). A teacher, employee or panel account joined to another employee answers 409
+        `employee_linked`.
+      operationId: adminAddEmployee
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EmployeeInput" } } }
+      responses:
+        "200":
+          description: The employee
+          content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409":
+          description: "`employee_linked`: the teacher, employee or account is another employee's"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_employee`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/admin/employees/people:
+    get:
+      summary: People an employee can be joined to
+      description: >-
+        Spec 44. Teachers (ours, HolliHop's and office accounts), the panel's SATMAKON accounts and HolliHop's
+        employees whose name has `q` (two letters at least); each says the employee they are joined to already.
+        Without HolliHop, or while it doesn't answer (`employees_missing`), its employees are left out.
+      operationId: adminEmployeePeople
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The people
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people, employees_missing]
+                properties:
+                  people: { type: array, items: { $ref: "#/components/schemas/EmployeePerson" } }
+                  employees_missing: { type: boolean, description: "HolliHop didn't answer: its employees aren't among them" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/admin/employees/{id}:
+    put:
+      summary: Change an employee
+      description: >-
+        Spec 44. The whole record, as POST takes it. A teacher joined now who has no portrait takes the employee's
+        photo as their portrait. `left` true keeps the day they were first marked as left.
+      operationId: adminChangeEmployee
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EmployeeInput" } } }
+      responses:
+        "200":
+          description: The employee
+          content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409":
+          description: "`employee_linked`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_employee`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "503": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Remove an employee
+      description: Spec 44. Their own photo goes with them; a teacher's portrait stays.
+      operationId: adminDeleteEmployee
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/employees/{id}/photo:
+    put:
+      summary: Set an employee's photo
+      description: |
+        Spec 44. The picture is the raw body (JPEG, PNG or WebP, at most
+        512 KB and 4096 pixels a side); its bytes decide what it is. A
+        teacher's becomes their portrait (spec 37.10), on the results board
+        and in the app too. The old photo is deleted; the new one has a new URL.
+      operationId: adminSetEmployeePhoto
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      requestBody:
+        required: true
+        content:
+          image/jpeg: { schema: { type: string, format: binary } }
+          image/png: { schema: { type: string, format: binary } }
+          image/webp: { schema: { type: string, format: binary } }
+      responses:
+        "200":
+          description: The employee
+          content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "413":
+          description: "`photo_too_large`: over 512 KB"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: "`invalid_photo`: not a JPEG, PNG or WebP picture, or over 4096 pixels a side"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      summary: Take an employee's photo away
+      description: Spec 44. A teacher's portrait goes with it.
+      operationId: adminRemoveEmployeePhoto
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/AdminCSRF"
+        - { name: id, in: path, required: true, schema: { type: integer, format: int32 } }
+      responses:
+        "200":
+          description: The employee
+          content: { application/json: { schema: { $ref: "#/components/schemas/Employee" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/admin/photos/{id}:
+    get:
+      summary: A photo, on the panel's origin
+      description: >-
+        Spec 44. An employee's photo or a teacher's portrait, for anyone signed in to the panel (the profile shows
+        their own). The same photo is public at `/v1/photos/{id}`.
+      operationId: adminPhoto
+      tags: [admin]
+      security: [{ adminCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /v1/admin/places:
     get:
       summary: The departments, regions and branches (the school right)
@@ -11265,7 +11881,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/FoundationExplained" } } }
         "401": { $ref: "#/components/responses/Error" }
         "403":
-          description: "`enrolled_only`: a free account (Mako isn't needed then); `students_only`"
+          description: "`enrolled_only`: a free account (Mako isn't needed then); `ai_not_allowed`: they said no to the AI (nor is he then; an explanation they already have still comes back); `students_only`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404":
           description: Not one of the lesson's mistakes
@@ -11380,7 +11996,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/FoundationExplained" } } }
         "401": { $ref: "#/components/responses/Error" }
         "403":
-          description: "`enrolled_only`: a free account (Mako isn't needed then); `students_only`"
+          description: "`enrolled_only`: a free account (Mako isn't needed then); `ai_not_allowed`: they said no to the AI (nor is he then; an explanation they already have still comes back); `students_only`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "404":
           description: Not one of the lesson's mistakes
@@ -12290,7 +12906,7 @@ components:
 
     AdminRight:
       type: string
-      enum: [school, results, results_settings, activity, attendance, hollihop, merge_accounts, rating, exams, support, support_lessons, support_topics, parents, practice, reports, arena, courses, course_reviews, access]
+      enum: [school, staff, results, results_settings, activity, attendance, hollihop, merge_accounts, rating, exams, support, support_lessons, support_topics, parents, practice, reports, arena, courses, course_reviews, access]
       description: What the panel lets someone see or do; every admin route needs one (else 403 `forbidden`).
 
     PracticeTestSummary:
@@ -13045,7 +13661,7 @@ components:
 
     AdminSupportTeacherDetail:
       type: object
-      required: [profile, employed, added_by, added_at, hours, sessions, history, waiting, reviews, average, removable, offices, account, off_at, off_by, can_switch_on, overlaps, log]
+      required: [profile, employed, added_by, added_at, hours, sessions, history, waiting, reviews, average, removable, offices, account, off_at, off_by, can_switch_on, joined, deleted, overlaps, log]
       properties:
         profile: { $ref: "#/components/schemas/SupportProfile" }
         employed: { type: boolean }
@@ -13083,6 +13699,8 @@ components:
         off_at: { type: [string, "null"], format: date-time, description: "Switched off then; null: on" }
         off_by: { type: [string, "null"] }
         can_switch_on: { type: boolean, description: "POST …/on works: they are off (and not gone from HolliHop), or a joined support teacher let go while their card had no lessons" }
+        joined: { type: boolean, description: "They came from an account made here: they stay a support teacher whatever their lessons in HolliHop, until switched off here or fired there" }
+        deleted: { type: boolean, description: "HolliHop doesn't list their card any more; if they work here again, a new account is the way" }
         overlaps:
           type: array
           description: Planned sessions at one hour, both kept when two accounts of theirs were joined
@@ -13175,7 +13793,7 @@ components:
         person_id: { type: [integer, "null"], description: "Null without `can_decide`" }
         name: { type: [string, "null"], description: "Theirs in HolliHop; null without `can_decide`" }
         can_decide: { type: boolean, description: "The admin has the support right for both people; otherwise a manager decides" }
-        reason: { type: string, enum: [name, branch, student, shared, failed], description: "name: not exactly the same first name and surname; branch: the same, but the teacher teaches (or gives support lessons) in a branch that neither is the account's nor belongs to who made it; student: a student's number; shared: several HolliHop people have it; failed: the sync tried to join them and couldn't" }
+        reason: { type: string, enum: [name, branch, student, shared, failed], description: "name: not exactly the same first name and surname; branch: the same, but the teacher teaches (or gives support lessons) in a branch that neither is the account's nor belongs to who made it (as their rights are now); student: a student's number; shared: several HolliHop people have it; failed: the sync tried to join them and couldn't" }
         can_join: { type: boolean }
         found_at: { type: string, format: date-time }
         left_by: { type: [string, "null"], description: Who said they are two people }
@@ -15583,6 +16201,52 @@ components:
         role: { type: string, enum: [student, mako] }
         body: { type: string, description: "The content format: paragraphs, \\( \\) formulas, **bold**" }
         created_at: { type: string, format: date-time }
+        reported: { type: boolean, description: "Mako's answer, and the reader reported it (in a conversation read again)" }
+
+    TutorReported:
+      type: object
+      required: [reported]
+      properties:
+        reported: { type: boolean }
+
+    AdminTutorReport:
+      type: object
+      description: An answer of Mako a student reported, with the words as they were (spec 45.5).
+      required: [id, kind, question_id, course, course_item, question, asked, answer, reason, note, status, created_at, resolved_at, resolved_by, student]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [message, explanation, hint, remix], description: "What he said: in a conversation, about a homework mistake, a hint, a new question he made" }
+        question_id: { type: [string, "null"], format: uuid, description: The bank's question; null for a course's exercise }
+        course: { type: [string, "null"] }
+        course_item: { type: [string, "null"] }
+        question: { type: string, description: "The passage, the question and its choices, in the content format" }
+        asked: { type: string, description: What the student had asked; empty for a hint or a remix }
+        answer: { type: string }
+        reason: { type: string, enum: [wrong, unclear, offensive, other] }
+        note: { type: string }
+        status: { type: string, enum: [open, resolved] }
+        created_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolved_by: { type: [string, "null"], description: The admin's name }
+        student: { $ref: "#/components/schemas/PracticeStudent" }
+
+    AdminWaitingText:
+      type: object
+      description: A name, a cup's name or a shared deck of someone who doesn't let the AI read it (spec 45.2).
+      required: [id, kind, text, created_at, person]
+      properties:
+        id: { type: integer, format: int64 }
+        kind: { type: string, enum: [username, first_name, last_name, cup_name, deck] }
+        text: { type: string }
+        created_at: { type: string, format: date-time }
+        person:
+          type: object
+          required: [kind, id, first_name, last_name]
+          properties:
+            kind: { type: string, enum: [student, teacher] }
+            id: { type: integer }
+            first_name: { type: string }
+            last_name: { type: string }
 
     TutorThread:
       type: object
@@ -15870,10 +16534,346 @@ components:
         activity: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
         attendance: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
         behavior: { type: number, minimum: 0, maximum: 10, multipleOf: 0.5 }
+    WeekScores:
+      type: object
+      description: The five things a week is rated on, each 0 to 5 (a point is two of 0 to 10), with one decimal where it is a mean
+      required: [homework, progress, activity, attendance, behavior]
+      properties:
+        homework: { type: number, minimum: 0, maximum: 5 }
+        progress: { type: number, minimum: 0, maximum: 5 }
+        activity: { type: number, minimum: 0, maximum: 5 }
+        attendance: { type: number, minimum: 0, maximum: 5 }
+        behavior: { type: number, minimum: 0, maximum: 5 }
+    WeekGrade:
+      description: A student's week in a group, 0 to 5
+      allOf:
+        - $ref: "#/components/schemas/WeekScores"
+        - type: object
+          required: [week, until, group_id, group_name, grade, from, comment, teacher_name]
+          properties:
+            week: { type: string, format: date, description: "Its Monday" }
+            until: { type: string, format: date, description: "Its Sunday" }
+            group_id: { type: integer }
+            group_name: { type: string }
+            grade: { type: number, minimum: 0, maximum: 5, description: "The mean of the five, one decimal" }
+            from: { type: string, enum: [week, lessons], description: "week: the teacher's weekly rating; lessons: worked out from the week's lesson ratings (also before weekly ratings began)" }
+            comment: { type: [string, "null"], description: "Null with `lessons`" }
+            teacher_name: { type: [string, "null"], description: "Null with `lessons`" }
+    WeekLimits:
+      type: object
+      description: A week (Monday to Sunday, school time) and until when it can be rated
+      required: [week, until, closes_on, closes_at]
+      properties:
+        week: { type: string, format: date, description: "Its Monday" }
+        until: { type: string, format: date, description: "Its Sunday" }
+        closes_on: { type: string, format: date, description: "The last day to rate it, until 23:59: the Sunday, or later with the office's extra days" }
+        closes_at: { type: string, format: date-time, description: "The midnight after `closes_on`" }
+    WeekCounts:
+      type: object
+      required: [students, rated, due, missing]
+      properties:
+        students: { type: integer }
+        rated: { type: integer, description: "With a rating of the week or of a lesson in it, due or not" }
+        due: { type: integer, description: "Whose rating must be given" }
+        missing: { type: integer, description: "Due and not given yet" }
+    WeekState:
+      type: string
+      enum: [open, not_open, closed, no_lessons]
+      description: "not_open: the week, or the group's first lesson of it, is still to come; no_lessons: the group has none that week"
+    WeekNotCounted:
+      type: [string, "null"]
+      enum: [week_off, days_unknown, worker_down, teachers_unknown, null]
+      description: |
+        Why nothing is due in the week and nobody is fined; null: it is
+        counted. week_off: the office marked it (a holiday); days_unknown:
+        HolliHop's lesson days weren't read; worker_down: the platform was
+        down in the week's last hours; teachers_unknown: nobody knows who
+        taught one of the group's lessons, or none of them has a teacher.
+    TeacherRatingWeek:
+      allOf:
+        - $ref: "#/components/schemas/WeekLimits"
+        - $ref: "#/components/schemas/WeekCounts"
+        - type: object
+          required: [on, weekly_from, this_week, state, accepts_until, open_weeks, groups, rules]
+          properties:
+            on: { type: boolean, description: "This week is rated as a whole; false: by lesson, and nothing is listed" }
+            weekly_from: { type: [string, "null"], format: date }
+            this_week: { type: string, format: date, description: "The current week's Monday" }
+            state: { $ref: "#/components/schemas/WeekState" }
+            accepts_until: { type: string, format: date-time, description: "A rating made before `closes_at` and sent later is taken until then" }
+            open_weeks:
+              type: array
+              description: The weeks that can be rated now, newest first
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/WeekLimits"
+                  - type: object
+                    required: [missing]
+                    properties:
+                      missing: { type: integer }
+            groups:
+              type: array
+              description: The teacher's groups, by name
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/WeekCounts"
+                  - type: object
+                    required: [id, name, office, required, state, not_counted, pays, lessons, opens_on]
+                    properties:
+                      id: { type: integer }
+                      name: { type: string }
+                      office: { type: string }
+                      required: { type: boolean, description: "The office switched the group on: missing ratings are fined" }
+                      state: { $ref: "#/components/schemas/WeekState" }
+                      not_counted: { $ref: "#/components/schemas/WeekNotCounted" }
+                      pays: { type: boolean, description: "A missed rating's fine would be this teacher's, or a share of it: they have the most of the group's lessons this week. False for a stand-in, who can rate all the same" }
+                      lessons: { type: array, items: { type: string, format: date } }
+                      opens_on: { type: [string, "null"], format: date, description: "The first lesson; null with none" }
+            rules: { $ref: "#/components/schemas/RatingRules" }
+    WeekRating:
+      description: A weekly rating as it is saved
+      allOf:
+        - $ref: "#/components/schemas/WeekScores"
+        - type: object
+          required: [grade, comment, teacher_name, given_at, updated_at]
+          properties:
+            grade: { type: number, minimum: 0, maximum: 5 }
+            comment: { type: string }
+            teacher_name: { type: string, description: "Who saved it last" }
+            given_at: { type: string, format: date-time, description: "When the teacher made it" }
+            updated_at: { type: string, format: date-time, description: "When it came" }
+    RatingSuggestion:
+      description: A score the platform would give, with the reason; null where nothing is known
+      oneOf:
+        - type: "null"
+        - type: object
+          required: [score, code, reason, facts]
+          properties:
+            score: { type: integer, minimum: 0, maximum: 5 }
+            code: { type: string, enum: [attendance, homework_checks, homework_app, level_check, homework_answers, last_rating] }
+            reason: { type: string, description: "A few words, in English" }
+            facts:
+              type: object
+              description: |
+                The numbers behind it, by code. attendance: lessons, came, late;
+                homework_checks: checks, done; homework_app: homeworks, done,
+                exercises, exercises_done; level_check: checks, percent;
+                homework_answers: answers, right; last_rating: none.
+              additionalProperties: { type: integer }
+    WeekRatingSheet:
+      allOf:
+        - $ref: "#/components/schemas/WeekLimits"
+        - type: object
+          required: [group, required, teachers, state, not_counted, opens_on, accepts_until, lessons, rated, due, missing, rules, students]
+          properties:
+            group:
+              type: object
+              required: [id, name]
+              properties:
+                id: { type: integer }
+                name: { type: string }
+            required: { type: boolean }
+            teachers: { type: array, items: { type: string }, description: "Whose a missed rating's fine is: the teacher with the most of the group's lessons this week, or those with equally many, who share it" }
+            state: { $ref: "#/components/schemas/WeekState" }
+            not_counted: { $ref: "#/components/schemas/WeekNotCounted" }
+            opens_on: { type: [string, "null"], format: date }
+            accepts_until: { type: string, format: date-time }
+            lessons: { type: array, items: { type: string, format: date } }
+            rated: { type: integer }
+            due: { type: integer }
+            missing: { type: integer }
+            rules: { $ref: "#/components/schemas/RatingRules" }
+            students:
+              type: array
+              description: The group's students now, by surname
+              items:
+                type: object
+                required: [client_id, first_name, last_name, photo_url, due, not_due, rated, grade, rating, attendance, lesson_ratings, last_week, suggestions]
+                properties:
+                  client_id: { type: integer }
+                  first_name: { type: string }
+                  last_name: { type: string }
+                  photo_url: { type: [string, "null"] }
+                  due: { type: boolean, description: "The rating must be given" }
+                  not_due:
+                    type: [string, "null"]
+                    enum: [not_required, not_counted, no_lessons, joined_late, absent, null]
+                    description: "Why it needn't be: the group isn't switched on; the week isn't counted (the group's `not_counted`); no lesson of theirs this week; joined on the day of the last lesson or later; absent from every lesson. They can be rated all the same"
+                  rated: { type: boolean }
+                  grade: { type: [number, "null"], description: "The week's grade, 0 to 5: the weekly rating's, else the lessons'" }
+                  rating:
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/WeekRating"
+                  attendance:
+                    type: array
+                    description: Their lessons of the week
+                    items:
+                      type: object
+                      required: [date, state]
+                      properties:
+                        date: { type: string, format: date }
+                        state: { type: [string, "null"], enum: [present, late, absent, null], description: "Null: not known" }
+                  lesson_ratings:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, grade, teacher_name]
+                      properties:
+                        date: { type: string, format: date }
+                        grade: { type: number, minimum: 0, maximum: 5 }
+                        teacher_name: { type: string }
+                  last_week:
+                    description: The rating of the week before, or null
+                    oneOf:
+                      - type: "null"
+                      - allOf:
+                          - $ref: "#/components/schemas/WeekScores"
+                          - type: object
+                            required: [week, grade, mine]
+                            properties:
+                              week: { type: string, format: date }
+                              grade: { type: number, minimum: 0, maximum: 5 }
+                              mine: { type: boolean, description: "This teacher gave it" }
+                  suggestions:
+                    type: object
+                    required: [homework, progress, activity, attendance, behavior]
+                    properties:
+                      homework: { $ref: "#/components/schemas/RatingSuggestion" }
+                      progress: { $ref: "#/components/schemas/RatingSuggestion" }
+                      activity: { $ref: "#/components/schemas/RatingSuggestion" }
+                      attendance: { $ref: "#/components/schemas/RatingSuggestion" }
+                      behavior: { $ref: "#/components/schemas/RatingSuggestion" }
+    WeekRatingsSaved:
+      allOf:
+        - $ref: "#/components/schemas/WeekCounts"
+        - type: object
+          required: [week, state, results]
+          properties:
+            week: { type: string, format: date }
+            state: { $ref: "#/components/schemas/WeekState" }
+            results:
+              type: array
+              description: One for each rating sent, in that order
+              items:
+                type: object
+                required: [client_id, status, code, message, rating]
+                properties:
+                  client_id: { type: integer }
+                  status: { type: string, enum: [saved, older, refused], description: "older: a newer rating is there and stays" }
+                  code: { type: [string, "null"], enum: [rating_closed, not_open, no_lessons, not_in_group, invalid_rating, null], description: "Why it was refused; sending it again won't help" }
+                  message: { type: [string, "null"] }
+                  rating:
+                    description: As it is saved now; null when refused, or when it was taken back since (`older`)
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/WeekRating"
+    WeekSkip:
+      description: Why a week isn't counted for the whole school (its figures are 0 then); null when it is
+      oneOf:
+        - type: "null"
+        - type: object
+          required: [reason, note]
+          properties:
+            reason: { type: string, enum: [week_off, days_unknown, worker_down] }
+            note: { type: string, description: "The office's reason for a week off" }
+    AdminRatingWeek:
+      allOf:
+        - $ref: "#/components/schemas/WeekLimits"
+        - $ref: "#/components/schemas/WeekCounts"
+        - type: object
+          required: [on, weekly_from, this_week, state, settles_at, not_counted, waiting_until, off, off_log, can_mark_off, fines, open_uzs, groups, teachers]
+          properties:
+            on: { type: boolean, description: "False: the week is rated by lesson, and nothing is listed" }
+            weekly_from: { type: [string, "null"], format: date }
+            this_week: { type: string, format: date }
+            state: { $ref: "#/components/schemas/WeekState" }
+            settles_at: { type: string, format: date-time, description: "When missing ratings become fines" }
+            not_counted: { $ref: "#/components/schemas/WeekSkip" }
+            off:
+              type: array
+              description: The office's marks of this week as off
+              items:
+                type: object
+                required: [office_id, office, reason, by, missing, otherwise, can_take_back]
+                properties:
+                  office_id: { type: [integer, "null"], description: "Null: the whole school" }
+                  office: { type: string }
+                  reason: { type: string }
+                  by: { type: string }
+                  missing: { type: integer, description: "The ratings due and not given that count again when it is taken back (0 while another mark covers them)" }
+                  otherwise: { $ref: "#/components/schemas/WeekNotCounted", description: "Why the week isn't counted all the same when it is taken back; null: it is" }
+                  can_take_back: { type: boolean }
+            off_log:
+              type: array
+              description: Every mark and taking back of this week, newest first
+              items:
+                type: object
+                required: [office_id, office, off, reason, by, at]
+                properties:
+                  office_id: { type: [integer, "null"] }
+                  office: { type: string }
+                  off: { type: boolean, description: "Marked; false: taken back" }
+                  reason: { type: string }
+                  by: { type: string }
+                  at: { type: string, format: date-time }
+            waiting_until: { type: [string, "null"], format: date-time, description: "The usual time has passed, and the week waits until then at most for HolliHop's lesson days to be read" }
+            can_mark_off: { type: boolean, description: "The week isn't settled yet" }
+            fines: { type: integer }
+            open_uzs: { type: integer, description: "The fines not waived" }
+            groups:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/WeekCounts"
+                  - type: object
+                    required: [id, name, office, required, state, settled, not_counted, lessons, teachers, missing_students]
+                    properties:
+                      id: { type: integer }
+                      name: { type: string }
+                      office: { type: string }
+                      required: { type: boolean }
+                      state: { $ref: "#/components/schemas/WeekState" }
+                      settled: { type: boolean }
+                      not_counted: { $ref: "#/components/schemas/WeekNotCounted" }
+                      lessons: { type: array, items: { type: string, format: date } }
+                      teachers: { type: array, items: { type: string }, description: "Whose a fine is (the most of the week's lessons)" }
+                      missing_students:
+                        type: array
+                        items:
+                          type: object
+                          required: [client_id, name, fine]
+                          properties:
+                            client_id: { type: integer }
+                            name: { type: string }
+                            fine:
+                              description: Once the week is settled
+                              oneOf:
+                                - type: "null"
+                                - type: object
+                                  required: [id, amount_uzs, status]
+                                  properties:
+                                    id: { type: integer }
+                                    amount_uzs: { type: integer }
+                                    status: { type: string, enum: [open, waived] }
+            teachers:
+              type: array
+              description: The most missing first. A student two teachers share counts for each
+              items:
+                type: object
+                required: [id, name, groups, rated, due, missing, open_uzs]
+                properties:
+                  id: { type: integer }
+                  name: { type: string }
+                  groups: { type: integer }
+                  rated: { type: integer, description: "Of those due" }
+                  due: { type: integer }
+                  missing: { type: integer }
+                  open_uzs: { type: integer, description: "Their share of the fines not waived" }
     RatingRules:
       type: object
       description: The rating's rules as they are now (the rating right changes them, spec 29.6)
-      required: [alpha, min_ratings, min_groups, top, edit_days, required_per_week, fine_uzs]
+      required: [alpha, min_ratings, min_groups, top, edit_days, required_per_week, fine_uzs, weekly_from]
       properties:
         alpha: { type: number, description: "The weight of the newest rating in a group's month figure" }
         min_ratings: { type: integer, description: "Ratings in a group in the month for the group to count" }
@@ -15882,6 +16882,7 @@ components:
         edit_days: { type: integer, description: "Days after a lesson's own day that it can still be rated or changed (0: that day only)" }
         required_per_week: { type: integer, description: "A required group's first lessons of the week that must be rated" }
         fine_uzs: { type: integer, description: "The fine for a rating that was due and not given" }
+        weekly_from: { type: [string, "null"], format: date, description: "The Monday from which each student is rated once a week, 0 to 5, and not by lesson (29.12); null: not set" }
     RatingBoardRow:
       type: object
       required: [rank, name, rating, ratings, me]
@@ -15902,8 +16903,9 @@ components:
         qualifies: { type: boolean, description: "Enough ratings for the group to count" }
     MyRating:
       type: object
-      required: [month, months, rules, mine, participants, board, history, term_grades]
+      required: [month, months, rules, mine, participants, board, history, weeks, term_grades]
       properties:
+        weeks: { type: array, description: "The weeks that end in the month, newest first, a line a group: the week's grade, 0 to 5 (29.12)", items: { $ref: "#/components/schemas/WeekGrade" } }
         term_grades: { type: array, description: "Every official term result (spec 30), newest first", items: { $ref: "#/components/schemas/TermGrade" } }
         month: { type: string, description: "YYYY-MM" }
         months: { type: array, items: { type: string }, description: "The months with ratings, newest first, always with this one and the current one" }
@@ -15932,10 +16934,12 @@ components:
             allOf:
               - $ref: "#/components/schemas/RatingScores"
               - type: object
-                required: [id, date, group_id, group_name, teacher_name, mean, comment]
+                required: [id, date, week, until, group_id, group_name, teacher_name, mean, comment]
                 properties:
                   id: { type: integer }
-                  date: { type: string, format: date }
+                  date: { type: string, format: date, description: "The lesson's; a weekly rating's: the day it was given" }
+                  week: { type: [string, "null"], format: date, description: "A weekly rating (29.12): the week's Monday. Null: a lesson's" }
+                  until: { type: [string, "null"], format: date, description: "The week's Sunday, else null" }
                   group_id: { type: integer }
                   group_name: { type: string }
                   teacher_name: { type: string }
@@ -16186,6 +17190,9 @@ components:
         reminder_hour: { type: integer, minimum: 0, maximum: 23, description: "School time" }
         updated_by: { type: string }
         updated_at: { type: string, format: date-time }
+        weekly_from: { type: [string, "null"], format: date, readOnly: true, description: "The Monday from which a week is rated, not a lesson (29.12); null: not set" }
+        weekly_started: { type: boolean, readOnly: true, description: "That Monday has come: it can't be changed any more" }
+        next_monday: { type: string, format: date, readOnly: true, description: "The first Monday that can be set" }
     AdminRatingGroup:
       type: object
       required: [id, name, office, required, updated_by, weekdays, teachers, week, exceptions]
@@ -16219,8 +17226,21 @@ components:
               created_by: { type: string }
     AdminRatingReport:
       type: object
-      required: [month, fine_uzs, days, teachers, penalties, totals]
+      required: [month, fine_uzs, days, weeks, teachers, penalties, totals]
       properties:
+        weeks:
+          type: array
+          description: The settled weeks (29.12) that end in the month, newest first
+          items:
+            type: object
+            required: [week, until, not_counted, expected, completed, missed]
+            properties:
+              not_counted: { $ref: "#/components/schemas/WeekSkip" }
+              week: { type: string, format: date }
+              until: { type: string, format: date }
+              expected: { type: integer }
+              completed: { type: integer }
+              missed: { type: integer }
         month: { type: string }
         fine_uzs: { type: integer, description: "The fine as it is set now" }
         days:
@@ -16250,10 +17270,12 @@ components:
           type: array
           items:
             type: object
-            required: [id, date, group_id, group_name, office, student_name, teachers, amount_uzs, status, reviewed_by, reviewed_at, note]
+            required: [id, date, week, until, group_id, group_name, office, student_name, teachers, amount_uzs, status, reviewed_by, reviewed_at, note]
             properties:
               id: { type: integer }
-              date: { type: string, format: date }
+              date: { type: string, format: date, description: "The lesson's; a week's fine is of its Sunday" }
+              week: { type: [string, "null"], format: date, description: "A weekly rating's: the week's Monday. Null: a lesson's" }
+              until: { type: [string, "null"], format: date }
               group_id: { type: integer }
               group_name: { type: string }
               office: { type: string }
@@ -16548,7 +17570,7 @@ components:
           description: |
             homework (a parent's): the support teacher marked the child's homework not done (spec 43.4);
             assignment: work from a teacher, or its deadline (spec 23); rating:
-            a teacher rated a lesson (spec 29); exam: a mid-term or final exam,
+            a teacher rated a lesson or a week (spec 29); exam: a mid-term or final exam,
             its time, results or a re-check (spec 35); support: a support
             lesson or request (spec 36); arena: a friend request or a cup
             (spec 32); practice: a new mock test; competition: a contest
@@ -16567,7 +17589,7 @@ components:
       required: [id, kind, title, body, link, created_at, read]
       properties:
         id: { type: integer }
-        kind: { type: string, enum: [attendance, homework, rating, exam, office], description: "attendance: the child was absent (told 10 minutes after the lesson's end or after its attendance was finished or its marks last changed, whichever is latest) or late; homework: the support teacher marked the child's homework not done (link /parent/homework); rating: a teacher rated a lesson; exam: a term exam's results; office: the office answered this phone's report. More may come." }
+        kind: { type: string, enum: [attendance, homework, rating, exam, office], description: "attendance: the child was absent (told 10 minutes after the lesson's end or after its attendance was finished or its marks last changed, whichever is latest) or late; homework: the support teacher marked the child's homework not done (link /parent/homework); rating: a teacher rated a lesson or a week; exam: a term exam's results; office: the office answered this phone's report. More may come." }
         title: { type: string }
         body: { type: string }
         link: { type: [string, "null"], description: "Where the phone app opens it: /parent/attendance/{groupId}, /parent/rating, /parent/report" }
@@ -16788,7 +17810,7 @@ components:
 
     AdminProfile:
       type: object
-      required: [name, member_type, member_id, role, rights, all_branches, offices]
+      required: [name, member_type, member_id, role, rights, all_branches, offices, photo_url, employee]
       properties:
         name: { type: string }
         member_type: { type: string, enum: [Employee, Teacher, Account], description: "As HolliHop reports it, or Account for a SATMAKON account" }
@@ -16800,6 +17822,94 @@ components:
           type: array
           description: The branches they can see (all of them but for an admin).
           items: { $ref: "#/components/schemas/Office" }
+        photo_url:
+          type: [string, "null"]
+          description: >-
+            Spec 44. Their photo as an employee, or their teacher portrait (spec 37.10), on the panel's origin; null
+            when there is none.
+        employee:
+          description: Who they are on the school's employees' list (spec 44); null when they aren't on it.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [name, position, office, phone]
+              properties:
+                name: { type: string }
+                position: { type: string, description: "The list's, else HolliHop's" }
+                office: { type: string, description: "The branch's name, or empty" }
+                phone: { type: string }
+
+    EmployeesListing:
+      type: object
+      required: [employees, offices]
+      properties:
+        employees: { type: array, items: { $ref: "#/components/schemas/Employee" } }
+        offices: { type: array, items: { $ref: "#/components/schemas/Office" } }
+
+    EmployeeLink:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        position: { type: string, description: "A HolliHop employee's position" }
+        fired: { type: boolean, description: "A HolliHop teacher who no longer teaches here" }
+        office: { type: boolean, description: "A teacher who is an account made in the panel (spec 36.6), not a HolliHop card" }
+
+    Employee:
+      type: object
+      description: Spec 44. One of the school's people.
+      required: [id, name, office_id, office_name, position, phone, note, list_row, teacher, hollihop_employee, account, photo_url, portrait, left_at, updated_at, updated_by]
+      properties:
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        office_id: { type: [integer, "null"], format: int32 }
+        office_name: { type: string }
+        position: { type: string, description: "As the list or the office has it; HolliHop's is with `hollihop_employee`" }
+        phone: { type: string, description: "E.164 where it reads as a number" }
+        note: { type: string }
+        list_row: { type: [integer, "null"], format: int32, description: "Their number on the staff list, which a new load updates" }
+        teacher:
+          description: The teacher they are (HolliHop's, or an office account)
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/EmployeeLink" }]
+        hollihop_employee:
+          description: HolliHop's employee they are
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/EmployeeLink" }]
+        account:
+          description: The SATMAKON panel account they are (spec 13.2)
+          oneOf: [{ type: "null" }, { $ref: "#/components/schemas/EmployeeLink" }]
+        photo_url: { type: [string, "null"], description: "On the panel's origin" }
+        portrait: { type: boolean, description: "The photo is their teacher portrait (spec 37.10)" }
+        left_at: { type: [string, "null"], format: date-time, description: "When they were marked as left" }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+
+    EmployeeInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+        office_id: { type: [integer, "null"], format: int32 }
+        position: { type: string, maxLength: 80 }
+        phone: { type: string, description: "Any common format; kept in E.164" }
+        note: { type: string, maxLength: 500 }
+        teacher_id: { type: [integer, "null"], format: int32 }
+        employee_id: { type: [integer, "null"], format: int32, description: HolliHop's employee id }
+        account_id: { type: [integer, "null"], format: int32 }
+        left: { type: boolean }
+
+    EmployeePerson:
+      type: object
+      required: [type, id, name, position, fired, office, offices, staff_id]
+      properties:
+        type: { type: string, enum: [teacher, employee, account] }
+        id: { type: integer, format: int32 }
+        name: { type: string }
+        position: { type: string, description: "A HolliHop employee's position, Teacher, or an account's username" }
+        fired: { type: boolean }
+        office: { type: boolean, description: "A teacher who is an account made in the panel (spec 36.6), not a HolliHop card" }
+        offices: { type: array, items: { type: string } }
+        staff_id: { type: [integer, "null"], format: int32, description: "The employee they are joined to already" }
 
     Office:
       type: object
@@ -16847,6 +17957,7 @@ components:
         username:
           type: string
           pattern: "^[a-zA-Z][a-zA-Z0-9_.]{2,29}$"
+        waiting: { type: boolean, description: "In the answer: a person reads it first (spec 45.2); not to be sent" }
 
     Profile:
       type: object
@@ -16871,6 +17982,28 @@ components:
         onboarded: { type: boolean, description: "Registered students: they have sent onboarding (POST /v1/me/onboarding). Always true for enrolled students and teachers" }
         support: { type: boolean, description: "Teachers the office made support teachers (spec 36): they have GET /v1/teacher/support. Always false for students" }
         arena: { type: boolean, description: "The Arena is open to them: false for a support teacher whose account the office made (spec 36.6), who has no groups either" }
+        ai_permission:
+          type: object
+          description: "Whether the AI may read what they write (`PUT /v1/me/ai-permission`, spec 45.1)"
+          required: [allowed, answered_at]
+          properties:
+            allowed: { type: [boolean, "null"], description: "null: not asked yet" }
+            answered_at: { type: [string, "null"], format: date-time }
+        chat_rules:
+          type: object
+          description: "The latest edition of the Arena chat's rules they accepted (`PUT /v1/me/chat-rules`, spec 45.3)"
+          required: [version, accepted_at]
+          properties:
+            version: { type: [integer, "null"] }
+            accepted_at: { type: [string, "null"], format: date-time }
+        names_waiting:
+          type: object
+          description: "New names a person reads before they show, for someone who said no to the AI (spec 45.2); null: none"
+          required: [username, first_name, last_name]
+          properties:
+            username: { type: [string, "null"] }
+            first_name: { type: [string, "null"] }
+            last_name: { type: [string, "null"] }
         groups:
           type: array
           description: Current and upcoming groups (enrolled in, or teaching).
@@ -17021,6 +18154,8 @@ components:
         telegram: { type: boolean, description: Telegram sign-in is available }
         apple: { type: boolean, description: "Sign in with Apple is available (the phone app shows it on iPhones)" }
         push: { type: boolean, description: "The server sends push notifications (spec 39): the phone app asks for permission and registers its token only then" }
+        contact_email: { type: string, description: "The address for the app's rules and privacy pages; absent while none is set", example: help@example.com }
+        privacy_url: { type: string, description: The privacy policy }
         web_origin:
           type: string
           description: |
@@ -17188,6 +18323,8 @@ components:
                 - remix_failed
                 - remix_limit
                 - invalid_tutor
+                - ai_not_allowed
+                - not_possible
                 - invalid_push_token
                 - invalid_push
                 - no_course
@@ -17234,12 +18371,13 @@ components:
 
     AdminModerationState:
       type: object
-      required: [on, model, open_reports, muted]
+      required: [on, model, open_reports, muted, waiting]
       properties:
         on: { type: boolean, description: "The check is on (ANTHROPIC_API_KEY is set)" }
         model: { type: string, description: The model that checks, empty when off }
         open_reports: { type: integer }
         muted: { type: integer, description: Players muted now }
+        waiting: { type: integer, description: Texts waiting for a person (spec 45.2) }
 
     AdminArenaPerson:
       type: object
@@ -17281,8 +18419,8 @@ components:
         reason: { type: string }
         action:
           type: string
-          enum: [none, removed, renamed, already, not_judged, undone]
-          description: "What the check did: removed the message, renamed the cup, found it already taken down, left it to the office (none), or didn't judge it (cheating); undone by the office"
+          enum: [none, removed, renamed, already, not_judged, withheld, undone]
+          description: "What the check did: removed the message, renamed the cup, found it already taken down, left it to the office (none), or didn't judge it (not_judged: cheating; withheld: its writer doesn't let the AI read it); undone by the office"
         text: { type: string, description: What was judged }
         before: { type: string, description: "A renamed cup's name before" }
         listed: { type: boolean, description: A renamed cup was listed before }
