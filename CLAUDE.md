@@ -672,6 +672,30 @@ addresses still open. Today shows the way to the support lessons and where
 homework is marked (`SupportWork`). A HolliHop teacher whose groups have ended
 keeps the whole menu: old assignments and missed ratings are there.
 
+Teachers book support lessons for their own students (spec 36.7;
+`api/bookings.ts`, types in `api/coming.ts` until the contract is pulled):
+with the support teacher the office attached to them, at one of that
+person's free times; it stands at once. An API without it answers 404 and
+nothing of it shows; a teacher without a support teacher is told to ask the
+office. `components/support/BookSheet` is the one sheet: from ticked rows of
+a group's student table, from Support lessons (a group to choose), and to
+change a booking or book a cancelled one again. The times are seven days in
+columns (`TimeWeek`; green suits everybody ticked, a grey one says who has
+what); ticking needs no new call (each slot names its busy students), another
+length of topic does. A refusal (`Refused`) offers the API's nearest times.
+The note is for the support teacher only: never on a student's page.
+`screens/teacher/SupportBookings` (`/support-bookings`, and `/<id>` from a
+notification) lists what needs another time first, then coming, then who
+came; somebody who is a support teacher too gets tabs between it and the
+planner. The planner has the lessons with a `problem` first and moves one in
+one step. Students see who booked, "I can’t come", and their own teacher's
+support teacher first (`yours`). Mock: `mock/support-bookings.cjs`,
+`MOCK_BOOKING=old|none|full`, `MOCK_TAKEN=1` (somebody was faster).
+
+What parents see of a teacher (`me.parent_card`, the parents' app): a HolliHop
+teacher's Profile says so, with their Telegram username to add, change or
+remove (`/profile/telegram-username`). No card, nothing of it.
+
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones

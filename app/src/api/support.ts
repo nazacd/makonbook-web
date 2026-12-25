@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, call, type Schemas } from './client';
+import type { SessionBookings } from './coming';
 
 // Support lessons (spec 36): extra help from a support teacher of the
 // student's branch. HolliHop doesn't mark support teachers, so the office
@@ -64,6 +65,11 @@ export function useRateSupport() {
 }
 
 // Support teachers -----------------------------------------------------------
+
+/** What teachers booked in a lesson; none from an API without bookings. */
+export const bookingsOf = (s: SupportSession) => (s as SessionBookings).bookings ?? [];
+/** Something changed under a teacher's booking in it: it wants another time, or a word that it stands. */
+export const needsTime = (s: SupportSession) => s.status === 'scheduled' && bookingsOf(s).some((b) => b.problem);
 
 const plannerKey = ['support', 'planner'] as const;
 

@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch';
 
+import type { BookingSlot, BusyTime, Person } from './coming';
 import type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];
@@ -80,7 +81,7 @@ api.use({
   },
 });
 
-export type ErrorDetail = { next_at?: string; attempt_id?: string; kind?: string; place?: string; missing?: number[]; set?: unknown; to_check?: number };
+export type ErrorDetail = { next_at?: string; attempt_id?: string; kind?: string; place?: string; missing?: number[]; set?: unknown; to_check?: number; nearest?: BookingSlot[]; clashes?: { student: Person; busy: BusyTime }[]; places?: number };
 
 /** An error answer from the API. Branch on `code`, never on `message`. */
 export class ApiError extends Error {
@@ -93,7 +94,7 @@ export class ApiError extends Error {
     readonly retryAfter?: number,
     /** For a rejected form: what is wrong, per field. */
     readonly fields?: Record<string, string>,
-    /** What else the error carries: `next_at` (a used-up allowance), `attempt_id`, `kind` and `place` (a practice in the way), `missing`, `set` and `to_check` (a teacher's own homework). */
+    /** What else the error carries: `next_at` (a used-up allowance), `attempt_id`, `kind` and `place` (a practice in the way), `missing`, `set` and `to_check` (a teacher's own homework), `nearest`, `clashes` and `places` (booking a support lesson). */
     readonly detail?: ErrorDetail,
   ) {
     super(message);
@@ -115,7 +116,7 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
   const body = (res.error ?? {}) as {
     error?: { code?: string; message?: string; request_id?: string; fields?: Record<string, string> } & ErrorDetail;
   };
-  const { next_at, attempt_id, kind, place, missing, set, to_check } = body.error ?? {};
+  const { next_at, attempt_id, kind, place, missing, set, to_check, nearest, clashes, places } = body.error ?? {};
   const retryAfter = Number(res.response.headers.get('Retry-After'));
   throw new ApiError(
     res.response.status,
@@ -124,6 +125,6 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
     body.error?.request_id,
     Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
     body.error?.fields,
-    { next_at, attempt_id, kind, place, missing, set, to_check },
+    { next_at, attempt_id, kind, place, missing, set, to_check, nearest, clashes, places },
   );
 }

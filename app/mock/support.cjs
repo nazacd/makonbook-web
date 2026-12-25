@@ -110,6 +110,9 @@ module.exports = function support(shared) {
   const sM = session(made.id, 5, at(2, 10), 60);
   request(2002, made.id, 5, Date.now() - 2 * DAY, { session_id: sM.id, status: 'booked' });
 
+  // Teachers' bookings share the lessons and requests; an API from before them has none.
+  let booking;
+  const seen = (x) => !(x.booked || x.booking_id) || booking.on();
   const now = () => Date.now();
   const teacherOf = (id) => teachers.find((t) => t.id === id);
   const topicOf = (id) => topics.find((t) => t.id === id);
@@ -127,14 +130,14 @@ module.exports = function support(shared) {
   };
   /** Whether the student is booked in another session overlapping [a, b). */
   const clash = (studentId, a, b, except) => requests.some((r) => r.student_id === studentId && r.status === 'booked' && r.session_id !== except && (() => { const s = sessionOf(r.session_id); return s && s.status === 'scheduled' && Date.parse(s.starts_at) < b && Date.parse(s.ends_at) > a; })());
-  const openOf = (studentId) => requests.filter((r) => r.student_id === studentId && (r.status === 'waiting' || (r.status === 'booked' && Date.parse(sessionOf(r.session_id).ends_at) > now())));
+  const openOf = (studentId) => requests.filter((r) => r.student_id === studentId && !r.booking_id && (r.status === 'waiting' || (r.status === 'booked' && Date.parse(sessionOf(r.session_id).ends_at) > now())));
 
   // Students ------------------------------------------------------------------
   const requestOut = (r) => {
     const t = teacherOf(r.teacher_id); const tp = topicOf(r.topic_id); const s = r.session_id && sessionOf(r.session_id);
     const out = { id: r.id, status: r.status, teacher: { id: t.id, name: t.name }, topic: { id: tp.id, subject: tp.subject, name: tp.name }, note: r.note, created_at: r.created_at,
       session: s ? { id: s.id, starts_at: s.starts_at, ends_at: s.ends_at, room: s.room, meeting_link: s.meeting_link, note: s.note, status: s.status } : null,
-      can_cancel: false, cancel_until: null, cancelled_by: r.cancelled_by, cancel_reason: r.cancel_reason, rating: r.rating, feedback: r.feedback, can_rate: false };
+      can_cancel: false, cancel_until: null, cancelled_by: r.cancelled_by, cancel_reason: r.cancel_reason, rating: r.rating, feedback: r.feedback, can_rate: false, ...booking.inRequest(r) };
     if (r.status === 'waiting') out.can_cancel = true;
     if (r.status === 'booked' && s) { const until = Date.parse(s.starts_at) - t.notice_hours * HOUR; out.cancel_until = iso(until); out.can_cancel = now() < until; }
     if (r.status === 'done') out.can_rate = r.rating == null && !!s && now() >= Date.parse(s.ends_at);
@@ -142,28 +145,28 @@ module.exports = function support(shared) {
   };
   const studentView = (me) => {
     closeOld();
-    const card = (t) => ({ id: t.id, name: t.name, photo_url: null, office, headline: t.headline, bio: t.bio, subjects: t.subjects, languages: t.languages, room: t.room, notice_hours: t.notice_hours,
+    const card = (t) => ({ ...booking.yours(t), id: t.id, name: t.name, photo_url: null, office, headline: t.headline, bio: t.bio, subjects: t.subjects, languages: t.languages, room: t.room, notice_hours: t.notice_hours,
       lessons_done: sessions.filter((s) => s.teacher_id === t.id && s.status === 'done').length, hours: t.hours,
       sessions: sessions.filter((s) => s.teacher_id === t.id && s.status === 'scheduled' && s.open && Date.parse(s.starts_at) > now() + t.notice_hours * HOUR && taken(s) < s.capacity)
         .sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map((s) => ({ id: s.id, topic_id: s.topic_id, starts_at: s.starts_at, ends_at: s.ends_at, seats_left: s.capacity - taken(s) })) });
-    return { teachers: teachers.filter((t) => t.active).sort((a, b) => a.name.localeCompare(b.name)).map(card), topics,
-      requests: requests.filter((r) => r.student_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(requestOut), open_limit: OPEN_LIMIT };
+    return { teachers: teachers.filter((t) => t.active).sort((a, b) => a.name.localeCompare(b.name)).map(card).sort((a, b) => Number(!!b.yours) - Number(!!a.yours)), topics: topics.filter((t) => !t.written),
+      requests: requests.filter((r) => r.student_id === me.id && seen(r)).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(requestOut), open_limit: OPEN_LIMIT };
   };
 
   // Support teachers -------------------------------------------------------------
-  const sessionOut = (s) => ({ id: s.id, topic: topicOf(s.topic_id), starts_at: s.starts_at, ends_at: s.ends_at, capacity: s.capacity, taken: taken(s), room: s.room, meeting_link: s.meeting_link, note: s.note, open: s.open, status: s.status, cancel_reason: s.cancel_reason,
-    students: requests.filter((r) => r.session_id === s.id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => ({ request_id: r.id, student: { id: r.student_id, name: studentName(r.student_id) }, status: r.status, note: r.note, cancelled_by: r.cancelled_by })) });
+  const sessionOut = (s) => ({ id: s.id, topic: topicOf(s.topic_id), starts_at: s.starts_at, ends_at: s.ends_at, capacity: s.capacity, taken: taken(s), room: s.room, meeting_link: s.meeting_link, note: s.note, open: s.open, status: s.status, cancel_reason: s.cancel_reason, ...booking.inSession(s),
+    students: requests.filter((r) => r.session_id === s.id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => ({ request_id: r.id, student: { id: r.student_id, name: studentName(r.student_id) }, status: r.status, note: r.note, cancelled_by: r.cancelled_by, ...(booking.on() ? { booked_by: r.booked_by || null } : {}) })) });
   const planner = (t) => {
     closeOld();
     const waiting = new Map();
     for (const r of requests.filter((x) => x.teacher_id === t.id && x.status === 'waiting').sort((a, b) => a.created_at.localeCompare(b.created_at))) {
       const l = waiting.get(r.topic_id) || []; l.push({ id: r.id, student: { id: r.student_id, name: studentName(r.student_id) }, note: r.note, created_at: r.created_at }); waiting.set(r.topic_id, l);
     }
-    const mine = sessions.filter((s) => s.teacher_id === t.id);
+    const mine = sessions.filter((s) => s.teacher_id === t.id && seen(s));
     const rated = requests.filter((r) => r.teacher_id === t.id && r.rating != null).sort((a, b) => b.rated_at.localeCompare(a.rated_at));
     return {
       profile: { id: t.id, name: t.name, photo_url: null, office, headline: t.headline, bio: t.bio, subjects: t.subjects, languages: t.languages, room: t.room, meeting_link: t.meeting_link, notice_hours: t.notice_hours, active: t.active },
-      hours: t.hours, topics: topics.filter((x) => teaches(t, x.subject)),
+      hours: t.hours, topics: topics.filter((x) => !x.written && teaches(t, x.subject)),
       waiting: [...waiting].map(([id, list]) => ({ topic: topicOf(id), requests: list })).sort((a, b) => b.requests.length - a.requests.length || a.requests[0].created_at.localeCompare(b.requests[0].created_at)),
       sessions: mine.filter((s) => s.status === 'scheduled').sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(sessionOut),
       history: mine.filter((s) => s.status !== 'scheduled' && Date.parse(s.starts_at) > now() - 60 * DAY).sort((a, b) => b.starts_at.localeCompare(a.starts_at)).map(sessionOut),
@@ -175,6 +178,8 @@ module.exports = function support(shared) {
     return new Date(a + TZ).getUTCDate() === new Date(b - 1 + TZ).getUTCDate() && t.hours.some((w) => w.weekday === day && mins(w.starts) <= from && to <= mins(w.ends)); };
   const text = (v, max) => String(v ?? '').trim().slice(0, max);
   const link = (v) => { const s = String(v ?? '').trim(); return !s || /^https?:\/\/\S+$/.test(s) ? s : null; };
+
+  booking = require('./support-bookings.cjs')({ T, made, student, teachers, topics, sessions, requests, others, session, request, at, json, err, notify, loginOf, studentName, topicOf, sessionOf, taken, when, inHours, text, newId, planner });
 
   function route(url, req, res, me, body) {
     let m;
@@ -206,6 +211,7 @@ module.exports = function support(shared) {
           if (r.status !== 'waiting' && r.status !== 'booked') { err(res, 409, 'support_closed', 'This request is closed.'); return true; }
           if (r.status === 'booked' && now() >= Date.parse(s.starts_at) - t.notice_hours * HOUR) { err(res, 409, 'support_too_late', 'Too late to cancel online: tell your teacher.'); return true; }
           Object.assign(r, { status: 'cancelled', cancelled_by: 'student', cancel_reason: text(body.reason, 300) });
+          booking.left([r], 'student', r.cancel_reason);
           notify(t.login, { title: `${studentName(me.id)} cancelled: ${tp.name}`, body: r.cancel_reason || (s ? when(Date.parse(s.starts_at)) : 'The request was taken back.') });
           json(res, 200, requestOut(r)); return true;
         }
@@ -219,9 +225,11 @@ module.exports = function support(shared) {
     }
     if (!url.startsWith('/v1/teacher/support')) return false;
     if (me.kind !== 'teacher') { err(res, 403, 'forbidden', 'teachers only'); return true; }
+    if (url.startsWith('/v1/teacher/support-bookings')) return booking.route(url, req, res, me, body);
     const t = teacherOf(me.id);
     if (!t || !me.support) { err(res, 403, 'not_support_teacher', 'not a support teacher'); return true; }
     const answer = () => { json(res, 200, planner(t)); return true; };
+    if (booking.move(url, req, res, t, body)) return true;
     if (url === '/v1/teacher/support' && req.method === 'GET') return answer();
     if (url === '/v1/teacher/support/profile' && req.method === 'PUT') {
       const l = link(body.meeting_link); if (l == null) { err(res, 422, 'invalid_support', 'the link is an http(s) address'); return true; }
@@ -286,6 +294,10 @@ module.exports = function support(shared) {
         if (s.status !== 'scheduled') { err(res, 409, 'support_closed', 'This session is over or cancelled already.'); return true; }
         const reason = text(body.reason, 300);
         Object.assign(s, { status: 'cancelled', cancel_reason: reason });
+        // Those a teacher booked don't wait: their teacher is told and chooses another time.
+        const booked = requests.filter((x) => x.session_id === s.id && x.status === 'booked' && x.booking_id);
+        for (const r of booked) { Object.assign(r, { status: 'cancelled', cancelled_by: 'teacher', cancel_reason: reason }); notify(loginOf(r.student_id), { title: `Support lesson cancelled: ${tp.name}`, body: `${reason} Your teacher can choose another time.` }); }
+        booking.left(booked, 'support_teacher', reason);
         for (const r of requests.filter((x) => x.session_id === s.id && x.status === 'booked')) {
           const again = requests.some((x) => x !== r && x.student_id === r.student_id && x.teacher_id === r.teacher_id && x.topic_id === r.topic_id && x.status === 'waiting');
           if (again) Object.assign(r, { status: 'cancelled', cancelled_by: 'teacher', cancel_reason: reason }); else Object.assign(r, { status: 'waiting', session_id: null });
@@ -303,6 +315,7 @@ module.exports = function support(shared) {
         if (r.status !== 'waiting' && (r.status !== 'booked' || s.status !== 'scheduled')) { err(res, 409, 'support_closed', "This request can't be cancelled any more."); return true; }
         const reason = text(body.reason, 300);
         Object.assign(r, { status: 'cancelled', cancelled_by: 'teacher', cancel_reason: reason });
+        booking.left([r], 'support_teacher', reason);
         notify(loginOf(r.student_id), { title: `Support request cancelled: ${topicOf(r.topic_id).name}`, body: reason ? `${t.name}: ${reason}` : `${t.name} cancelled it.` });
         return answer();
       }

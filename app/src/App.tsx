@@ -16,6 +16,7 @@ import { Home, StudentClasses } from '@/screens/Classes';
 import { Password } from '@/screens/Password';
 import { Profile } from '@/screens/Profile';
 import { SignIn } from '@/screens/SignIn';
+import { TelegramUsername } from '@/screens/TelegramUsername';
 import { Username } from '@/screens/Username';
 
 // Sign-in, Classes and Profile come with the first load; the rest arrives
@@ -39,6 +40,7 @@ const Grades = page(() => import('@/screens/Grades'), 'Grades');
 const TermExamsMoved = page(() => import('@/screens/Grades'), 'TermExamsMoved');
 const TermExamResult = page(() => import('@/screens/TermExamResult'), 'TermExamResult');
 const SupportPage = page(() => import('@/screens/Support'), 'Support');
+const SupportBookingsPage = page(() => import('@/screens/Support'), 'TeacherBookings');
 const WordsList = page(() => import('@/screens/WordsList'), 'WordsList');
 const Study = page(() => import('@/screens/Study'), 'Study');
 const Pairs = page(() => import('@/screens/vocab/Pairs'), 'Pairs');
@@ -207,6 +209,8 @@ export function App() {
                   <Route path="/term-exams" element={<TermExamsMoved />} />
                   <Route path="/term-exams/:seat" element={<TermExamsMoved />} />
                   <Route path="/support" element={<SupportPage />} />
+                  <Route path="/support-bookings" element={<SupportBookingsPage />} />
+                  <Route path="/support-bookings/:id" element={<SupportBookingsPage />} />
                   <Route path="/library" element={<Library />} />
                   <Route path="/universities" element={<Universities />} />
                   <Route path="/competitions" element={<Competitions />} />
@@ -246,6 +250,7 @@ export function App() {
                   <Route path="/groups/:id/foundation/extra-stops/:stopId" element={<TeacherExtraStop />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/profile/username" element={<Username />} />
+                  <Route path="/profile/telegram-username" element={<TelegramUsername />} />
                   <Route path="/profile/password" element={<Password />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>

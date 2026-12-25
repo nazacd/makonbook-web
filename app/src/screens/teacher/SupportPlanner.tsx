@@ -1,9 +1,13 @@
-import { CalendarPlus, Check, Clock, DoorOpen, LifeBuoy, Plus, Smartphone, Trash2, Users, Video } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CalendarClock, CalendarPlus, Check, Clock, DoorOpen, LifeBuoy, Lock, Plus, Smartphone, Trash2, Users, Video } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 
+import { useMoveSession, useMoveTimes } from '@/api/bookings';
 import { ApiError } from '@/api/client';
+import type { BookedBy, BookingSlot, SessionBookings } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import {
+  bookingsOf,
+  needsTime,
   subjectsOf,
   SUBJECT_LABEL,
   useCancelSession,
@@ -26,12 +30,15 @@ import {
 } from '@/api/support';
 import { useHomeworkMarking } from '@/api/homework';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
+import { Clashes, clashesOf, inView, ProblemNote, Refused } from '@/components/support/booking';
+import { suits, TimeWeek } from '@/components/support/TimeWeek';
 import { Face, Field, fitsHours, fromSchool, hoursText, INPUT, schoolWhen, startsIn, Stars, SubjectPills, TEXTAREA, TIME_INPUT, Toggle, weekdayOf } from '@/components/support/parts';
 import { DateLeaf, roomText, sittingWhen, untilText } from '@/components/termExams/parts';
 import { Action, Card, Modal, PageHeader, Pill, Segmented, SelectMenu } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { addDays, formatDate, relativeDay, schoolDate } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
+import { SupportTabs } from '@/screens/teacher/SupportBookings';
 
 // The support teacher's planner (spec 36.4): who is waiting for which topic,
 // the sessions planned with their students, the past ones, and their card
@@ -89,6 +96,7 @@ export function SupportPlanner() {
           )
         }
       />
+      <SupportTabs at="planner" />
       {marking && (
         <p className="t-subhead mb-4 flex items-start gap-2 text-ink-2">
           <Smartphone size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> You mark students’ homework in the SATMAKON phone app, not here.
@@ -147,8 +155,24 @@ export function SupportPlanner() {
 
 function Lessons({ p, onPlan }: { p: Planner; onPlan: (t: SupportTopic) => void }) {
   const now = useNow();
+  const toMove = p.sessions.filter(needsTime);
+  const planned = p.sessions.filter((s) => !needsTime(s));
   return (
     <div className="flex flex-col gap-7">
+      {toMove.length > 0 && (
+        <section aria-labelledby="to-move">
+          <h2 id="to-move" className="t-headline mb-2.5 text-ink">
+            Needs another time
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {toMove.map((s) => (
+              <li key={s.id}>
+                <PlannedSession s={s} now={now} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section aria-labelledby="waiting">
         <h2 id="waiting" className="t-headline mb-2.5 text-ink">
           Waiting for a time
@@ -171,13 +195,13 @@ function Lessons({ p, onPlan }: { p: Planner; onPlan: (t: SupportTopic) => void 
         <h2 id="planned" className="t-headline mb-2.5 text-ink">
           Planned
         </h2>
-        {p.sessions.length === 0 ? (
+        {planned.length === 0 ? (
           <Card>
-            <p className="t-subhead text-ink-2">No sessions planned. Plan one for a topic students are waiting for, or one they can join.</p>
+            <p className="t-subhead text-ink-2">{toMove.length > 0 ? 'No other sessions planned.' : 'No sessions planned.'} Plan one for a topic students are waiting for, or one they can join.</p>
           </Card>
         ) : (
           <ul className="flex flex-col gap-3">
-            {p.sessions.map((s) => (
+            {planned.map((s) => (
               <li key={s.id}>
                 <PlannedSession s={s} now={now} />
               </li>
@@ -233,7 +257,14 @@ function sessionPill(s: SupportSession, now: number) {
 function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
   const started = now >= Date.parse(s.starts_at);
   const [changing, setChanging] = useState(false);
+  const [moving, setMoving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const bookings = bookingsOf(s);
+  const problem = bookings.find((b) => b.problem)?.problem;
+  // Who came how, said per student only when it differs.
+  const mixed = bookings.length > 0 && new Set(s.students.filter((x) => x.status !== 'cancelled').map((x) => bookerOf(x)?.id ?? 0)).size > 1;
+  const teachers = [...new Set(bookings.map((b) => b.teacher.name))].join(' and ');
+  const canMove = !started && (s as SessionBookings).bookings !== undefined;
   const [removing, setRemoving] = useState<SupportSessionStudent | null>(null);
   const close = useCloseSession();
   const booked = s.students.filter((x) => x.status !== 'cancelled');
@@ -269,7 +300,15 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
             {s.taken} of {s.capacity} seats{s.open ? '' : ', closed to new requests'}
           </li>
         </ul>
+        {problem && !started && (
+          <ProblemNote problem={problem}>
+            <Action className="mt-2.5" icon={CalendarClock} onClick={() => setMoving(true)}>
+              Move it
+            </Action>
+          </ProblemNote>
+        )}
         {s.note && <p className="t-footnote mt-2 border-l-2 border-line-strong pl-2.5 text-ink-2">{s.note}</p>}
+        <BookingNotes list={bookings} />
         {booked.length > 0 ? (
           <ul className="mt-3 flex flex-col divide-y divide-line rounded-control border border-line">
             {booked.map((st) => (
@@ -277,6 +316,7 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
                 <Face id={st.student.id} name={st.student.name} size={30} kind="student" />
                 <span className="min-w-0 flex-1">
                   <span className="t-subhead block font-semibold text-ink">{st.student.name}</span>
+                  {mixed && <span className="t-footnote block text-ink-3">{bookerOf(st) ? `Booked by ${bookerOf(st)!.name}` : 'Asked for it'}</span>}
                   {st.note && <span className="t-footnote block text-ink-2">{st.note}</span>}
                 </span>
                 {started ? (
@@ -302,8 +342,13 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
             </>
           ) : (
             <>
+              {canMove && !problem && (
+                <Action variant="outline" icon={CalendarClock} onClick={() => setMoving(true)}>
+                  Move
+                </Action>
+              )}
               <Action variant="outline" onClick={() => setChanging(true)}>
-                Change
+                {canMove ? 'Room and note' : 'Change'}
               </Action>
               <button type="button" onClick={() => setCancelling(true)} className="t-footnote px-2 font-semibold text-bad hover:underline">
                 Cancel the session
@@ -313,11 +358,13 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
         </div>
         {close.isError && <p className="t-footnote mt-2 text-bad">{describeError(close.error)}</p>}
       </div>
+      {moving && <MoveModal s={s} onClose={() => setMoving(false)} />}
       {changing && <ChangeModal s={s} onClose={() => setChanging(false)} />}
       {cancelling && (
         <ReasonModal
           title="Cancel this session?"
-          subtitle={`${s.topic.name}, ${sittingWhen(s.starts_at, s.ends_at)}. ${booked.length ? 'Its students are told and wait for a new time.' : ''}`}
+          subtitle={`${s.topic.name}, ${sittingWhen(s.starts_at, s.ends_at)}. ${bookings.length ? `Everybody is told, and ${teachers} can choose another time.${booked.some((x) => !bookerOf(x)) ? ' Those who asked you themselves wait for a new time.' : ''}` : booked.length ? 'Its students are told and wait for a new time.' : ''}`}
+          needed={bookings.length > 0}
           action="Cancel the session"
           id={s.id}
           kind="session"
@@ -327,7 +374,8 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
       {removing && (
         <ReasonModal
           title={`Take ${removing.student.name.split(' ')[0]} out?`}
-          subtitle={`${s.topic.name}, ${sittingWhen(s.starts_at, s.ends_at)}. Their request is closed and they are told, with your reason.`}
+          subtitle={`${s.topic.name}, ${sittingWhen(s.starts_at, s.ends_at)}. ${bookerOf(removing) ? `They and ${bookerOf(removing)!.name} are told, with your reason.` : 'Their request is closed and they are told, with your reason.'}`}
+          needed={!!bookerOf(removing)}
           action="Take out"
           id={removing.request_id}
           kind="request"
@@ -335,6 +383,93 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
         />
       )}
     </Card>
+  );
+}
+
+const bookerOf = (st: SupportSessionStudent) => (st as BookedBy).booked_by ?? null;
+
+/** What each teacher who booked wrote; students never see it. */
+function BookingNotes({ list }: { list: ReturnType<typeof bookingsOf> }) {
+  if (list.length === 0) return null;
+  return (
+    <ul className="mt-2.5 flex flex-col gap-1.5">
+      {list.map((b) => (
+        <li key={b.id} className="t-subhead text-ink">
+          <b className="font-semibold">Booked by {b.teacher.name}</b>
+          {b.note && (
+            <span className="mt-0.5 flex items-start gap-1.5 text-ink-2">
+              <Lock size={14} className="mt-[3px] shrink-0 text-ink-3" aria-hidden="true" />
+              <span>For you only: {b.note}</span>
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Another time for the whole lesson, in one step: everybody in it moves and is told. */
+function MoveModal({ s, onClose }: { s: SupportSession; onClose: () => void }) {
+  const now = useNow();
+  const times = useMoveTimes(s.id);
+  const move = useMoveSession(s.id);
+  const sending = useRef(false);
+  const [picked, setPicked] = useState<BookingSlot | null | undefined>(undefined);
+  const slots = [...(times.data?.slots ?? [])].filter((x) => x.starts_at !== s.starts_at).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const nobody: ReadonlySet<number> = new Set();
+  const slot = picked === undefined ? slots.find((x) => suits(x, nobody)) : picked;
+  const clashes = slot ? clashesOf(slot, times.data?.students ?? [], nobody) : [];
+  const choose = (x: BookingSlot) => {
+    setPicked(x);
+    move.reset();
+  };
+  const send = () => {
+    if (!slot || sending.current) return;
+    sending.current = true;
+    move.mutate(slot.starts_at, {
+      onSuccess: onClose,
+      onError: (e) => {
+        if (e instanceof ApiError && e.code === 'support_slot_taken') setPicked(null);
+      },
+      onSettled: () => (sending.current = false),
+    });
+  };
+  return (
+    <Modal
+      title="Move the lesson"
+      subtitle={`${s.topic.name}, now ${sittingWhen(s.starts_at, s.ends_at)}. Everybody in it is told.`}
+      onClose={onClose}
+      width={620}
+      footer={
+        <>
+          <p className="t-footnote min-w-0 flex-1 basis-40 self-center text-ink-2" aria-live="polite">
+            {slot ? sittingWhen(slot.starts_at, slot.ends_at) : 'Choose a time.'}
+          </p>
+          <Action onClick={send} disabled={!slot || clashes.length > 0 || move.isPending}>
+            {move.isPending ? 'Moving…' : 'Move it'}
+          </Action>
+        </>
+      }>
+      {times.isPending ? (
+        <Skeleton height={260} radius={12} />
+      ) : times.isError ? (
+        <ErrorState title="Couldn’t load the free times" message={describeError(times.error)} onRetry={() => void times.refetch()} retrying={times.isFetching} />
+      ) : slots.length === 0 ? (
+        <p className="t-subhead text-ink-2">You have no free time in your hours in the next two weeks. Add hours under Your card, or cancel the lesson.</p>
+      ) : (
+        <TimeWeek slots={slots} chosen={nobody} value={slot?.starts_at ?? null} now={now} onChange={(at) => choose(slots.find((x) => x.starts_at === at)!)} />
+      )}
+      {clashes.length > 0 && (
+        <div className="mt-3" role="status" ref={inView}>
+          <Clashes list={clashes} />
+        </div>
+      )}
+      {move.isError && (
+        <div className="mt-3" ref={inView}>
+          <Refused error={move.error} onTake={choose} />
+        </div>
+      )}
+    </Modal>
   );
 }
 
@@ -356,7 +491,7 @@ function MissedToggle({ st }: { st: SupportSessionStudent }) {
   );
 }
 
-function ReasonModal({ title, subtitle, action, id, kind, onClose }: { title: string; subtitle: string; action: string; id: string; kind: 'session' | 'request'; onClose: () => void }) {
+function ReasonModal({ title, subtitle, action, id, kind, needed = false, onClose }: { title: string; subtitle: string; action: string; id: string; kind: 'session' | 'request'; /** Without a reason it can't go: a teacher booked it. */ needed?: boolean; onClose: () => void }) {
   const cancelSession = useCancelSession();
   const turnDown = useTurnDown();
   const m = kind === 'session' ? cancelSession : turnDown;
@@ -372,7 +507,7 @@ function ReasonModal({ title, subtitle, action, id, kind, onClose }: { title: st
           <Action variant="outline" onClick={onClose}>
             Back
           </Action>
-          <Action onClick={() => m.mutate({ id, reason: reason.trim() }, { onSuccess: onClose })} disabled={m.isPending}>
+          <Action onClick={() => m.mutate({ id, reason: reason.trim() }, { onSuccess: onClose })} disabled={m.isPending || (needed && reason.trim() === '')}>
             {m.isPending ? 'Saving…' : action}
           </Action>
         </>
@@ -622,6 +757,7 @@ function Past({ p }: { p: Planner }) {
                   {s.room ? `, ${roomText(s.room)}` : ''}
                 </p>
                 {s.status === 'cancelled' && s.cancel_reason && <p className="t-footnote mt-1.5 text-ink-3">Why: {s.cancel_reason}</p>}
+                <BookingNotes list={bookingsOf(s)} />
                 {s.students.length > 0 && (
                   <ul className="mt-2.5 flex flex-col gap-1.5">
                     {s.students.map((st) => (

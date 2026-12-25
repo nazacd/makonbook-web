@@ -1,7 +1,9 @@
 import { CalendarPlus, Check, Clock, DoorOpen, Hourglass, Languages, LifeBuoy, MessageSquareText, Video } from 'lucide-react';
 import { useState } from 'react';
+import { Navigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
+import type { RequestBooking, YoursCard } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
 import {
@@ -23,19 +25,29 @@ import { Action, Card, Modal, PageHeader, Pill } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { relativeDay } from '@/lib/schedule';
 import { useTitle } from '@/lib/title';
+import { SupportBookings } from '@/screens/teacher/SupportBookings';
 import { SupportPlanner } from '@/screens/teacher/SupportPlanner';
 
 // "/support" (spec 36): support lessons. A student asks a support teacher of
 // their branch for help with a topic; the request joins a planned session
 // with a seat, or waits for the teacher to plan one. Support teachers get
-// their planner here (screens/teacher/SupportPlanner); other teachers have
-// no support lessons.
+// their planner here (screens/teacher/SupportPlanner); other teachers what
+// they booked for their own students (screens/teacher/SupportBookings).
 
 export function Support() {
   const me = useMe().data;
-  if (me?.kind === 'teacher') return <SupportPlanner />;
+  if (me?.kind === 'teacher') return me.support ? <SupportPlanner /> : <SupportBookings />;
   return <StudentSupport />;
 }
+
+/** "/support-bookings": a teacher's own bookings; anybody else belongs on "/support". */
+export function TeacherBookings() {
+  return useMe().data?.kind === 'teacher' ? <SupportBookings /> : <Navigate to="/support" replace />;
+}
+
+const bookedBy = (r: SupportRequest) => (r as RequestBooking).booked_by ?? null;
+/** Those the student asked for themselves: what a teacher booked doesn't use up their requests. */
+const askedOpen = (v: SupportView) => v.requests.filter((r) => OPEN.has(r.status) && !bookedBy(r)).length;
 
 const OPEN = new Set(['waiting', 'booked']);
 
@@ -114,7 +126,7 @@ function Requests({ v }: { v: SupportView }) {
             Your lessons
           </h2>
           <span className="t-footnote text-ink-3">
-            {open.length} of {v.open_limit} requests open
+            {askedOpen(v)} of {v.open_limit} requests open
           </span>
         </div>
         {open.length === 0 ? (
@@ -157,6 +169,7 @@ function OpenRequest({ r, now, onCancel }: { r: SupportRequest; now: number; onC
   const s = r.session;
   const first = r.teacher.name.split(' ')[0];
   const on = s && now >= Date.parse(s.starts_at);
+  const booker = bookedBy(r);
   return (
     <Card className="flex gap-4">
       {s ? (
@@ -174,6 +187,7 @@ function OpenRequest({ r, now, onCancel }: { r: SupportRequest; now: number; onC
         <p className="t-footnote mt-0.5 text-ink-2">
           {SUBJECT_LABEL[r.topic.subject]} with {r.teacher.name}
         </p>
+        {booker && <p className="t-footnote mt-0.5 font-semibold text-ink">Booked by {booker.name}</p>}
         {s ? (
           <ul className="t-subhead mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-ink">
             <li className="inline-flex items-center gap-1.5">
@@ -210,12 +224,12 @@ function OpenRequest({ r, now, onCancel }: { r: SupportRequest; now: number; onC
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {r.can_cancel ? (
             <button type="button" onClick={onCancel} className="t-footnote font-semibold text-bad hover:underline">
-              {s ? 'Cancel my place' : 'Take back the request'}
+              {booker ? 'I can’t come' : s ? 'Cancel my place' : 'Take back the request'}
             </button>
           ) : (
             s && !on && <span className="t-footnote text-ink-3">Too close to the start to cancel here: tell {first} if you can’t come.</span>
           )}
-          {s && r.can_cancel && r.cancel_until && <span className="t-footnote text-ink-3">You can cancel here until {schoolWhen(r.cancel_until)}.</span>}
+          {s && r.can_cancel && r.cancel_until && <span className="t-footnote text-ink-3">{booker ? 'You can say so here until' : 'You can cancel here until'} {schoolWhen(r.cancel_until)}.</span>}
         </div>
       </div>
     </Card>
@@ -235,7 +249,9 @@ function PastRequest({ r, now }: { r: SupportRequest; now: number }) {
   const rate = useRateSupport();
   const p = PAST_LABEL[r.status] ?? PAST_LABEL.cancelled!;
   const when = r.session ? sittingWhen(r.session.starts_at, r.session.ends_at) : `Asked ${relativeDay(Date.parse(r.created_at), now)}`;
-  const who = r.cancelled_by === 'student' ? 'by you' : r.cancelled_by === 'teacher' ? `by ${r.teacher.name.split(' ')[0]}` : r.cancelled_by === 'admin' ? 'by the office' : '';
+  const booker = bookedBy(r);
+  const by = (r as RequestBooking).cancelled_by_who;
+  const who = by === 'teacher' && booker ? `by ${booker.name.split(' ')[0]}` : r.cancelled_by === 'student' ? 'by you' : r.cancelled_by === 'teacher' ? `by ${r.teacher.name.split(' ')[0]}` : r.cancelled_by === 'admin' ? 'by the office' : '';
   return (
     <div className="px-4 py-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -244,6 +260,7 @@ function PastRequest({ r, now }: { r: SupportRequest; now: number }) {
           <span className="t-footnote block text-ink-2">
             {r.teacher.name}, {when}
           </span>
+          {booker && <span className="t-footnote block text-ink-2">Booked by {booker.name}</span>}
         </span>
         {r.rating != null && <Stars value={r.rating} />}
         <Pill tone={p.tone}>{p.label}</Pill>
@@ -289,24 +306,28 @@ function CancelModal({ r, onClose }: { r: SupportRequest; onClose: () => void })
   const cancel = useCancelSupportRequest();
   const [reason, setReason] = useState('');
   const booked = r.status === 'booked' && r.session;
+  const booker = bookedBy(r);
+  const first = r.teacher.name.split(' ')[0];
+  // Everybody who reads the reason.
+  const told = booker ? `${first} and ${booker.name.split(' ')[0]}` : first;
   return (
     <Modal
-      title={booked ? 'Cancel your place?' : 'Take back the request?'}
-      subtitle={booked ? `${r.topic.name}, ${sittingWhen(r.session!.starts_at, r.session!.ends_at)}. ${r.teacher.name.split(' ')[0]} is told, and your seat goes to someone else.` : `${r.topic.name} with ${r.teacher.name}.`}
+      title={booker ? 'Can’t come?' : booked ? 'Cancel your place?' : 'Take back the request?'}
+      subtitle={booked ? `${r.topic.name}, ${sittingWhen(r.session!.starts_at, r.session!.ends_at)}. ${told} ${booker ? 'are' : 'is'} told${booker ? '.' : ', and your seat goes to someone else.'}` : `${r.topic.name} with ${r.teacher.name}.`}
       onClose={onClose}
       width={480}
       footer={
         <>
           <Action variant="outline" onClick={onClose}>
-            Keep it
+            {booker ? 'I’ll come' : 'Keep it'}
           </Action>
           <Action onClick={() => cancel.mutate({ id: r.id, reason: reason.trim() }, { onSuccess: onClose })} disabled={cancel.isPending}>
-            {cancel.isPending ? 'Cancelling…' : booked ? 'Cancel my place' : 'Take it back'}
+            {cancel.isPending ? 'Saving…' : booker ? 'I can’t come' : booked ? 'Cancel my place' : 'Take it back'}
           </Action>
         </>
       }>
       <label htmlFor="cancel-why" className="t-caption text-ink-2">
-        Why (optional, {r.teacher.name.split(' ')[0]} reads it)
+        Why (optional, {told} {booker ? 'read' : 'reads'} it)
       </label>
       <textarea id="cancel-why" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} rows={2} className={`${TEXTAREA} mt-1.5`} />
       {cancel.isError && <p className="t-footnote mt-2 text-bad">{describeError(cancel.error)}</p>}
@@ -340,12 +361,17 @@ function Teachers({ v, onAsk }: { v: SupportView; onAsk: (t: SupportTeacherCard)
 function TeacherCard({ t, topics, onAsk }: { t: SupportTeacherCard; topics: SupportTopic[]; onAsk: () => void }) {
   const [more, setMore] = useState(false);
   const topicName = new Map(topics.map((x) => [x.id, x.name]));
+  // The support teacher of one of the student's own teachers: the API puts them first.
+  const { yours, yours_with: withWhom = [] } = t as YoursCard;
+  // A lesson on a teacher's own words isn't one to ask for.
+  const planned = t.sessions.filter((x) => topicName.has(x.topic_id));
   return (
     <Card as="article" className="flex w-full flex-col">
       <div className="flex items-start gap-3">
         <Face id={t.id} name={t.name} photo={t.photo_url} size={52} />
         <div className="min-w-0 flex-1">
           <h3 className="t-headline text-ink">{t.name}</h3>
+          {yours && <p className="t-footnote font-semibold text-accent">{withWhom.length > 0 ? `Works with your ${withWhom.length === 1 ? 'teacher' : 'teachers'} ${withWhom.map((p) => p.name).join(' and ')}` : 'Works with your teacher'}</p>}
           {t.headline && <p className="t-footnote text-ink-2">{t.headline}</p>}
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <SubjectPills subjects={subjectsOf(t.subjects)} />
@@ -380,13 +406,13 @@ function TeacherCard({ t, topics, onAsk }: { t: SupportTeacherCard; topics: Supp
           </li>
         )}
       </ul>
-      {t.sessions.length > 0 && (
+      {planned.length > 0 && (
         <div className="mt-3 rounded-control border border-line bg-surface-2 px-3 py-2.5">
           <p className="t-micro text-ink-3">Planned, with seats</p>
           <ul className="t-footnote mt-1.5 flex flex-col gap-1 text-ink">
-            {t.sessions.slice(0, 4).map((s) => (
+            {planned.slice(0, 4).map((s) => (
               <li key={s.id} className="flex flex-wrap justify-between gap-x-3">
-                <span className="font-semibold">{topicName.get(s.topic_id) ?? 'A topic'}</span>
+                <span className="font-semibold">{topicName.get(s.topic_id)}</span>
                 <span className="text-ink-2">
                   {sittingWhen(s.starts_at, s.ends_at)}, {s.seats_left === 1 ? '1 seat' : `${s.seats_left} seats`} left
                 </span>
@@ -414,7 +440,7 @@ function AskModal({ teacher, v, onClose, onSent }: { teacher: SupportTeacherCard
   const [note, setNote] = useState('');
   const first = teacher.name.split(' ')[0];
   const join = teacher.sessions.find((s) => s.topic_id === topic && s.seats_left > 0);
-  const openCount = v.requests.filter((r) => OPEN.has(r.status)).length;
+  const openCount = askedOpen(v);
   const full = openCount >= v.open_limit;
   return (
     <Modal
