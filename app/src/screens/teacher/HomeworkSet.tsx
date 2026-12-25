@@ -136,6 +136,8 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
     if (to.page) setPage(to.page);
     pane.current?.scrollTo(0, 0);
   };
+  /** A pressed button must not keep the keyboard: the next Enter would press it again, on another question. */
+  const settle = () => pane.current?.focus({ preventScroll: true });
   /** The next one to check after this, then from the start. */
   const nextWaiting = (after: SetQuestion) => waiting.find((x) => x.number > after.number) ?? waiting.find((x) => x.id !== after.id);
   const act = (input: CheckInput) => {
@@ -149,6 +151,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
           onSuccess: (r) => {
             setSteps((x) => [...x.slice(-30), { qid: from.id, state: from.state, answer: from.answer }]);
             again(r.marked_again);
+            settle();
             if (from.state === 'to_check') goto(nextWaiting(from));
           },
         },
@@ -168,6 +171,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
         onSuccess: (r) => {
           setSteps((x) => x.slice(0, -1));
           again(r.marked_again);
+          settle();
           goto(list.find((x) => x.id === last.qid));
         },
       },
@@ -261,7 +265,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
 
       <div className="flex min-h-0 flex-1">
         {wide && <div className="w-[46%] min-w-0 shrink-0 border-r border-line">{pdfPane}</div>}
-        <div ref={pane} className="min-w-0 flex-1 overflow-y-auto">
+        <div ref={pane} tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
           <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 pb-0 pt-4 md:px-5">
             <div className="flex flex-wrap items-center gap-2.5">
               <Segmented
