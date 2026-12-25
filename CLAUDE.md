@@ -316,7 +316,8 @@ content.
 
 Teachers' own homework (`api/homeworkSets.ts`; types in `api/coming.ts` until
 the API's branch is merged; `/homework` for a teacher, `/homework/sets/:id`
-full screen; hidden on a 404 and for a teacher without groups): a PDF is read
+full screen; hidden on a 404 and for a teacher without groups; a teacher who
+said no to the AI can't import, the rest works): a PDF is read by an AI
 into a set of questions, the teacher checks them, and gives the set to groups
 as ordinary homework, again and again. `lib/homework/upload.ts` sends the
 file in small parts from any page and waits out a lost connection.
@@ -559,8 +560,8 @@ A confirmed row goes to `lib/rating/queue` at once: one request at a time,
 what finds no connection waits there with `saved_at` and is sent later from
 any page, and an `older` or `refused` answer shows in the row. "Rate one
 lesson" is a small link to the lesson's sheet. The student's page then shows
-"Week by week" (`weeks`, out of 5). The types and calls the generated schema
-doesn't have yet are in `api/coming.ts` only. The mock:
+"Week by week" (`weeks`, out of 5). Only the main teacher pays for a missed
+week (`pays` false: not theirs, so nothing about a fine). The mock:
 `MOCK_WEEKLY=on|off|old|late|holiday`, also by `/v1/mock/switch`.
 
 The rating's operations (spec §29.6 to §29.11; the office's side is the

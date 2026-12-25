@@ -131,10 +131,12 @@ module.exports = function homeworkSets(ctx) {
     const mine = [...sets.values()].filter((s) => s.owner === me.login); mine.forEach(settle);
     const path = url.slice(B.length); let m;
     if (path === '' && req.method === 'GET') {
-      const want = Number(query.get('group_id')) || 0; const left = 5 - mine.filter((s) => s.created > Date.now() - 86400e3 && s.uploaded).length; const off = process.env.MOCK_SETS === 'limit' ? 'day_limit' : left <= 0 ? 'day_limit' : null;
+      const want = Number(query.get('group_id')) || 0; const left = 5 - mine.filter((s) => s.created > Date.now() - 86400e3 && s.uploaded).length; const off = me.ai_permission?.allowed === false ? 'ai_not_allowed' : process.env.MOCK_SETS === 'limit' ? 'day_limit' : left <= 0 ? 'day_limit' : null;
       const groups = groupsOf(me).map((g) => groupOut(g, query.get('set_id'))).sort((a, b) => (b.id === want) - (a.id === want) || b.needs - a.needs || a.name.localeCompare(b.name));
       return send(200, { import: { on: !off, why_off: off, max_bytes: 20971520, max_pages: 40, per_day: 5, left_today: off ? 0 : left }, groups, sets: mine.filter((s) => !s.archived).map(setOut).sort((a, b) => (b.state === 'ready') - (a.state === 'ready') || b.updated_at.localeCompare(a.updated_at)).slice(0, 5) });
     }
+    // Someone who said no to the AI: nothing is stored or read (the saved sets work).
+    if (me.ai_permission?.allowed === false && req.method !== 'GET' && (path.startsWith('/uploads') || path.endsWith('/retry'))) return no(403, 'ai_not_allowed', 'You chose not to let the AI read what you write.');
     // The upload
     if (path === '/uploads' && req.method === 'POST') {
       if (body.size > 20971520) return no(422, 'invalid_homework', 'The PDF is larger than 20 MB.');

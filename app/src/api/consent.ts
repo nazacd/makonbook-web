@@ -19,14 +19,14 @@ export const useAiAnswer = () => aiAnswer(useMe().data);
 /** Names that wait for a person to look at them, because no AI may: until then the old ones show. */
 export const namesWaiting = (me: Profile | undefined) => me?.names_waiting ?? { username: null, first_name: null, last_name: null };
 
-/** Saves the answer; it can be changed at any time. What depends on it (Mako, homework mistakes) is read again. */
+/** Saves the answer; it can be changed at any time. What depends on it (Mako, homework mistakes, a teacher's PDFs) is read again. */
 export function useAnswerAi() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (allowed: boolean) => call(api.PUT('/v1/me/ai-permission', { body: { allowed } })),
     onSuccess: (me) => {
       queryClient.setQueryData(meKey, me);
-      for (const queryKey of [['tutor'], ['foundation']]) void queryClient.invalidateQueries({ queryKey });
+      for (const queryKey of [['tutor'], ['foundation'], ['homework-sets']]) void queryClient.invalidateQueries({ queryKey });
     },
   });
 }

@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { ApiError, sameSession } from '@/api/client';
-import type { WeekInput, WeekSaved } from '@/api/coming';
-import { saveWeek } from '@/api/rating';
+import { saveWeek, type WeekInput, type WeekSaved } from '@/api/rating';
 
 // The weekly ratings on their way to the server. Each row the teacher
 // confirms goes here and is sent at once, one request at a time; what finds

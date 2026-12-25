@@ -223,7 +223,7 @@ module.exports = function rating({ people, roster }) {
   function weekView(me, w) {
     const from = weeklyFrom(); const now = monday(today());
     if (!from) return { on: false, weekly_from: null, week: w, until: addDays(w, SUNDAY), this_week: now, state: 'open', closes_on: weekCloses(w), closes_at: midnightAfter(weekCloses(w)), accepts_until: midnightAfter(weekCloses(w)), open_weeks: [], students: 0, rated: 0, due: 0, missing: 0, groups: [], rules: rules() };
-    const groupsIn = (x) => me.groups.map((g) => { const s = weekSheet(me, g.id, x); return { id: g.id, name: g.name, office: g.office, required: s.required, state: s.state, not_counted: s.not_counted, lessons: s.lessons, opens_on: s.opens_on, students: s.students.length, rated: s.rated, due: s.due, missing: s.missing }; });
+    const groupsIn = (x) => me.groups.map((g) => { const s = weekSheet(me, g.id, x); return { id: g.id, name: g.name, office: g.office, required: s.required, state: s.state, not_counted: s.not_counted, pays: g.id !== 501, lessons: s.lessons, opens_on: s.opens_on, students: s.students.length, rated: s.rated, due: s.due, missing: s.missing }; });
     const groups = groupsIn(w); const sum = (k) => groups.reduce((n, g) => n + g[k], 0);
     const open_weeks = [now, addDays(now, -7)].filter((x) => x >= from && today() <= weekCloses(x)).map((x) => ({ week: x, until: addDays(x, SUNDAY), closes_on: weekCloses(x), closes_at: midnightAfter(weekCloses(x)), missing: groupsIn(x).reduce((n, g) => n + g.missing, 0) }));
     return { on: true, weekly_from: from, week: w, until: addDays(w, SUNDAY), this_week: now, state: today() > weekCloses(w) ? 'closed' : groups.every((g) => g.state === 'no_lessons') ? 'no_lessons' : w > now ? 'not_open' : 'open',

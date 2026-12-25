@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { aiAnswer, useAnswerAi, useSchoolLinks } from '@/api/consent';
 import { describeError } from '@/api/errors';
+import { useHomeworkHome } from '@/api/homeworkSets';
 import { useMe } from '@/api/queries';
 import { Panda } from '@/components/mascot/Panda';
 import { Notice } from '@/components/Notice';
@@ -15,6 +16,7 @@ export function AiPermissionDialog({ onClose }: { onClose: () => void }) {
   const me = useMe().data;
   const save = useAnswerAi();
   const { privacy_url } = useSchoolLinks();
+  const pdfs = !!useHomeworkHome({ enabled: me?.kind === 'teacher' && me.groups.length > 0 }).data;
   const now = aiAnswer(me);
   const choose = (allowed: boolean) => save.mutate(allowed, { onSuccess: onClose });
   // In the body: the Arena's pages and its tab bar stack above what is drawn inside them.
@@ -36,12 +38,12 @@ export function AiPermissionDialog({ onClose }: { onClose: () => void }) {
       <div className="t-subhead flex flex-col gap-3 text-ink">
         <p>{AI_INTRO}</p>
         <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-accent">
-          {aiSends(me).map((line) => (
+          {aiSends(me, pdfs).map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
         <p className="text-ink-2">{AI_NOT_SENT}</p>
-        <p className="text-ink-2">{aiIfNo(me)}</p>
+        <p className="text-ink-2">{aiIfNo(me, pdfs)}</p>
         {now != null && <p className="font-semibold">Your choice now: {answerWord(now)}</p>}
         {privacy_url && (
           <a href={privacy_url} target="_blank" rel="noreferrer" className="self-start font-semibold text-accent hover:underline">
@@ -55,7 +57,7 @@ export function AiPermissionDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Where Mako would be, for someone who said no: that he is off, and the way to switch him on. `small` under a question in a list. */
+/** Where Mako (or the reading of a PDF) would be, for someone who said no: that it is off, and the way to switch it on. `small` under a question in a list. */
 export function MakoOff({ small = false, line = 'Mako is off, because you chose not to send your text to an AI.' }: { small?: boolean; line?: string }) {
   const [asking, setAsking] = useState(false);
   const button = (

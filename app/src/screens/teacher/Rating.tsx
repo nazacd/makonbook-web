@@ -157,7 +157,7 @@ function MissedTab() {
         <>
           {weeks && (
             <p className="t-footnote max-w-[720px] text-ink-2">
-              {weekly! > `${d.month}-01` ? `From ${formatDate(weekly!)}: in` : 'In'} the groups the office switched on, every student gets a rating once a week, by the end of Sunday{d.rules.edit_days > 0 ? ` and ${d.rules.edit_days} more ${d.rules.edit_days === 1 ? 'day' : 'days'}` : ''}. One left out costs {uzs(d.rules.fine_uzs)}, shared by the teachers of the group. If there was a good reason, talk to the office: they can waive it.
+              {weekly! > `${d.month}-01` ? `From ${formatDate(weekly!)}: in` : 'In'} the groups the office switched on, every student gets a rating once a week, by the end of Sunday{d.rules.edit_days > 0 ? ` and ${d.rules.edit_days} more ${d.rules.edit_days === 1 ? 'day' : 'days'}` : ''}. One left out costs {uzs(d.rules.fine_uzs)}. Only the main teacher pays for a missed week: the one with the most of the group’s lessons that week. If there was a good reason, talk to the office: they can waive it.
             </p>
           )}
           {(!weeks || weekly! > `${d.month}-01`) && <p className={`t-footnote max-w-[720px] text-ink-2 ${weeks ? 'mt-1.5' : ''}`}>

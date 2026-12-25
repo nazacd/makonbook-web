@@ -5,8 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import type { HomeworkSet as Set_, Images, SetQuestion, SetQuestions } from '@/api/coming';
+import { useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
 import { setPreview, useAddQuestion, useCheckQuestion, useQuestionPicture, useRetrySet, useSet, useSetQuestions, type CheckInput } from '@/api/homeworkSets';
+import { MakoOff } from '@/components/consent/AiPermission';
 import { GiveHomework, questionsText } from '@/components/homework/GiveHomework';
 import { PdfPane, type PdfView } from '@/components/homework/PdfPane';
 import { QuestionBody } from '@/components/homework/QuestionBody';
@@ -76,13 +78,15 @@ function Reading({ s }: { s: Set_ }) {
 
 function Failed({ s }: { s: Set_ }) {
   const retry = useRetrySet(s.id);
+  const no = useAiAnswer() === false;
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <p className="t-title3 text-ink">{s.problem?.message ?? 'We couldn’t read this PDF.'}</p>
       {s.problem?.what_to_do && <p className="t-subhead text-ink-2">{s.problem.what_to_do}</p>}
+      {no && <MakoOff line="An AI reads the PDFs, and you chose not to send it anything." />}
       {retry.isError && <p className="t-footnote font-semibold text-bad">{describeError(retry.error)}</p>}
       <div className="mt-2 flex flex-wrap justify-center gap-2.5">
-        {s.problem?.can_retry && (
+        {s.problem?.can_retry && !no && (
           <Action onClick={() => retry.mutate()} disabled={retry.isPending} icon={RotateCcw}>
             Try again
           </Action>

@@ -5,10 +5,12 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
 import type { HomeworkGroup, HomeworkHome, HomeworkSet } from '@/api/coming';
+import { noteAiRefusal, useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
 import { SETS_PAGE, setsChanged, useAnswerLesson, useChangeSet, useDeleteSet, useHomeworkHome, useSets } from '@/api/homeworkSets';
 import { dueShort } from '@/components/assignments/format';
 import { GiveHomework, questionsText, type What } from '@/components/homework/GiveHomework';
+import { MakoOff } from '@/components/consent/AiPermission';
 import { Notice } from '@/components/Notice';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { PageHeader, Pill, Progress, Segmented } from '@/components/ui';
@@ -140,6 +142,7 @@ function GroupRow({ g, chosen, onGive }: { g: HomeworkGroup; chosen: boolean; on
 
 // --- Bringing in a PDF --------------------------------------------------------
 
+const AI_OFF = 'An AI reads the PDFs, and you chose not to send it anything. Your saved sets still work.';
 const WHY_OFF: Record<string, string> = {
   off: 'Reading PDFs is switched off for now. Your saved sets still work.',
   day_limit: 'You have brought in today’s PDFs. You can go on tomorrow; your saved sets still work.',
@@ -156,10 +159,15 @@ function Import({ limits }: { limits: HomeworkHome['import'] }) {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState<'math' | 'english'>('math');
   const [problem, setProblem] = useState<string | null>(null);
-  const done = uploads.filter((u) => u.state === 'done').length;
+  // One that arrived, or was turned down: the sets and the limits have changed.
+  const settled = uploads.filter((u) => u.state === 'done' || u.state === 'failed').length;
   useEffect(() => {
-    if (done) void setsChanged(queryClient);
-  }, [done, queryClient]);
+    if (settled) void setsChanged(queryClient);
+  }, [settled, queryClient]);
+  const refused = uploads.find((u) => u.error instanceof ApiError && u.error.code === 'ai_not_allowed')?.error;
+  useEffect(() => {
+    if (refused) noteAiRefusal(queryClient, refused);
+  }, [refused, queryClient]);
   const take = (f: File | undefined) => {
     setProblem(null);
     if (!f) return;
@@ -177,9 +185,11 @@ function Import({ limits }: { limits: HomeworkHome['import'] }) {
     <section>
       <h2 className="t-title3 mb-1 text-ink">Bring in a PDF</h2>
       <p className="t-footnote mb-3 text-ink-2">
-        We read its questions and solve them; you check, and give them to any group. Up to {Math.round(limits.max_bytes / 1048576)} MB and {limits.max_pages} pages.
+        An AI reads your PDF and solves the questions; you check them before your students see anything. Up to {Math.round(limits.max_bytes / 1048576)} MB and {limits.max_pages} pages.
       </p>
-      {!limits.on ? (
+      {!limits.on && limits.why_off === 'ai_not_allowed' ? (
+        <MakoOff line={AI_OFF} />
+      ) : !limits.on ? (
         <p className="t-subhead rounded-card border border-line bg-surface-2 px-4 py-3.5 text-ink-2">{WHY_OFF[limits.why_off ?? 'off'] ?? WHY_OFF.off}</p>
       ) : file ? (
         <form
@@ -250,6 +260,7 @@ function Import({ limits }: { limits: HomeworkHome['import'] }) {
 const UPLOAD_ERROR: Record<string, string> = { import_off: WHY_OFF.off!, import_day_limit: WHY_OFF.day_limit!, import_month_limit: WHY_OFF.month_limit! };
 
 function UploadRow({ u }: { u: Upload }) {
+  const allowed = useAiAnswer() !== false;
   const forget = (
     <button type="button" onClick={() => forgetUpload(u.key)} aria-label={u.state === 'sending' || u.state === 'waiting' ? `Stop sending ${u.title}` : 'Dismiss'} className="flex size-8 shrink-0 items-center justify-center rounded-chip text-ink-3 hover:bg-surface-2 hover:text-ink">
       <X size={16} aria-hidden="true" />
@@ -273,6 +284,23 @@ function UploadRow({ u }: { u: Upload }) {
   if (u.state === 'failed') {
     const e = u.error;
     const code = e instanceof ApiError ? e.code : '';
+    // Said on the phone while this page was open: the drop zone says the same now.
+    if (code === 'ai_not_allowed')
+      return (
+        <li className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="t-subhead rounded-card border border-line bg-surface px-4 py-3 text-ink">
+              “{u.title}” wasn’t sent.{' '}
+              {allowed && (
+                <button type="button" onClick={() => beginUpload(u.file, u.title, u.subject)} className="font-semibold text-accent hover:underline">
+                  Send it again
+                </button>
+              )}
+            </p>
+          </div>
+          {forget}
+        </li>
+      );
     return (
       <li className="flex items-start gap-3 rounded-card border border-bad/30 bg-bad-tint px-4 py-3">
         <p className="t-subhead min-w-0 flex-1 text-ink">
