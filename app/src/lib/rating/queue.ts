@@ -7,6 +7,8 @@ import { saveWeek } from '@/api/rating';
 // The weekly ratings on their way to the server. Each row the teacher
 // confirms goes here and is sent at once, one request at a time; what finds
 // no connection waits and is sent again, wherever in the app the teacher is.
+// Each carries when it was confirmed (`saved_at`), the same again on every try,
+// so the server knows a repeat from a new rating.
 // The newest rating of a student replaces an older one still waiting. Kept
 // while the tab is open: closing it with something unsent asks first. Someone
 // else signing in drops it.
@@ -14,7 +16,7 @@ import { saveWeek } from '@/api/rating';
 const RETRY_MS = 10_000;
 
 export type Waiting = { group: number; week: string; input: WeekInput & { saved_at: string }; state: 'sending' | 'waiting' };
-export type Refused = { group: number; week: string; client_id: number; status: 'older' | 'refused'; code: string | null };
+export type Refused = { group: number; week: string; client_id: number; status: 'older' | 'taken_back' | 'refused'; code: string | null };
 type State = { waiting: Record<string, Waiting>; refused: Record<string, Refused> };
 
 const EMPTY: State = { waiting: {}, refused: {} };
@@ -96,7 +98,7 @@ export async function send(): Promise<void> {
       const keys = settled();
       const turned = answer.results.filter((r) => r.status !== 'saved' && keys.includes(queueKey(group, week, r.client_id)));
       onAnswer?.(group, week, answer);
-      set({ waiting: without(state.waiting, keys), refused: { ...state.refused, ...Object.fromEntries(turned.map((r) => [queueKey(group, week, r.client_id), { group, week, client_id: r.client_id, status: r.status as 'older' | 'refused', code: r.code }])) } });
+      set({ waiting: without(state.waiting, keys), refused: { ...state.refused, ...Object.fromEntries(turned.map((r) => [queueKey(group, week, r.client_id), { group, week, client_id: r.client_id, status: r.status === 'refused' ? ('refused' as const) : r.rating ? ('older' as const) : ('taken_back' as const), code: r.code }])) } });
     }
   } finally {
     sending = false;

@@ -151,6 +151,8 @@ export function useWeekAnswer() {
   const queryClient = useQueryClient();
   return useCallback(
     (group: number, week: string, a: WeekSaved) => {
+      // Taken back after this one was made: there is no rating now, and what counts instead only the sheet knows.
+      if (a.results.some((r) => r.status === 'older' && !r.rating)) void queryClient.invalidateQueries({ queryKey: weekSheetKey(group, week) });
       const kept = new Map(a.results.filter((r) => r.rating).map((r) => [r.client_id, r.rating!]));
       queryClient.setQueryData<WeekSheet>(weekSheetKey(group, week), (d) =>
         d && {
