@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, CalendarOff, Check, ChevronLeft, ChevronRight, C
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router';
 
-import type { RatingWeek, Suggestion, WeekSheet, WeekState, WeekStudent } from '@/api/coming';
+import type { NotCounted, RatingWeek, Suggestion, WeekSheet, WeekState, WeekStudent } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import { CRITERIA, points, useRatingWeek, useRemoveWeek, useWeekAnswer, useWeekSheet, weekSpan, type Criterion } from '@/api/rating';
 import { Notice } from '@/components/Notice';
@@ -127,8 +127,9 @@ function Overview({ d, onWeek, onGroup, onLesson }: { d: RatingWeek; onWeek: (we
                 <span className="t-headline block truncate text-ink">{parseClassName(g.name).title}</span>
                 <span className="t-footnote block truncate text-ink-2">{g.name}</span>
                 <span className="t-caption mt-1 block font-medium text-ink-2">
-                  {GROUP_STATE[g.state] || `${g.rated} of ${g.students} rated${g.required ? '' : ', if you like'}`}
+                  {GROUP_STATE[g.state] || `${g.rated} of ${g.students} rated${g.required && !g.not_counted ? '' : ', if you like'}`}
                   {g.lessons.length > 0 && `, lessons ${g.lessons.map((l) => formatDate(l).slice(0, 3)).join(', ')}`}
+                  {g.not_counted && g.state !== 'no_lessons' && <span className="block">{notCounted(g.not_counted)}</span>}
                 </span>
               </span>
               {g.missing > 0 ? (
@@ -159,6 +160,15 @@ function Overview({ d, onWeek, onGroup, onLesson }: { d: RatingWeek; onWeek: (we
 const COLUMNS = '@min-[900px]:grid @min-[900px]:grid-cols-[minmax(150px,1fr)_repeat(5,minmax(118px,138px))_104px] @min-[900px]:gap-x-2.5';
 const SCORES = [0, 1, 2, 3, 4, 5];
 const NOT_DUE: Partial<Record<NonNullable<WeekStudent['not_due']>, string>> = { absent: 'Absent all week', joined_late: 'Joined at the end of the week' };
+/** Students who needn't be rated for a reason of their own stand last; a reason that is the whole group's leaves them where they are. */
+const apart = (s: WeekStudent) => !!s.not_due && !['not_required', 'not_counted'].includes(s.not_due);
+const NOT_COUNTED: Record<NonNullable<NotCounted>, string> = {
+  week_off: 'A week off: nothing is due.',
+  days_unknown: 'We don’t know this week’s lesson days yet, so nothing is due.',
+  worker_down: 'This week isn’t counted, so nothing is due.',
+  teachers_unknown: 'We don’t know this week’s teachers yet, so nothing is due.',
+};
+const notCounted = (why: NotCounted | undefined) => (why ? (NOT_COUNTED[why] ?? 'This week isn’t counted, so nothing is due.') : null);
 
 /** Where a suggestion comes from, short enough for its column. */
 function why(s: Suggestion): string {
@@ -187,7 +197,7 @@ const REFUSED: Record<string, string> = {
   no_lessons: 'The group had no lesson that week, so there is nothing to rate.',
   not_in_group: 'This student isn’t in the group any more.',
 };
-const refusal = (r: Refused) => (r.status === 'older' ? 'Another teacher rated this student after you. Their rating stays.' : (REFUSED[r.code ?? ''] ?? 'This rating couldn’t be saved. Please try once more.'));
+const refusal = (r: Refused) => (r.status === 'older' ? 'Another teacher rated this student after you. Their rating stays.' : r.status === 'taken_back' ? 'This student’s rating was taken back after you gave this one. You can rate them again.' : (REFUSED[r.code ?? ''] ?? 'This rating couldn’t be saved. Please try once more.'));
 
 /** Puts the keyboard on a score (or, without a key, on the row's button). */
 function focusOn(client: number, key?: Criterion) {
@@ -230,8 +240,8 @@ function Table({ d, drafts, setDrafts, next }: { d: WeekSheet; drafts: WeekDraft
   // Confirmed here and not answered yet counts as done for the teacher.
   const rated = (s: WeekStudent) => s.rated || !!queue.waiting[keyOf(s)];
   const left = d.students.filter((s) => s.due && !rated(s)).length;
-  const main = d.students.filter((s) => !s.not_due || !NOT_DUE[s.not_due]);
-  const rest = d.students.filter((s) => s.not_due && NOT_DUE[s.not_due]);
+  const main = d.students.filter((s) => !apart(s));
+  const rest = d.students.filter(apart);
   const order = [...main, ...rest];
   const editable = state === 'open';
   const today = schoolDate(useNow());
@@ -293,7 +303,7 @@ function Table({ d, drafts, setDrafts, next }: { d: WeekSheet; drafts: WeekDraft
     setUndo(null);
     setDrafts((all) => drop(all, keyOf(s)));
     const at = order.indexOf(s);
-    const to = [...order.slice(at + 1), ...order.slice(0, at)].find((x) => !rated(x) && !(x.not_due && NOT_DUE[x.not_due]));
+    const to = [...order.slice(at + 1), ...order.slice(0, at)].find((x) => !rated(x) && !apart(x));
     if (to) {
       const first = scoresOf(to);
       focusOn(to.client_id, (CRITERIA.find((c) => first[c.key] == null) ?? CRITERIA[0]!).key);
@@ -405,7 +415,7 @@ function Table({ d, drafts, setDrafts, next }: { d: WeekSheet; drafts: WeekDraft
                 <CircleCheck size={16} aria-hidden="true" /> Everyone who needs a rating has one.
               </span>
             ) : (
-              'The office doesn’t ask for ratings in this group. You can still give them.'
+              `${notCounted(d.not_counted) ?? 'The office doesn’t ask for ratings in this group.'} You can still rate the students.`
             )}
           </p>
           {left === 0 && next && (

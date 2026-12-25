@@ -561,7 +561,7 @@ any page, and an `older` or `refused` answer shows in the row. "Rate one
 lesson" is a small link to the lesson's sheet. The student's page then shows
 "Week by week" (`weeks`, out of 5). The types and calls the generated schema
 doesn't have yet are in `api/coming.ts` only. The mock:
-`MOCK_WEEKLY=on|off|old|late`, also by `/v1/mock/switch`.
+`MOCK_WEEKLY=on|off|old|late|holiday`, also by `/v1/mock/switch`.
 
 The rating's operations (spec §29.6 to §29.11; the office's side is the
 admin panel in the API repo, `web/admin`: lesson calendars, missed ratings,

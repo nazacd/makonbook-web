@@ -33,9 +33,12 @@ const short = (first, last) => `${first} ${last ? last[0].toUpperCase() + '.' : 
 
 const EXTRA = [[2101, 'Aziza', 'Abdullaeva'], [2102, 'Botir', 'Hamidov'], [2103, 'Dildora', 'Ismoilova'], [2104, 'Farrux', 'Juraev'], [2105, 'Gulnora', 'Mirzaeva'], [2106, 'Islom', 'Nazarov'], [2107, 'Kamron', 'Olimov'], [2108, 'Laylo', 'Qodirova'], [2109, 'Otabek', 'Saidov']];
 const SUNDAY = 6;
+/** MOCK_WEEKLY=holiday: the office marked group 501's week as a week off. */
+const offWeek = (gid) => (mode() === 'holiday' && gid === 501 ? 'week_off' : null);
 const mode = () => process.env.MOCK_WEEKLY || 'on';
 
 module.exports = function rating({ people, roster }) {
+  const takenBack = new Map(); // the same key -> when it was taken back
   const weekly = new Map(); // `${group}:${client}:${monday}` -> { the five 0..5, comment, teacher_name, given_at, updated_at, saved }
   const ratings = new Map(); // `${group}:${client}:${date}` -> { group_id, client_id, date, teacher, comment, updated_at, …the five }
   const groupOf = (gid) => Object.values(people).flatMap((p) => p.groups).find((g) => g.id === gid);
@@ -47,7 +50,7 @@ module.exports = function rating({ people, roster }) {
     return list.sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name));
   };
   const lessonDay = (gid, day) => (groupOf(gid)?.schedule || []).some((s) => s.weekdays.includes(weekday(day)));
-  const weeklyFrom = () => (['on', 'late'].includes(mode()) ? addDays(monday(today()), -14) : null);
+  const weeklyFrom = () => (['on', 'late', 'holiday'].includes(mode()) ? addDays(monday(today()), -14) : null);
   const rules = () => (mode() === 'old' ? RULES : { ...RULES, weekly_from: weeklyFrom() });
   const monday = (day) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
   // One of the first lessons of its Monday-to-Sunday week.
@@ -195,7 +198,7 @@ module.exports = function rating({ people, roster }) {
       const n = s.client_id; const r = weekly.get(`${gid}:${n}:${w}`); const byLesson = lessonsRated(gid, n, w);
       const attendance = lessons.map((d, k) => ({ date: d, state: d > today() ? null : n === 2106 ? 'absent' : n === 2109 ? (k === lessons.length - 1 ? 'present' : null) : n === 2104 ? null : (n + k) % 7 === 0 ? 'late' : (n + k * 3) % 11 === 0 ? 'absent' : 'present' }));
       const taken = attendance.filter((a) => a.state); const came = taken.filter((a) => a.state !== 'absent').length; const late = taken.filter((a) => a.state === 'late').length;
-      const not_due = !onWeekly(gid) ? 'not_required' : !lessons.length ? 'no_lessons' : n === 2109 ? 'joined_late' : taken.length && !came ? 'absent' : null;
+      const not_due = !onWeekly(gid) ? 'not_required' : offWeek(gid) ? 'not_counted' : !lessons.length ? 'no_lessons' : n === 2109 ? 'joined_late' : taken.length && !came ? 'absent' : null;
       const lw = weekly.get(`${gid}:${n}:${before}`); const lwl = lessonsRated(gid, n, before);
       const last = lw ? { week: before, ...Object.fromEntries(KEYS.map((k) => [k, lw[k]])), grade: grade5(lw), mine: lw.teacher_name === name } : lwl.length ? { week: before, ...ofLessons(lwl), mine: true } : null;
       const own = (k) => (lw && lw.teacher_name === name ? { score: lw[k], code: 'last_rating', reason: `You gave ${lw[k]} last week`, facts: {} } : null);
@@ -213,14 +216,14 @@ module.exports = function rating({ people, roster }) {
         } };
     });
     const due = students.filter((s) => s.due); const none = state === 'no_lessons';
-    return { group: { id: gid, name: groupOf(gid).name }, required: onWeekly(gid), teachers: [teacherOf(gid)], week: w, until: addDays(w, SUNDAY), state, opens_on: lessons[0] ?? null,
+    return { group: { id: gid, name: groupOf(gid).name }, required: onWeekly(gid), teachers: [teacherOf(gid)], week: w, until: addDays(w, SUNDAY), state, not_counted: offWeek(gid), opens_on: lessons[0] ?? null,
       closes_on: weekCloses(w), closes_at: midnightAfter(weekCloses(w)), accepts_until: new Date(Date.parse(midnightAfter(weekCloses(w))) + 12 * 3600e3).toISOString(), lessons,
       rated: students.filter((s) => s.rated).length, due: none ? 0 : due.length, missing: none || state === 'not_open' ? 0 : due.filter((s) => !s.rated).length, rules: rules(), students };
   }
   function weekView(me, w) {
     const from = weeklyFrom(); const now = monday(today());
     if (!from) return { on: false, weekly_from: null, week: w, until: addDays(w, SUNDAY), this_week: now, state: 'open', closes_on: weekCloses(w), closes_at: midnightAfter(weekCloses(w)), accepts_until: midnightAfter(weekCloses(w)), open_weeks: [], students: 0, rated: 0, due: 0, missing: 0, groups: [], rules: rules() };
-    const groupsIn = (x) => me.groups.map((g) => { const s = weekSheet(me, g.id, x); return { id: g.id, name: g.name, office: g.office, required: s.required, state: s.state, lessons: s.lessons, opens_on: s.opens_on, students: s.students.length, rated: s.rated, due: s.due, missing: s.missing }; });
+    const groupsIn = (x) => me.groups.map((g) => { const s = weekSheet(me, g.id, x); return { id: g.id, name: g.name, office: g.office, required: s.required, state: s.state, not_counted: s.not_counted, lessons: s.lessons, opens_on: s.opens_on, students: s.students.length, rated: s.rated, due: s.due, missing: s.missing }; });
     const groups = groupsIn(w); const sum = (k) => groups.reduce((n, g) => n + g[k], 0);
     const open_weeks = [now, addDays(now, -7)].filter((x) => x >= from && today() <= weekCloses(x)).map((x) => ({ week: x, until: addDays(x, SUNDAY), closes_on: weekCloses(x), closes_at: midnightAfter(weekCloses(x)), missing: groupsIn(x).reduce((n, g) => n + g.missing, 0) }));
     return { on: true, weekly_from: from, week: w, until: addDays(w, SUNDAY), this_week: now, state: today() > weekCloses(w) ? 'closed' : groups.every((g) => g.state === 'no_lessons') ? 'no_lessons' : w > now ? 'not_open' : 'open',
@@ -265,7 +268,7 @@ module.exports = function rating({ people, roster }) {
     if (req.method === 'GET') { json(res, 200, weekSheet(me, gid, w)); return true; }
     const state = weekState(gid, w); const shut = { closed: 'rating_closed', not_open: 'not_open', no_lessons: 'no_lessons' }[state];
     if (req.method === 'DELETE') {
-      if (shut) err(res, 409, 'rating_closed', 'this week is closed'); else if (!weekly.delete(`${gid}:${Number(wm[3])}:${w}`)) err(res, 404, 'not_found', 'no rating'); else json(res, 204);
+      if (shut) err(res, 409, 'rating_closed', 'this week is closed'); else if (!weekly.delete(`${gid}:${Number(wm[3])}:${w}`)) err(res, 404, 'not_found', 'no rating'); else { takenBack.set(`${gid}:${Number(wm[3])}:${w}`, Date.now()); json(res, 204); }
       return true;
     }
     const list = body.ratings || [];
@@ -277,6 +280,7 @@ module.exports = function rating({ people, roster }) {
       if (!inGroup.has(r.client_id)) return no('not_in_group', 'not in this group');
       if (shut && !(shut === 'rating_closed' && saved < Date.parse(midnightAfter(weekCloses(w))) && Date.now() < Date.parse(midnightAfter(weekCloses(w))) + 12 * 3600e3)) return no(shut, `this week is ${state}`);
       if (KEYS.some((k) => !(Number.isInteger(r[k]) && r[k] >= 0 && r[k] <= 5)) || (r.comment || '').length > 500) return no('invalid_rating', 'five whole scores, 0 to 5');
+      if (!old && takenBack.get(key) > saved) return { client_id: r.client_id, status: 'older', code: null, message: null, rating: null };
       if (old && old.saved > saved) return { client_id: r.client_id, status: 'older', code: null, message: null, rating: ratingOut(old) };
       const now = new Date().toISOString();
       const next = { ...Object.fromEntries(KEYS.map((k) => [k, r[k]])), comment: r.comment == null ? (old?.comment ?? '') : r.comment.trim(), teacher_name: `${me.first_name} ${me.last_name}`, given_at: old?.given_at ?? now, updated_at: now, saved };

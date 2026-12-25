@@ -21,6 +21,8 @@ export type Rules = Schemas['RatingRules'] & {
 };
 /** `open` now; `not_open` yet; `closed`; `no_lessons`: nothing to rate that week. */
 export type WeekState = 'open' | 'not_open' | 'closed' | 'no_lessons';
+/** Why a group's week isn't counted (nothing is due, nobody is fined); it can still be rated. */
+export type NotCounted = 'week_off' | 'days_unknown' | 'worker_down' | 'teachers_unknown' | null;
 type Closing = { closes_on: string; closes_at: string; accepts_until: string };
 
 /** GET /v1/teacher/rating/week: all of a teacher's groups. */
@@ -36,7 +38,7 @@ export type RatingWeek = Closing & {
   rated: number;
   due: number;
   missing: number;
-  groups: { id: number; name: string; office: string; required: boolean; state: WeekState; lessons: string[]; opens_on: string | null; students: number; rated: number; due: number; missing: number }[];
+  groups: { id: number; name: string; office: string; required: boolean; state: WeekState; not_counted?: NotCounted; lessons: string[]; opens_on: string | null; students: number; rated: number; due: number; missing: number }[];
   rules: Rules;
 };
 
@@ -49,7 +51,8 @@ export type WeekStudent = {
   last_name: string;
   photo_url?: string | null;
   due: boolean;
-  not_due: 'not_required' | 'no_lessons' | 'joined_late' | 'absent' | null;
+  /** Why the rating needn't be given; a value not known here means the same. */
+  not_due: 'not_required' | 'not_counted' | 'no_lessons' | 'joined_late' | 'absent' | null;
   rated: boolean;
   grade: number | null;
   rating: WeekRating | null;
@@ -66,6 +69,7 @@ export type WeekSheet = Closing & {
   week: string;
   until: string;
   state: WeekState;
+  not_counted?: NotCounted;
   opens_on: string | null;
   lessons: string[];
   rated: number;
