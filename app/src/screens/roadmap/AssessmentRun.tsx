@@ -898,6 +898,7 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
           <span>Answer: {item?.correct_answer}</span>
         </span>
       </button>
+      {item?.note && <p className="t-footnote border-t border-line bg-watch-tint px-4 py-2.5 text-ink">{item.note}</p>}
       {open && (
         <div className="border-t border-line p-4">
           {q.passage && <RichContent text={q.passage} images={images} links={links} className="rich t-subhead mb-3 text-ink-2" />}

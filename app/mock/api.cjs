@@ -487,7 +487,7 @@ http.createServer(async (req, res) => {
     a.times = { ...(a.times || {}), ...(input.times || {}) };
     if (mm[2] === '/answers') return json(res, 204);
     const items = a.questions.map((q) => { const given = a.answers[q.id] ?? null; const ok = given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).some((x) => sameAnswer(q.answer_kind, x, given)));
-      return { question_id: q.id, given, correct: ok, correct_answer: q.type === 'mcq' ? q.correct : (q.accepted || [''])[0], explanation: q.explanation }; });
+      return { question_id: q.id, given, correct: ok, correct_answer: q.type === 'mcq' ? q.correct : (q.accepted || [''])[0], explanation: q.explanation, note: !ok && given && q.own && q.answer_kind === 'expression' && /[()]/.test(given) ? 'Your answer has the right value, but it isn’t finished. Open all the brackets.' : null }; });
     const correct = items.filter((x) => x.correct).length; const percent = Math.round((100 * correct) / items.length);
     const passed = a.kind === 'homework' ? true : percent >= 70; let lessonIsDone = false;
     if (a.lesson_id) {

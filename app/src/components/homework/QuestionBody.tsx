@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 
-import type { Images } from '@/api/homeworkSets';
+import type { Images, SetQuestion } from '@/api/homeworkSets';
 import { useRichImages } from '@/components/assignments/QuestionView';
 import { RichContent } from '@/components/practice/RichContent';
 
@@ -59,6 +59,23 @@ export function QuestionBody({ passage, stem, choices, correct, answer, images, 
           The answer: {answer ? <b className="font-mono text-[16px] text-good">{answer}</b> : <span className="font-semibold text-watch">none yet</span>}
         </p>
       )}
+    </div>
+  );
+}
+
+/** How a typed answer will be marked, under it: an answer that is read wrongly (2,125 as 2125) shows itself here. */
+export function Counts({ counts }: { counts: NonNullable<SetQuestion['counts']> }) {
+  return (
+    <div className="mt-2.5 rounded-control bg-surface-2 px-3.5 py-2.5">
+      <p className="t-footnote flex flex-wrap items-center gap-x-1.5 gap-y-1 text-ink-2">
+        Counts as right:
+        {counts.examples.map((x) => (
+          <code key={x} className="whitespace-pre-wrap break-all rounded-[6px] border border-line bg-surface px-1.5 font-mono text-[13px] text-ink">
+            {x}
+          </code>
+        ))}
+      </p>
+      {counts.note && <p className="t-footnote mt-1.5 text-ink-2">{counts.note}</p>}
     </div>
   );
 }
