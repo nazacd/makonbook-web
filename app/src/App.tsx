@@ -61,6 +61,7 @@ const AttendanceSession = page(() => import('@/screens/AttendanceSession'), 'Att
 const NewResults = page(() => import('@/screens/TeacherPractice'), 'NewResults');
 const GroupPractice = page(() => import('@/screens/TeacherPractice'), 'GroupPractice');
 const GroupVocab = page(() => import('@/screens/TeacherWords'), 'GroupVocab');
+const LevelCheck = page(() => import("@/screens/LevelCheck"), "LevelCheck");
 const TrainingHall = page(() => import('@/screens/TrainingHall'), 'TrainingHall');
 const Drill = page(() => import('@/screens/Drill'), 'Drill');
 const ProblemQuestions = page(() => import('@/screens/ProblemQuestions'), 'ProblemQuestions');
@@ -136,6 +137,7 @@ export function App() {
             <ErrorBoundary>
             <Suspense fallback={<PageLoading full />}>
             <Routes>
+                <Route path="/level-check/:subject?" element={<LevelCheck />} />
               {/* Signed in or not: a forgotten password, or a first one after signing up with Google. */}
               <Route path="/reset-password" element={<ResetPassword />} />
               {/* Signing in with Telegram, or (signed in) proving the number with it. */}

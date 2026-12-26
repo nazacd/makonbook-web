@@ -33,7 +33,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
   );
 }
 
-export function GoalsModal({ goals, onClose }: { goals?: Goals; onClose: () => void }) {
+export function GoalsModal({ goals, onClose, first }: { first?:boolean; goals?: Goals; onClose: () => void }) {
   const save = useSaveGoals();
   const [math, setMath] = useState(goals?.target_math ?? 650);
   const [rw, setRw] = useState(goals?.target_rw ?? 650);
@@ -43,7 +43,7 @@ export function GoalsModal({ goals, onClose }: { goals?: Goals; onClose: () => v
   return (
     <Modal
       title="Your SAT goal"
-      subtitle="Set a target and your exam date: the dashboard counts down and shows how far your mock tests are."
+      subtitle={first?"Set your target scores and exam date. Your group determines your roadmap.":"Set a target and your exam date to follow your progress."}
       onClose={onClose}
       footer={
         <>

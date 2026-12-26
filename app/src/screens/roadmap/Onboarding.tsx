@@ -1,3 +1,4 @@
+import {usePlacement,returnKey,type Review} from '@/api/placement';
 import { ArrowLeft, ArrowRight, BookOpenText, CalendarDays, Calculator, Check, Compass, GraduationCap, Layers, Minus, Moon, Plus, Sprout, Telescope } from 'lucide-react';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ import { ScoreArc } from '@/components/onboarding/ScoreArc';
 import { DreamStep as Dream } from '@/components/onboarding/DreamStep';
 import { useNow } from '@/lib/clock';
 import { SAT_DATES } from '@/lib/satDates';
+import { clearLandingGoal, landingGoal } from '@/lib/landingGoal';
 import { useTitle } from '@/lib/title';
 
 // Onboarding (free accounts; spec §22.3, §24): the first thing a new student
@@ -70,6 +72,18 @@ export const levelFor = (section: number | null): Level => (section == null || s
 type Current = { kind: 'none' } | { kind: 'total'; total: number } | { kind: 'sections'; math: number; rw: number };
 
 export function Onboarding() {
+ const history=usePlacement();
+ const me=useMe().data;
+ if(me?.kind!=='student'||me.status!=='registered')return <Navigate to="/roadmaps" replace/>;
+ if(history.isPending)return <Spinner/>;
+ if(history.isError&&sessionStorage.getItem(returnKey))return <button onClick={()=>void history.refetch()}>Retry loading your Level Check</button>;
+ return <Questions history={history.data??[]}/>;
+}
+function Questions({history}:{history:Review[]}) {
+ const mathCheck=history.find(a=>a.subject==='math');
+ const englishCheck=history.find(a=>a.subject==='english');
+ const tested=!!(mathCheck||englishCheck);
+
   useTitle('Your dream university');
   const me = useMe().data;
   const now = useNow();
@@ -78,13 +92,16 @@ export function Onboarding() {
   const save = useSaveOnboarding();
   const universities = useUniversities();
   const [step, setStep] = useState(0);
-  const [dream, setDream] = useState<University | null>(null);
-  const [browsing, setBrowsing] = useState(true); // the picker is open (else the chosen card shows)
+  const [initial] = useState(landingGoal);
+  const [choice, setDream] = useState<University | null>(null);
+  const dream = choice ?? universities.data?.find((u) => u.id === initial.university) ?? null;
+  const [browse, setBrowsing] = useState<boolean | null>(null);
+  const browsing = browse ?? !dream; // the picker is open (else the chosen card shows)
   const [look, setLook] = useState<{ lat: number; lng: number; zoom?: number } | null>(null);
   const [matches, setMatches] = useState<string[]>([]);
   const [graduation, setGraduation] = useState<Answers['graduation'] | null>(null);
   const [dates, setDates] = useState<string[] | null>(null); // [] = not decided
-  const [current, setCurrent] = useState<Current>({ kind: 'total', total: 1000 });
+  const [current, setCurrent] = useState<Current>(tested?{kind:'sections',math:mathCheck?.score??500,rw:englishCheck?.score??500}:{ kind: 'total', total: 1000 });
   const [target, setTarget] = useState<{ math: number; rw: number } | null>(null);
   const [focus, setFocus] = useState<Answers['focus'] | null>(null);
   const [days, setDays] = useState<Answers['schedule']['days']>(['mon', 'wed', 'fri']);
@@ -94,7 +111,7 @@ export function Onboarding() {
   const points = useMemo(() => (list ?? []).filter((u) => u.location).map((u) => ({ id: u.id, lat: u.location!.lat, lng: u.location!.lng })), [list]);
   const countries = useMemo(() => new Set((list ?? []).map((u) => u.country)).size, [list]);
 
-  if (me && (me.kind !== 'student' || me.status !== 'registered')) return <Navigate to="/roadmaps" replace />;
+
 
   const name: Step = STEPS[step]!;
   const sections = current.kind === 'sections' ? { math: current.math, rw: current.rw } : current.kind === 'total' ? { math: round10(current.total / 2), rw: current.total - round10(current.total / 2) } : null;
@@ -102,13 +119,13 @@ export function Onboarding() {
   // Each subject's level, as the API gives it: from a total, half of it unrounded
   // (the rounded split above is only for showing or sending two section numbers).
   const levels = {
-    math: levelFor(current.kind === 'sections' ? current.math : current.kind === 'total' ? current.total / 2 : null),
-    english: levelFor(current.kind === 'sections' ? current.rw : current.kind === 'total' ? current.total / 2 : null),
+    math: mathCheck?.level??levelFor(current.kind === 'sections' ? current.math : current.kind === 'total' ? current.total / 2 : null),
+    english: englishCheck?.level??levelFor(current.kind === 'sections' ? current.rw : current.kind === 'total' ? current.total / 2 : null),
   };
   // The target starts at the dream university's (the middle of its admitted
   // range, or its minimum); else 150 above today (or 1100). Split evenly.
   const defaultTarget = () => {
-    const fromDream = suggestedTarget(dream?.sat);
+    const fromDream = !choice && initial.target && (!initial.university || dream) ? initial.target : suggestedTarget(dream?.sat);
     const t = clamp(fromDream ?? round10((currentTotal ?? 950) + 150), 400, 1600);
     return { math: round10(t / 2), rw: t - round10(t / 2) };
   };
@@ -166,6 +183,7 @@ export function Onboarding() {
     save.mutate(
       {
         graduation,
+        ...(tested?{placement:{math:mathCheck?.level,english:englishCheck?.level}}:{}),
         sat_dates: dates,
         current: current.kind === 'none' ? null : current.kind === 'total' ? { total: current.total } : { math: current.math, rw: current.rw },
         target: { total: tgt.math + tgt.rw, math: tgt.math, rw: tgt.rw },
@@ -175,6 +193,8 @@ export function Onboarding() {
       },
       {
         onSuccess: async (r) => {
+          clearLandingGoal();
+          if(sessionStorage.getItem(returnKey)===String(me?.id)){ void navigate('/training-hall',{replace:true});return; }
           // Foundation Math chosen means the new course (spec 41.5), which isn't in the roadmaps' list.
           const foundation = await fetchFoundationMap(queryClient).then(
             (m) => m.yours,
@@ -289,8 +309,8 @@ export function Onboarding() {
             )}
 
             {name === 'current' && (
-              <Question title="Where are you today?" hint="Your latest SAT or full practice test. A rough guess is fine: drag the light along the arc.">
-                <div role="radiogroup" aria-label="Score" className="mb-4 flex rounded-full border border-[var(--onb-line)] bg-[var(--onb-glass-2)] p-[3px]">
+              <Question title="Where are you today?" hint={tested?"Your Level Check sets your starting level in each tested subject.":"Use your latest SAT or full practice test. A rough guess is fine."}>
+                {!tested && <div role="radiogroup" aria-label="Score" className="mb-4 flex rounded-full border border-[var(--onb-line)] bg-[var(--onb-glass-2)] p-[3px]">
                   {(
                     [
                       ['total', 'Total'],
@@ -307,7 +327,7 @@ export function Onboarding() {
                       {label}
                     </button>
                   ))}
-                </div>
+                </div>}
                 {current.kind !== 'sections' && (
                   <ScoreArc label="Your score today" min={400} max={1600} value={current.kind === 'total' ? current.total : 1000} tone="today" onChange={(total) => setCurrent({ kind: 'total', total })}>
                     <div className="flex items-center gap-3">
@@ -318,6 +338,7 @@ export function Onboarding() {
                     <p className="mt-1.5 text-[12.5px] font-semibold text-[#7fe3d4]">{current.kind === 'total' ? `Your road starts at ${LEVEL_LABEL[levelFor(current.total / 2)]}` : 'No score yet'}</p>
                   </ScoreArc>
                 )}
+                {tested && !(mathCheck && englishCheck) && <p className="mb-4 text-sm">The untested section starts at 500 as an example. Adjust it to your own estimate.</p>}
                 {current.kind === 'sections' && (
                   <>
                     <div className="grid grid-cols-2 gap-3">
@@ -328,11 +349,13 @@ export function Onboarding() {
                         ] as const
                       ).map(([k, label]) => (
                         <div key={k}>
-                          <ScoreArc label={`${label} today`} min={200} max={800} value={current[k]} tone="today" onChange={(v) => setCurrent({ ...current, [k]: v })}>
+                          {(k==='math'?mathCheck:englishCheck)?<div className="flex min-h-32 flex-col items-center justify-center rounded-2xl bg-white/10">
+                            <span className="text-sm">Level Check</span><b className="text-3xl">{current[k]}</b>
+                          </div>:<ScoreArc label={`${label} today`} min={200} max={800} value={current[k]} tone="today" onChange={(v) => setCurrent({ ...current, [k]: v })}>
                             <p className="text-[26px] font-bold leading-none tabular">{current[k]}</p>
-                          </ScoreArc>
+                          </ScoreArc>}
                           <p className="mt-1.5 text-center text-[13px] font-semibold">{label}</p>
-                          <p className="text-center text-[12px] font-semibold text-[#7fe3d4]">{LEVEL_LABEL[levelFor(current[k])]}</p>
+                          <p className="text-center text-[12px] font-semibold text-[#7fe3d4]">{LEVEL_LABEL[k==='math'?levels.math:levels.english]}</p>
                         </div>
                       ))}
                     </div>
@@ -341,7 +364,7 @@ export function Onboarding() {
                     </p>
                   </>
                 )}
-                <button
+                {!tested && <button
                   type="button"
                   aria-pressed={current.kind === 'none'}
                   onClick={() => {
@@ -356,12 +379,12 @@ export function Onboarding() {
                     <span className="block text-[15px] font-semibold">I haven’t taken a test yet</span>
                     <span className="block text-[13px] text-[var(--onb-ink-2)]">No problem: your road starts at Foundation.</span>
                   </span>
-                </button>
+                </button>}
               </Question>
             )}
 
             {name === 'target' && (
-              <Question title="What score are you going for?" hint={dream && suggestedTarget(dream.sat) != null && target == null ? `We started from ${dream.short_name ?? dream.name}’s admitted students. Drag the gold light to change it.` : 'Drag the gold light along the arc. You can change it any time.'}>
+              <Question title="What score are you going for?" hint={dream && (choice || !initial.target) && suggestedTarget(dream.sat) != null && target == null ? `We started from ${dream.short_name ?? dream.name}’s admitted students. Drag the gold light to change it.` : 'Drag the gold light along the arc. You can change it any time.'}>
                 <ScoreArc label="Your goal" min={400} max={1600} value={goal} today={currentTotal} band={range ? { from: range.p25, to: range.p75 } : null} onChange={setGoal}>
                   <p className="text-[46px] font-bold leading-none tabular">{goal}</p>
                   <p className="mt-1.5 text-[12.5px] font-semibold text-[var(--onb-gold)]">{currentTotal != null && goal > currentTotal ? `+${goal - currentTotal} from today` : 'Your goal'}</p>

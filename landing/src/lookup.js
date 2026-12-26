@@ -1,29 +1,5 @@
-// The university lookup (#universities) and the hero's index of admitted
-// ranges. Both read the API's list, GET /v1/universities: on this page's own
-// origin, which the edge nginx passes to the API (deploy/nginx-web.conf); in
-// development Vite's proxy does (vite.config.js). The figures are the
-// app's: satRange, satMinimum and suggestedTarget are copies of
-// app/src/api/universities.ts, so the target named here is the one the
-// student's onboarding starts from.
-
+import { globe } from './earth.js';
 const SCALE = [400, 1600];
-// The hero's index, by the names people call them; the first four show on
-// phones.
-const INDEX = [
-  ['massachusetts-institute-of-technology', 'MIT'],
-  ['harvard-university', 'Harvard'],
-  ['university-of-chicago', 'UChicago'],
-  ['new-york-university-nyu', 'NYU'],
-  ['university-of-michigan', 'Michigan'],
-];
-// "For example" under the search box.
-const PICKS = [
-  ['massachusetts-institute-of-technology', 'MIT'],
-  ['new-york-university-nyu', 'NYU'],
-  ['university-of-cambridge', 'Cambridge'],
-  ['university-of-michigan', 'Michigan'],
-  ['westminster-international-university-in-tashkent', 'WIUT'],
-];
 const FIRST = 'massachusetts-institute-of-technology';
 
 function satRange(sat) {
@@ -52,7 +28,12 @@ function suggestedTarget(sat) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
 // For matching: lower case, no accents, no apostrophes of any kind.
-const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['ʻʼ‘’`]/g, '').toLowerCase();
+const fold = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/['ʻʼ‘’`]/g, '')
+    .toLowerCase();
 
 let list = null;
 export function universities() {
@@ -63,7 +44,9 @@ export function universities() {
         return r.json();
       })
       .then((d) => d.universities);
-    list.catch(() => { list = null; });
+    list.catch(() => {
+      list = null;
+    });
   }
   return list;
 }
@@ -92,21 +75,11 @@ export function setup(W) {
   const range = (r) => `${r.p25}–${r.p75}`;
   const pos = (v) => `${(((Math.min(Math.max(v, SCALE[0]), SCALE[1]) - SCALE[0]) / (SCALE[1] - SCALE[0])) * 100).toFixed(2)}%`;
 
-  // ---- The hero's index ----
-  function index(all) {
-    const box = document.querySelector('[data-index]');
-    const ul = box && box.querySelector('[data-index-list]');
-    if (!ul) return;
-    const byId = new Map(all.map((u) => [u.id, u]));
-    const items = INDEX.map(([id, label]) => [byId.get(id), label]).filter(([u]) => u && satRange(u.sat));
-    if (items.length < 4) return;
-    ul.innerHTML = items.map(([u, label]) => `<li><a class="index-item" href="#universities" data-pick="${esc(u.id)}" aria-label="${esc(u.name)}: ${range(satRange(u.sat))}"><span class="ix-name" aria-hidden="true">${esc(label)}</span><span class="ix-range" aria-hidden="true">${range(satRange(u.sat))}</span></a></li>`).join('');
-    box.hidden = false;
-  }
-
-  // ---- The lookup ----
+  let look,
+    selected,
+    filter = '';
   const root = document.querySelector('[data-finder]');
-  if (!root) return { load: () => {}, index };
+
   const input = root.querySelector('[data-finder-input]');
   const listbox = root.querySelector('[data-finder-list]');
   const status = root.querySelector('[data-finder-status]');
@@ -120,20 +93,35 @@ export function setup(W) {
   function load() {
     if (all) return Promise.resolve(all);
     if (!loading) {
+      say(L.loading, 'loading');
       loading = universities()
         .then((u) => {
           all = u.map((x) => ({
             ...x,
-            key: fold(`${x.short_name || ''} ${x.name} ${x.city || ''} ${country(x.country)} ${x.country === 'US' ? 'usa' : ''} ${x.country === 'GB' ? 'uk' : ''}`),
+            key: fold(
+              `${x.name
+                .split(/\s+/)
+                .filter((w) => !/^(the|of|for|and|in)$/i.test(w))
+                .map((w) => w[0])
+                .join(
+                  '',
+                )} ${x.short_name || ''} ${x.name} ${x.city || ''} ${country(x.country)} ${x.country === 'US' ? 'usa' : ''} ${x.country === 'GB' ? 'uk' : ''}`,
+            ),
             short: fold(x.short_name),
           }));
-          const count = document.querySelector('[data-lookup-lede] [data-count]');
-          if (count) count.textContent = num.format(all.length);
-          picks.insertAdjacentHTML('beforeend', PICKS.filter(([id]) => all.some((x) => x.id === id)).map(([id, label]) => `<button type="button" data-pick="${esc(id)}">${esc(label)}</button>`).join(''));
+          const canvas = document.getElementById('earth');
+          look = globe(canvas, all, (u) => {
+            setFilter('');
+            choose(u);
+          });
+          const codes = ['UZ', 'US', 'GB', 'CA', 'IT', 'KR'].filter((c) => all.some((u) => u.country === c));
+          picks.innerHTML = ['', ...codes].map((c) => `<button data-code="${c}" aria-pressed="${!c}">${esc(c ? country(c) : W.all)}</button>`).join('');
           picks.hidden = false;
-          if (status.dataset.state === 'loading') say('');
-          index(all);
-          if (card.hidden) show(FIRST, false);
+          say('');
+          const first = all.find((u) => u.id === FIRST) || all.find((u) => satRange(u.sat)) || all[0];
+          if (first) show(first.id, false);
+          else say(L.empty);
+          if (input.value || input === document.activeElement) query();
           return all;
         })
         .catch(() => {
@@ -155,11 +143,14 @@ export function setup(W) {
   // that start with it, then a word that does; ranked universities before
   // the rest, those with SAT figures a little ahead.
   function search(q) {
-    const words = fold(q).split(/[\s,.-]+/).filter(Boolean);
-    if (!words.length) return [];
+    const words = fold(q)
+      .split(/[\s,.-]+/)
+      .filter(Boolean);
+    if (!words.length) return all.filter((u) => !filter || u.country === filter).slice(0, 30);
     const whole = words.join(' ');
     const out = [];
     for (const u of all) {
+      if (filter && u.country !== filter) continue;
       const k = u.key;
       if (!words.every((w) => k.includes(w))) continue;
       const name = fold(u.name);
@@ -171,7 +162,10 @@ export function setup(W) {
       s += u.qs && u.qs.rank ? Math.max(0, 1500 - u.qs.rank) / 30 : 0;
       out.push([s, u]);
     }
-    return out.sort((a, b) => b[0] - a[0]).slice(0, 8).map((x) => x[1]);
+    return out
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, 8)
+      .map((x) => x[1]);
   }
 
   function render() {
@@ -179,20 +173,26 @@ export function setup(W) {
       close();
       return;
     }
-    listbox.innerHTML = found.map((u, i) => {
-      const r = satRange(u.sat);
-      return `<li role="option" id="uni-opt-${i}" data-i="${i}" aria-selected="${i === active}"><span class="fl-name">${esc(u.name)}</span><span class="fl-place">${esc([u.city, country(u.country)].filter(Boolean).join(', '))}</span>${r ? `<span class="fl-range">${range(r)}</span>` : ''}</li>`;
-    }).join('');
+    listbox.innerHTML = found
+      .map((u, i) => {
+        const r = satRange(u.sat);
+        return `<li role="option" id="uni-opt-${i}" data-i="${i}" aria-selected="${i === active}"><span class="fl-name">${esc(u.name)}</span><span class="fl-place">${esc([u.city, country(u.country)].filter(Boolean).join(', '))}</span>${r ? `<span class="fl-range">${range(r)}</span>` : ''}</li>`;
+      })
+      .join('');
     listbox.hidden = false;
     input.setAttribute('aria-expanded', 'true');
     if (active >= 0) {
       input.setAttribute('aria-activedescendant', `uni-opt-${active}`);
+      look?.(found[active]);
       const el = listbox.children[active];
-      if (el) el.scrollIntoView({ block: 'nearest' });
+      if (el && el.offsetTop < listbox.scrollTop) listbox.scrollTop = el.offsetTop;
+      if (el && el.offsetTop + el.offsetHeight > listbox.scrollTop + listbox.clientHeight)
+        listbox.scrollTop = el.offsetTop + el.offsetHeight - listbox.clientHeight;
     } else input.removeAttribute('aria-activedescendant');
   }
 
   function close() {
+    look?.(selected);
     listbox.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
@@ -203,30 +203,42 @@ export function setup(W) {
     const q = input.value.trim();
     if (!all) {
       if (q) say(L.loading, 'loading');
-      load().then((a) => a && input.value.trim() && query());
+      load();
       return;
     }
-    found = q ? search(q) : [];
+    found = search(q);
     active = found.length ? 0 : -1;
     render();
-    if (!q) say('');
+    if (!q && found.length) say('');
     else if (!found.length) say(L.empty);
     else say(fill(L.found[plural.select(found.length)] || L.found.other, { n: num.format(found.length) }));
   }
 
   function choose(u) {
     input.value = u.short_name || u.name;
+    input.blur();
     close();
     say('');
     show(u.id, true);
   }
 
-  input.addEventListener('focus', () => load(), { once: true });
+  input.addEventListener('focus', () => {
+    input.select();
+    query();
+  });
+  input.addEventListener('click', () => {
+    if (listbox.hidden) query();
+  });
+  listbox.addEventListener('pointerover', (e) => {
+    const option = e.target.closest('[data-i]');
+    if (option) look?.(found[option.dataset.i]);
+  });
   input.addEventListener('input', query);
+  picks.addEventListener('mousedown', (e) => e.preventDefault());
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (listbox.hidden) {
-        if (input.value.trim()) query();
+        query();
         return;
       }
       e.preventDefault();
@@ -245,33 +257,37 @@ export function setup(W) {
       } else if (input.value) input.value = '';
     }
   });
-  input.addEventListener('blur', () => setTimeout(close, 120));
+  input.addEventListener('blur', () =>
+    setTimeout(() => {
+      if (document.activeElement !== input) close();
+    }, 120),
+  );
   listbox.addEventListener('mousedown', (e) => e.preventDefault());
   listbox.addEventListener('click', (e) => {
     const li = e.target.closest('li[data-i]');
     if (li) choose(found[Number(li.dataset.i)]);
   });
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest('[data-pick]');
-    if (!a) return;
-    e.preventDefault();
-    load().then((ok) => {
-      if (!ok) return;
-      const u = all.find((x) => x.id === a.dataset.pick);
-      if (!u) return;
-      input.value = '';
-      show(u.id, true);
-      if (a.closest('[data-index]')) {
-        document.getElementById('universities').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      }
-    });
-  });
+  function setFilter(code) {
+    filter = code;
+    for (const b of picks.children) b.setAttribute('aria-pressed', String(b.dataset.code === code));
+  }
+  picks.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    setFilter(b.dataset.code);
+    input.value = '';
+    input.focus();
+    query();
+  };
 
   // ---- The card ----
   function show(id, focus) {
     const u = all && all.find((x) => x.id === id);
     if (!u) return;
+    selected = u;
+    look?.(u);
     card.innerHTML = cardHTML(u);
+    document.dispatchEvent(new CustomEvent('university', { detail: { id: u.id, chosen: focus, aim: suggestedTarget(u.sat) } }));
     place(card);
     card.hidden = false;
     const logo = card.querySelector('.uni-logo');
@@ -294,7 +310,13 @@ export function setup(W) {
   function initials(u) {
     if (u.short_name && u.short_name.length <= 5) return u.short_name;
     const skip = new Set(['of', 'the', 'and', 'in', 'for', 'at', 'de', 'la', 'named', 'after']);
-    return u.name.replace(/\(.*?\)/g, '').split(/\s+/).filter((w) => w && !skip.has(w.toLowerCase())).slice(0, 3).map((w) => w[0].toUpperCase()).join('');
+    return u.name
+      .replace(/\(.*?\)/g, '')
+      .split(/\s+/)
+      .filter((w) => w && !skip.has(w.toLowerCase()))
+      .slice(0, 3)
+      .map((w) => w[0].toUpperCase())
+      .join('');
   }
 
   function cardHTML(u) {
@@ -316,7 +338,7 @@ export function setup(W) {
           ${scale(r, null, aim)}
           <p class="uni-note">${esc(L.rangeNote)}</p>
           ${split(s)}
-          ${aimHTML(aim)}
+
         </div>`;
     } else if (min && (min.total || min.math || min.rw)) {
       const parts = [];
@@ -327,13 +349,11 @@ export function setup(W) {
           <p class="uni-label">${esc(L.minimum)}</p>
           ${min.total ? `<p class="uni-range">${min.total}</p>${scale(null, min.total, aim)}` : ''}
           ${parts.length ? `<div class="uni-split">${parts.join('')}</div>` : ''}
-          ${min.total ? aimHTML(aim) : ''}
+
         </div>`;
     } else {
       sat = `<p class="uni-none">${esc(L.noSat)}</p>`;
     }
-    const uz = u.country === 'UZ' ? `<p class="uni-note">${esc(L.uz)} <a href="#uzbekistan">${esc(L.uzLink)}</a></p>` : '';
-
     const facts = [];
     if (s.policy && L.policy[s.policy]) facts.push([L.policyLabel, L.policy[s.policy]]);
     if (f.acceptance_rate != null) facts.push([L.acceptance, pct.format(f.acceptance_rate)]);
@@ -343,8 +363,12 @@ export function setup(W) {
     if (aid) facts.push([L.aid, aid]);
     const dl = facts.length ? `<dl class="uni-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
 
-    const site = f.website ? `<a href="${esc(f.website)}" rel="noopener nofollow" target="_blank">${esc(L.website)}<svg class="arr" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 14 14 6M7.5 6H14v6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>` : '';
-    const logo = u.logo_url ? `<img class="uni-logo" src="${esc(u.logo_url)}" alt="" width="60" height="60" decoding="async">` : `<span class="uni-crest" aria-hidden="true">${esc(initials(u))}</span>`;
+    const site = f.website
+      ? `<a href="${esc(f.website)}" rel="noopener nofollow" target="_blank">${esc(L.website)}<svg class="arr" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 14 14 6M7.5 6H14v6.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`
+      : '';
+    const logo = u.logo_url
+      ? `<img class="uni-logo" src="${esc(u.logo_url)}" alt="" width="60" height="60" decoding="async">`
+      : `<span class="uni-crest" aria-hidden="true">${esc(initials(u))}</span>`;
     return `
       <header class="uni-head">
         ${logo}
@@ -354,7 +378,8 @@ export function setup(W) {
         </div>
       </header>
       ${sat}
-      ${uz}
+      <label class="score">${esc(W.goal)}<output for="adjust"></output>
+        <input id="adjust" type="range" min="400" max="1600" step="10"></label>
       ${dl}
       <div class="uni-actions">
         <a class="btn btn-solid" href="${esc(W.signUp)}">${esc(fill(L.goal, { name }))}<svg class="arr" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M11 5.5l4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
@@ -388,11 +413,6 @@ export function setup(W) {
     return parts.length ? `<div class="uni-split" aria-label="${esc(L.sections)}">${parts.join('')}</div>` : '';
   }
 
-  function aimHTML(aim) {
-    if (!aim) return '';
-    return `<div class="uni-aim"><span class="uni-aim-n">${aim}</span><span class="uni-aim-label">${esc(L.aim)}</span><p>${esc(L.aimNote)}</p></div>`;
-  }
-
   function money(x) {
     return x.min === x.max ? usd.format(x.min) : `${usd.format(x.min)}–${usd.format(x.max)}`;
   }
@@ -412,5 +432,6 @@ export function setup(W) {
     return s[0].toUpperCase() + s.slice(1);
   }
 
-  return { load, index };
+  if (input === document.activeElement || input.value) query();
+  return { load };
 }

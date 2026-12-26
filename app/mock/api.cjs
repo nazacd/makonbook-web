@@ -33,7 +33,7 @@ const tokens = new Map();
 // codes are always 123456 here. Google sign-in skips Google and comes back
 // with a made-up account (/v1/auth/google/start?as=name&email=…); Telegram's
 // page is a small form at /v1/auth/telegram/mock (Telegram id, name, phone).
-for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: login === 'demo.support' ? '+998901110085' : p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: true, has_password: true, email: null, login });
+for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enrolled', phone: login === 'demo.support' ? '+998901110085' : p.kind === 'teacher' ? '+998901110077' : `+99890111${String(p.id).padStart(4, '0')}`, google: false, telegram: false, photo_url: null, onboarded: login !== 'temp.student', has_password: true, email: null, login });
 // Whether their text may go to the AI, the chat rules, names a person looks at
 // first. The phone app asks; here `PUT /v1/me/ai-permission` plays it.
 // MOCK_CONSENT=old (also by the switch) is an API from before all this.
@@ -531,7 +531,7 @@ http.createServer(async (req, res) => {
     if ((body.new_password || '').length < 8) return err(res, 422, 'weak_password', 'password must be 8–128 characters');
     me.must_change_password = false; return json(res, 204);
   }
-  if (me.must_change_password) return err(res, 403, 'password_change_required', 'change the password first');
+  if (me.must_change_password && !['/v1/me/phone/start','/v1/me/phone/verify'].includes(url)) return err(res, 403, 'password_change_required', 'change the password first');
   if (url === '/v1/auth/username') { if (body.username === 'taken') return err(res, 409, 'username_taken', 'taken');
     if (saidNo(me)) { me.names_waiting.username = body.username; return json(res, 200, { username: body.username, waiting: true }); }
     if (!nameOK(body.username)) return err(res, 422, 'name_not_allowed', "that name can't be used; choose another"); me.username = body.username; return json(res, 200, { username: body.username }); }
@@ -549,13 +549,14 @@ http.createServer(async (req, res) => {
     me.photo_url = null; me.photo_chosen = true; return json(res, 200, me);
   }
   if (url === '/v1/me/phone/start' && req.method === 'POST') {
-    if (me.phone) return err(res, 409, 'phone_already_set', 'this account has a phone number');
+    if (me.phone && !(me.must_change_password && normPhone(body.phone) === me.phone)) return err(res, 409, 'phone_already_set', 'this account has a phone number');
     const phone = normPhone(body.phone); if (!phone) return err(res, 422, 'invalid_phone', 'an Uzbek mobile number is needed');
     return sendSms(res, phone, 'verify:' + me.login);
   }
   if (url === '/v1/me/phone/verify' && req.method === 'POST') {
-    if (me.phone) return err(res, 409, 'phone_already_set', 'this account has a phone number');
+    if (me.phone && !(me.must_change_password && normPhone(body.phone) === me.phone)) return err(res, 409, 'phone_already_set', 'this account has a phone number');
     const phone = normPhone(body.phone); const bad = checkSms(res, phone, 'verify:' + me.login, body.code); if (bad) return bad;
+    if (me.must_change_password) { me.must_change_password = false; return signIn(res, me); }
     return signIn(res, applyPhone(me, phone, null));
   }
   if (url === '/v1/me/phone/telegram' && req.method === 'POST') {
@@ -621,6 +622,7 @@ http.createServer(async (req, res) => {
     if (me.kind !== 'teacher') return err(res, 403, 'forbidden', 'not a teacher');
     return json(res, 200, { items: [...parked.values()].map(({ login: l, ...p }) => ({ ...p, student: { id: people[l]?.id ?? 0, first_name: people[l]?.first_name ?? '', last_name: people[l]?.last_name ?? '' } })) });
   }
+  if (url === '/v1/me/placement') return json(res, 200, []);
   if (url === '/v1/me/goals') {
     if (me.kind !== 'student') return err(res, 403, 'forbidden', 'not a student');
     if (req.method === 'PUT') {
@@ -632,6 +634,7 @@ http.createServer(async (req, res) => {
       const university_id = 'university_id' in body ? body.university_id : goals.get(login)?.university_id ?? null;
       const g = { target_math: body.target_math ?? null, target_rw: body.target_rw ?? null, exam_date: body.exam_date ?? null, university_id, updated_at: new Date().toISOString() };
       goals.set(login, g);
+      if (me.status === 'enrolled' && g.target_math && g.target_rw) me.onboarded = true;
     }
     const g = goals.get(login) ?? { target_math: null, target_rw: null, exam_date: null, university_id: null, updated_at: null };
     gamification.setGoals(login, { university_id: g.university_id, target_total: g.target_math != null && g.target_rw != null ? g.target_math + g.target_rw : null });

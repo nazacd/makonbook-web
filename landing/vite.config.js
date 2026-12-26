@@ -9,8 +9,7 @@ import { render } from './src/page/render.js';
 // ru/index.html only name their language; pages() writes each page from the
 // template (src/page/render.js) and the language's words (src/page/i18n/), and
 // Vite then builds it like any page (hashed stylesheet and script, cached for a
-// year by docker/nginx.conf). three.js is a plain file in public/vendor
-// (scripts/vendor.mjs), fetched by the 3D climb at the end of the page only.
+// year by docker/nginx.conf).
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 

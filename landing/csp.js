@@ -5,8 +5,7 @@
 //
 // Scripts: only the page's own files. Styles: the page's own and Google Fonts'
 // stylesheet, no inline ones (positions are set through the CSSOM, which the
-// policy allows). Images: our own, plus data: for the formulas the 3D climb
-// draws; media: the hero's loop, when there is one. The university lookup
+// policy allows). Images: our own, plus data: URLs. Media: the local hero loop. The university lookup
 // reads /v1/universities and its logos on this same origin (the edge nginx
 // sends those paths to the API, deploy/nginx-web.conf), so connect-src stays
 // 'self'.

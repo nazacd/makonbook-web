@@ -1,3 +1,4 @@
+import {PlacementHistory} from '@/components/PlacementHistory';
 import { ArrowRight, ArrowUpNarrowWide, ChevronDown, CircleHelp, Dumbbell } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -83,6 +84,7 @@ export function TrainingHall() {
       top={
         <>
           <Title />
+          <PlacementHistory />
           <StatStrip totals={totals} masteredThisWeek={masteredThisWeek} wrongThisWeek={wrongThisWeek} testsThisWeek={testsThisWeek} />
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div role="radiogroup" aria-label="Subject" className="flex flex-wrap gap-2">
@@ -235,6 +237,7 @@ function Empty() {
   return (
     <div>
       <Title />
+      <PlacementHistory />
       <section className="rise mx-auto mt-8 flex max-w-lg flex-col items-center rounded-[18px] border border-line-strong bg-surface px-6 py-12 text-center">
         <span className="mb-4 flex size-14 items-center justify-center rounded-[16px] bg-accent-tint text-accent">
           <Dumbbell size={26} strokeWidth={1.9} aria-hidden="true" />
@@ -258,6 +261,7 @@ function Loading() {
       top={
         <>
           <Title />
+          <PlacementHistory />
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} height={36} radius={14} />

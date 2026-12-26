@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { signUp, useAppConfig } from '@/api/accounts';
@@ -11,6 +11,7 @@ import { AuthCard } from '@/components/brand/AuthCard';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Notice';
 import { TextField } from '@/components/TextField';
+import { rememberLandingGoal } from '@/lib/landingGoal';
 import { useTitle } from '@/lib/title';
 
 // Creating a student account:
@@ -22,6 +23,7 @@ import { useTitle } from '@/lib/title';
 // locked until they prove one (the panel in the app).
 export function SignUp() {
   useTitle('Create account');
+  useEffect(() => rememberLandingGoal(window.location.search), []);
   const { adopt } = useAuth();
   const config = useAppConfig();
   const [email, setEmail] = useState<{ address: string; ticket: string } | null>(null);

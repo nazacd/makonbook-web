@@ -1,11 +1,3 @@
-// The landing page's script. The page is whole without it (src/page/render.js
-// writes every word at build time); this adds what needs a browser: the
-// header that changes over dark parts, the phone menu, the days to each SAT
-// date, the question to try, the results' wall, the hero's film, and two
-// parts loaded only when they are about to be needed: the university lookup
-// (src/lookup.js, with the API's list) and the climb at the end
-// (src/climb.js, with three.js).
-
 const W = (() => {
   try {
     return JSON.parse(document.getElementById('words').textContent);
@@ -16,20 +8,11 @@ const W = (() => {
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const saveData = !!(navigator.connection && navigator.connection.saveData);
 const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
-const smooth = () => (reduce.matches ? 'auto' : 'smooth');
-// The page's number locale, or its stand-in where the browser has no data
-// for it (render.js, NUM_ALT).
-const numLocale = (w) => (Intl.NumberFormat.supportedLocalesOf([w.num]).length ? w.num : w.numAlt || w.num);
-
-// ---------- The header ----------
-// Clear over the top of the hero and the climb's stage, night over the other
-// dark parts, paper elsewhere; out of the way while the climb is pinned.
 function header() {
   const top = document.querySelector('[data-top]');
   if (!top) return;
   const hero = document.querySelector('.hero');
-  const climb = document.querySelector('[data-climb]');
-  const dark = [...document.querySelectorAll('.on-night, .on-school, .climb')];
+  const dark = [...document.querySelectorAll('.on-night')];
   let queued = false;
   function update() {
     queued = false;
@@ -40,14 +23,7 @@ function header() {
     });
     let tone = under ? 'night' : 'solid';
     if (under === hero && scrollY < 8) tone = 'over';
-    if (under === climb) tone = 'over';
     top.dataset.tone = tone;
-    let hide = false;
-    if (climb && climb.hasAttribute('data-live')) {
-      const r = climb.getBoundingClientRect();
-      hide = r.top <= 0 && r.bottom >= innerHeight;
-    }
-    top.toggleAttribute('data-hide', hide && !document.documentElement.classList.contains('menu-open'));
   }
   const queue = () => {
     if (!queued) {
@@ -85,29 +61,6 @@ function menu() {
   });
 }
 
-// ---------- Days to each SAT date, in Tashkent's calendar ----------
-function countdown() {
-  const box = document.querySelector('[data-dates]');
-  if (!box || !W) return;
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const t0 = Date.parse(`${today}T00:00:00Z`);
-  const plural = new Intl.PluralRules(W.lang);
-  const num = new Intl.NumberFormat(numLocale(W));
-  let left = 0;
-  for (const li of box.querySelectorAll('li[data-date]')) {
-    const days = Math.round((Date.parse(`${li.dataset.date}T00:00:00Z`) - t0) / 864e5);
-    if (!(days >= 0)) {
-      li.remove();
-      continue;
-    }
-    left++;
-    li.querySelector('[data-days]').textContent =
-      days === 0 ? W.today : days === 1 ? W.tomorrow : fill(W.days[plural.select(days)] || W.days.other, { n: num.format(days) });
-  }
-  if (!left) box.hidden = true;
-}
-
-// ---------- Try one question ----------
 function tryQuestion() {
   const box = document.querySelector('[data-try]');
   if (!box || !W) return;
@@ -158,48 +111,6 @@ function tryQuestion() {
     });
   }
 }
-
-// ---------- The results' wall ----------
-function wall() {
-  const list = document.querySelector('[data-wall-list]');
-  const nav = document.querySelector('[data-wall-nav]');
-  if (!list || !nav) return;
-  const [prev, next] = nav.querySelectorAll('[data-wall]');
-  const update = () => {
-    const max = list.scrollWidth - list.clientWidth - 2;
-    prev.disabled = list.scrollLeft <= 2;
-    next.disabled = list.scrollLeft >= max;
-    nav.hidden = max <= 0;
-  };
-  nav.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-wall]');
-    if (b) list.scrollBy({ left: Number(b.dataset.wall) * list.clientWidth * 0.8, behavior: smooth() });
-  });
-  list.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
-  addEventListener('resize', update);
-  update();
-}
-
-// ---------- The hero's film ----------
-// The poster alone under reduced motion or Save-Data; otherwise the loop
-// plays while the hero is on screen and stops when it isn't.
-function heroVideo() {
-  const v = document.querySelector('[data-hero-video]');
-  if (!v || reduce.matches || saveData) return;
-  const io = new IntersectionObserver(([e]) => {
-    if (e.isIntersecting && !document.hidden) v.play().catch(() => {});
-    else v.pause();
-  });
-  io.observe(v);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) v.pause();
-    else if (v.getBoundingClientRect().bottom > 0) v.play().catch(() => {});
-  });
-}
-
-// ---------- The university lookup ----------
-// The list (about 120 KB compressed) comes once the page is idle, or as soon
-// as someone reaches for the search; with Save-Data, only then.
 function lookup() {
   const section = document.getElementById('universities');
   if (!section || !W) return;
@@ -211,52 +122,167 @@ function lookup() {
   section.addEventListener('focusin', start, { once: true });
   section.addEventListener('pointerover', start, { once: true });
   if (saveData) {
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        io.disconnect();
-        start();
-      }
-    }, { rootMargin: '50% 0px' });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          io.disconnect();
+          start();
+        }
+      },
+      { rootMargin: '50% 0px' },
+    );
     io.observe(section);
   } else if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2500 });
   else setTimeout(start, 1200);
 }
 
-// ---------- The climb ----------
-// Only with WebGL, motion and no Save-Data; three.js (about 150 KB
-// compressed) is fetched when the climb is a screen and a half away.
-function climb() {
-  const el = document.querySelector('[data-climb]');
-  if (!el || reduce.matches || saveData || !webgl()) return;
-  el.setAttribute('data-live', '');
-  const io = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    io.disconnect();
-    import('./climb.js')
-      .then((m) => m.start(el))
-      .catch(() => el.removeAttribute('data-live'));
-  }, { rootMargin: '150% 0px' });
-  io.observe(el);
-}
-
-function webgl() {
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) return false;
-    const lose = gl.getExtension('WEBGL_lose_context');
-    if (lose) lose.loseContext();
-    return true;
-  } catch {
-    return false;
+const byId = (id) => document.getElementById(id);
+function film() {
+  const video = document.querySelector('[data-hero-video]');
+  const button = byId('film');
+  let enabled = !reduce.matches && !saveData;
+  let visible = false;
+  function sync() {
+    if (!enabled || !visible || document.hidden) return video.pause();
+    if (!video.src) video.src = '/hero/morning.mp4';
+    video.play().catch((error) => {
+      if (error.name !== 'AbortError') enabled = false;
+    });
   }
+  function icon() {
+    button.setAttribute('aria-label', video.paused ? W.play : W.pause);
+    button.querySelector('path').setAttribute('d', video.paused ? 'M7 4L20 12 7 20Z' : 'M5 4H10V20H5Z M14 4H19V20H14Z');
+  }
+  button.hidden = false;
+  button.onclick = () => {
+    enabled = video.paused;
+    sync();
+  };
+  video.onpause = video.onplay = icon;
+  video.onerror = () => {
+    button.hidden = true;
+  };
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    sync();
+  }).observe(video);
+  document.addEventListener('visibilitychange', sync);
+  reduce.onchange = () => {
+    enabled = !reduce.matches && !saveData;
+    sync();
+  };
 }
 
+function roadmap() {
+  const current = byId('current'),
+    target = byId('target');
+  let university = '',
+    preview = '',
+    edited = false;
+  function update() {
+    for (const input of [current, target]) input.previousElementSibling.value = input.value;
+    const score = Number(current.value);
+    const goal = Number(target.value);
+    const level = score < 1000 ? 'Foundation' : score < 1400 ? 'Pre-SAT' : 'Advanced';
+    byId('level').textContent = level + ' → ' + goal;
+    const path = goal <= score ? [4, 3] : [...(score < 1000 ? [0] : []), ...(goal - score > 100 ? [1] : []), 2, 3, 4];
+    byId('steps').replaceChildren(
+      ...path.map((i) => {
+        const li = document.createElement('li');
+        li.textContent = W.steps[i];
+        return li;
+      }),
+    );
+    const adjust = byId('adjust');
+    if (adjust && university) {
+      adjust.value = target.value;
+      adjust.previousElementSibling.value = target.value;
+      const marker = document.querySelector('.scale-aim');
+      if (marker) marker.style.left = (goal - 400) / 12 + '%';
+    }
+    const url = new URL(W.signUp);
+    if (university) url.searchParams.set('university', university);
+    if (edited || university) url.searchParams.set('target', target.value);
+    for (const link of document.querySelectorAll('a[data-signup]')) link.href = url.href;
+    if (adjust && university) cardLink(target.value);
+  }
+  function cardLink(value) {
+    const url = new URL(W.signUp);
+    url.searchParams.set('university', preview);
+    url.searchParams.set('target', value);
+    document.querySelector('.uni-actions .btn').href = url.href;
+  }
+  for (const link of document.querySelectorAll('a[href="' + W.signUp + '"]')) link.dataset.signup = '';
+  current.oninput = update;
+  target.oninput = () => {
+    edited = true;
+    update();
+  };
+  document.addEventListener('university', ({ detail }) => {
+    preview = detail.id;
+    const adjust = byId('adjust');
+    adjust.value = detail.aim || target.value;
+    adjust.previousElementSibling.value = adjust.value;
+    cardLink(adjust.value);
+    adjust.oninput = () => {
+      university = preview;
+      target.value = adjust.value;
+      update();
+    };
+    if (detail.chosen) adjust.oninput();
+  });
+  update();
+}
+
+function flashcards() {
+  const deck = [
+    ['meticulous', 'The archivist kept meticulous records of every letter in the collection.', 'adjective • showing great attention to detail'],
+    ['corroborate', 'Photographs taken that morning corroborate the witness’s account.', 'verb • to support a claim with evidence'],
+    ['fleeting', 'A gap in the clouds gave us a fleeting glimpse of the summit.', 'adjective • lasting only a short time'],
+    ['ambiguous', 'The instructions were ambiguous, so the teams built two different models.', 'adjective • open to more than one interpretation'],
+  ];
+  let queue = [...deck];
+  function draw() {
+    const [term, example, meaning] = queue[0] || ['✓', '', ''];
+    byId('number').textContent = deck.length - queue.length + ' / ' + deck.length;
+    byId('term').textContent = term;
+    byId('example').textContent = example;
+    byId('meaning').textContent = meaning;
+    byId('meaning').hidden = byId('again').hidden = byId('known').hidden = true;
+    byId('reveal').hidden = !queue.length;
+    byId('reset').hidden = !!queue.length;
+  }
+  byId('reveal').onclick = () => {
+    byId('reveal').hidden = true;
+    byId('meaning').hidden = byId('again').hidden = byId('known').hidden = false;
+    byId('again').focus({ preventScroll: true });
+  };
+  for (const id of ['again', 'known', 'reset'])
+    byId(id).onclick = () => {
+      if (id === 'reset') queue = [...deck];
+      else {
+        const card = queue.shift();
+        if (id === 'again') queue.push(card);
+      }
+      draw();
+      byId(queue.length ? 'reveal' : 'reset').focus({ preventScroll: true });
+    };
+  draw();
+}
+
+const zoom = byId('zoom');
+for (const button of document.querySelectorAll('[data-shot]')) {
+  button.onclick = () => {
+    zoom.querySelector('img').src = button.querySelector('img').src;
+    zoom.querySelector('img').alt = button.querySelector('img').alt;
+    zoom.showModal();
+  };
+}
+zoom.onclick = () => zoom.close();
 header();
 menu();
-countdown();
+film();
+roadmap();
+flashcards();
 tryQuestion();
-wall();
-heroVideo();
 lookup();
-climb();

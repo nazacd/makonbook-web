@@ -12,14 +12,10 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    // The landing page's scripts, and its markup (src/page, run by Vite in
-    // Node at build time but written for no runtime in particular). The
-    // climb (src/climb.js) is the old scene kept as it was written, so only
-    // real mistakes are errors here.
     files: ['landing/src/**/*.js'],
     extends: [js.configs.recommended],
-    languageOptions: { globals: { ...globals.browser, THREE: 'readonly' } },
-    rules: { 'no-empty': ['error', { allowEmptyCatch: true }], 'no-unused-vars': 'off', 'no-redeclare': 'off' },
+    languageOptions: { globals: globals.browser },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
   },
   {
     // The app.

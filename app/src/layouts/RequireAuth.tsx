@@ -1,3 +1,4 @@
+import { StudentEntry } from '@/components/StudentEntry';
 import { Swords } from 'lucide-react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router';
 
@@ -11,8 +12,7 @@ import { EmptyState } from '@/components/States';
 
 // Signed-in screens only. Who can see what is decided here, like the route
 // guards of the mobile app's layouts: signed out goes to /sign-in; while the
-// temporary password is in use, /choose-password is the only screen; once it
-// is changed, that screen sends people on to Classes.
+// temporary login is unverified, the student confirms their school phone.
 export function RequireAuth() {
   const { status, leftOnPurpose, signOut } = useAuth();
   const location = useLocation();
@@ -47,6 +47,7 @@ export function RequireAuth() {
   const choosing = location.pathname === '/choose-password';
   if (mustChange && !choosing) return <Navigate to="/choose-password" replace />;
   if (!mustChange && choosing) return <Navigate to="/" replace />;
+  if (!mustChange && !needsPhone(me.data) && me.data.kind === 'student') return <StudentEntry key={me.data.id} me={me.data} />;
   return <Outlet />;
 }
 

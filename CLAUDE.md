@@ -856,27 +856,15 @@ on its questions, and per question in a student's work. The mock is
 `mock/tutor.cjs` (made-up hints and steps, a streamed reply, a small remix
 pool).
 
-The landing page (`landing/`, makonbook.uz, dev.makonbook.uz until it
-moves): SATMAKON's page for everyone preparing for the SAT and a dream
-university, not only the school's students; every button goes to
-sat.makonbook.uz (free sign-up; enrolled students get more). Its own look,
-not the app's: paper and ink, Source Serif 4 and Geist, `src/styles.css`
-tokens with a dark theme, no gradients, glows or dot badges. Three pages,
-`/`, `/uz/`, `/ru/`, written at build by `src/page/render.js` from the
-dictionaries `src/page/i18n/{en,uz,ru}.js` (same keys; plurals as
-`{one, few, many, other}`; `runtime` is what the scripts read from
-`#words`) and `src/page/data.js` (prices, results, teachers, dates,
-contacts: update with the school). Uzbek numbers and country names: Chrome
-has no Uzbek data, so the page carries `numAlt` and Node-built region names.
-The hero's index and the lookup (`src/lookup.js`) read the API's public
-`GET /v1/universities` on the same origin (the edge sends it and the logos
-to the API, `deploy/nginx-web.conf`; Vite's proxy in development, `MB_API`).
-The finale is the 3D climb (`src/climb.js`, three.js from `/vendor`,
-formulas drawn by MathJax at build into `src/formulas.json`). The results'
-and teachers' photos (`public/school/`) are the ones published on
-sat-makon.uz; the app screenshots (`public/shots/`) are taken from the mock.
-`HERO` in `data.js` turns on a looping hero video (`public/hero/`) once there
-is one. Its CSP is `csp.js`, the same in `docker/nginx.conf` (check:csp).
+The landing page (`landing/`, makonbook.uz) presents the independent SAT practice
+platform in English, Uzbek and Russian. Vite builds the three routes from
+`src/page/render.js` and `src/page/i18n/`. The hero film and editorial photos are
+local in `public/hero/`. The public explorer (`src/lookup.js`, `src/earth.js`)
+reads `GET /v1/universities` on the same origin and uses the app's Natural
+Earth mask. The edge forwards requests to the API. Set MB_API for Vite or
+run the mock. Signup accepts university and target query parameters as
+editable onboarding defaults via `app/src/lib/landingGoal.ts`. Keep the
+landing CSP in sync with docker/nginx.conf (check:csp).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless
