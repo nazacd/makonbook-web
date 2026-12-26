@@ -1,2 +1,2 @@
 375fee0a740a7b14d7e0331c280276a688e03cca
-# nazacd/makonbook-api branch claude/parent-app (with claude/support-booking, claude/teacher-homework and main; not merged yet); refresh from main with `npm run api:pull -w app` once it merges.
+# nazacd/makonbook-api branch claude/parent-app (with claude/support-booking, claude/teacher-homework and main), with the homework part of claude/homework-follow-up 34c48e5095676693119a2b05a1c1c0d12f59aa9e added (neither merged yet); refresh from main with `npm run api:pull -w app` once both merge.

@@ -3,11 +3,13 @@
 // no homework. Nothing is really read: any PDF becomes the same made-up
 // questions in about ten seconds, `notes` in the file's name fails kindly,
 // `password` can't be opened, `missing` has a question nobody could read,
+// `order` lists whose order may count, `unclear` can't be read well enough,
 // `broken` fails and can be retried, `month` stops for the month's money.
 // The rules and the shapes are the API's. MOCK_SETS=old answers 404, as the
 // API from before it does; off: the office hasn't switched importing on;
 // limit, month: today's or this month's used up; month-end: too little is
-// left for the file, said once it is all there.
+// left for the file, said once it is all there; no-order: an API that doesn't
+// say `list_order`.
 
 const DAY = 86400e3;
 const TZ = 5 * 3600e3;
@@ -68,14 +70,16 @@ module.exports = function homeworkSets(ctx) {
   const pageOf = (s, n) => svg(820, 1160, `<text x="50" y="60" font-family="serif" font-size="26" font-weight="bold">${esc(s.title)}</text><text x="740" y="1130" font-family="serif" font-size="16">${n} / ${s.pages}</text>${s.questions.filter((q) => q.page === n).map((q) => block(q, 130 + q.row * 250)).join('')}`);
 
   const stateOf = (q) => (q.left ? 'left_out' : q.checked && answerOf(q) ? 'ok' : 'to_check');
+  /** Whether a list's values are right in any order ("named": x = 2; y = 3); null for one value. */
+  const orderOf = (q) => (q.type === 'grid_in' && q.answer_kind === 'list' && q.accepted?.length ? q.order ?? (/=.*;.*=/.test(q.accepted[0]) ? 'named' : 'any') : null);
   /** How a typed answer will be marked, in the API's words. */
   const countsOf = (q) => {
     const a = q.type === 'grid_in' && q.accepted?.[0]; if (!a) return null;
     const n = /^-?[\d,]+$/.test(a) && a.replace(/,/g, '');
-    const more = n && n.length > 3 ? [n, Number(n).toLocaleString('en-US'), Number(n).toLocaleString('en-US').replace(/,/g, ' ')] : q.answer_kind === 'list' ? [a.replace(/;\s*/g, ', '), a.split(/;\s*/).reverse().join('; ')] : [];
-    return { examples: [...new Set([...q.accepted, ...more])].slice(0, 6), note: { number: 'The number counts in any form: a fraction or a decimal, with a point or a comma, thousands with a comma, a space or neither. A calculation left as it is, such as 3 + 2, doesn’t count.', list: 'The values count in any order, with ; or a comma between them.', equation: 'Any equal equation counts, such as the same line written another way.', expression: 'Any equal expression counts, with the brackets opened and like terms collected.' }[q.answer_kind] || 'Capitals, a full stop at the end and an article (a, the) don’t matter. Other words don’t count: add them to the accepted answers.' };
+    const more = n && n.length > 3 ? [n, Number(n).toLocaleString('en-US'), Number(n).toLocaleString('en-US').replace(/,/g, ' ')] : q.answer_kind === 'list' ? [a.replace(/;\s*/g, ', '), ...(orderOf(q) === 'any' ? [a.split(/;\s*/).reverse().join('; ')] : [])] : [];
+    return { examples: [...new Set([...q.accepted, ...more])].slice(0, 6), note: { number: 'The number counts in any form: a fraction or a decimal, with a point or a comma, thousands with a comma, a space or neither. A calculation left as it is, such as 3 + 2, doesn’t count.', list: { any: 'The values count in any order, with ; or a comma between them.', ordered: 'The values count in this order only, with ; or a comma between them.', named: 'Each value counts by its name, in any order. Without the names, in this order.' }[orderOf(q)], equation: 'Any equal equation counts, such as the same line written another way.', expression: 'Any equal expression counts, with the brackets opened and like terms collected.' }[q.answer_kind] || 'Capitals, a full stop at the end and an article (a, the) don’t matter. Other words don’t count: add them to the accepted answers.' };
   };
-  const qOut = (q) => ({ id: q.id, number: q.number, label: q.label ?? null, counts: countsOf(q), state: stateOf(q), type: q.type, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, correct: q.correct, accepted: q.accepted, answer: answerOf(q), explanation: q.explanation || '', domain: q.domain || '', skill: q.skill || '', difficulty: q.difficulty, why: q.why, suggestions: q.suggestions, page: q.page, cut: q.lost ? null : cutOf(q), edited: q.edited });
+  const qOut = (q) => ({ id: q.id, number: q.number, label: q.label ?? null, counts: countsOf(q), ...(process.env.MOCK_SETS === 'no-order' ? {} : { list_order: orderOf(q) }), state: stateOf(q), type: q.type, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, correct: q.correct, accepted: q.accepted, answer: answerOf(q), explanation: q.explanation || '', domain: q.domain || '', skill: q.skill || '', difficulty: q.difficulty, why: q.why, suggestions: q.suggestions, page: q.page, cut: q.lost ? null : cutOf(q), edited: q.edited });
   const imagesOf = (qs) => Object.fromEntries(qs.flatMap((q) => q.figures).map((f) => [f.key, pictures.get(f.key)]));
 
   /** A set being read becomes one to check, by the clock. */
@@ -86,9 +90,16 @@ module.exports = function homeworkSets(ctx) {
     if (s.fate === 'notes') s.problem = { code: 'no_questions', message: 'We found no questions in this PDF. It looks like notes.', what_to_do: 'Choose a PDF with numbered exercises.', can_retry: false };
     else if (s.fate === 'month' && !s.retried) s.problem = { code: 'month_limit', message: 'The reading stopped: the school has used what it set aside for this month.', what_to_do: 'Try again next month: it goes on from where it stopped.', can_retry: true };
     else if (s.fate === 'broken' && !s.retried) s.problem = { code: 'stopped', message: 'The reading stopped half way.', what_to_do: 'Try again: it goes on from where it stopped.', can_retry: true };
+    else if (s.fate === 'unclear') s.problem = { code: 'unclear', message: 'Too much of this PDF couldn’t be read.', what_to_do: 'Scan it again, sharper and straight, and bring in the new file.', can_retry: false };
     else if (s.fate === 'password') s.problem = { code: 'unreadable', message: 'This PDF has a password, so we can’t open it.', what_to_do: 'Save it without the password, and bring it in again.', can_retry: false };
-    else { s.questions = make(); if (s.fate === 'missing') lose(s); s.problem = null; }
+    else { s.questions = make(); if (s.fate === 'missing') lose(s); if (s.fate === 'order') doubt(s); s.problem = null; }
     notify(s.owner, { kind: 'homework', title: s.problem ? `Couldn’t read ${s.title}` : `Ready to check: ${s.title}`, body: s.problem ? s.problem.message : `${s.questions.filter((q) => stateOf(q) === 'to_check').length} questions wait for a look.`, link: `/homework?set=${s.id}` });
+  }
+  /** Lists: one that may need its order, one in growing order, one by names. */
+  function doubt(s) {
+    Object.assign(s.questions[4], { why: [{ code: 'list_order', text: 'Do the values count in any order, or in this one?' }], checked: false, order: 'ordered' });
+    Object.assign(s.questions[1], { stem: 'Write \\(5; 2; 9\\) from the smallest to the largest.', accepted: ['2; 5; 9'], answer_kind: 'list', order: 'ordered' });
+    Object.assign(s.questions[9], { stem: 'Solve: \\(x + y = 5\\) and \\(y - x = 1\\).', accepted: ['x = 2; y = 3'], answer_kind: 'list' });
   }
   /** Question 9 of the PDF couldn't be read: its place is there, to copy it in or leave it out. The ones after it keep their printed numbers in 3a and 3b. */
   function lose(s) {
@@ -110,7 +121,7 @@ module.exports = function homeworkSets(ctx) {
     return { id: s.id, title: s.title, subject: s.subject, state: s.reading ? 'reading' : s.problem ? 'failed' : to_check || !kept.length ? 'check' : 'ready', questions: kept.length, to_check, left_out: s.questions.length - kept.length, pictures: s.questions.flatMap((q) => q.figures).length, note: s.note ?? null,
       progress: s.reading ? { step: step[0], percent: Math.min(99, Math.round(at * 100)), text: step[1] } : null, problem: s.problem, created_at: iso(s.created), updated_at: iso(s.updated), archived: s.archived, given: givenOf(s), file: { name: s.file, pages: s.reading && Date.now() - s.reading < 2e3 ? null : s.pages } };
   }
-  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : /month/i.test(file) ? 'month' : /password/i.test(file) ? 'password' : /missing/i.test(file) ? 'missing' : null }; sets.set(s.id, s); return s; };
+  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : /month/i.test(file) ? 'month' : /password/i.test(file) ? 'password' : /missing/i.test(file) ? 'missing' : /order/i.test(file) ? 'order' : /unclear/i.test(file) ? 'unclear' : null }; sets.set(s.id, s); return s; };
   const store = (s) => addQuestions(s.questions.map((q) => ({ ...q, subject: s.subject, own: true, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind })), imagesOf(s.questions));
 
   // --- Groups ------------------------------------------------------------------
@@ -220,6 +231,7 @@ module.exports = function homeworkSets(ctx) {
     const fields = (q, b) => {
       for (const k of ['type', 'stem', 'choices', 'correct', 'accepted', 'explanation', 'difficulty']) if (k in b) q[k] = b[k];
       if (q.type === 'mcq') { q.answer_kind = 'choice'; q.choices ??= { A: '', B: '', C: '', D: '' }; } else { q.choices = null; q.correct = null; const a = q.accepted?.[0] ?? ''; q.answer_kind = /^-?[\d.,/]+$/.test(a) ? 'number' : a.includes(';') ? 'list' : a.includes('=') ? 'equation' : /[\^()+*]|\d[a-z]/.test(a) ? 'expression' : a ? 'text' : 'number'; }
+      if ('list_order' in b) q.order = b.list_order;
       if ('passage' in b) q.passage = b.passage || null;
       if ('left_out' in b) q.left = b.left_out;
       if (b.figures) { for (const f of q.figures) if (!b.figures.some((x) => x.key === f.key)) q.stem = q.stem.replace(new RegExp(`\\n*!\\[[^\\]]*\\]\\(r2:${f.key.replace(/[.]/g, '\\.')}\\)`), ''); q.figures = b.figures; for (const f of b.figures) q.stem = q.stem.replace(new RegExp(`!\\[[^\\]]*\\]\\(r2:${f.key.replace(/[.]/g, '\\.')}\\)`), `![${f.alt}](r2:${f.key})`); }
@@ -238,7 +250,7 @@ module.exports = function homeworkSets(ctx) {
       const marked = before !== answerOf(q) ? again() : 0;
       return send(200, { left: wait.length, done: s.questions.filter((x) => x.checked).length, state: setOut(s).state, question: next && qOut(next), images: { ...imagesOf([q]), ...(next ? imagesOf([next]) : {}) }, checked: qOut(q), marked_again: marked });
     }
-    if (!m[2] && req.method === 'PATCH') { fields(q, body); return send(200, changed(q, before !== answerOf(q) ? again() : 0)); }
+    if (!m[2] && req.method === 'PATCH') { fields(q, body); return send(200, changed(q, before !== answerOf(q) || 'list_order' in body ? again() : 0)); }
     if (m[2]) {
       const key = (m[2] === 'figures' ? query.get('key') : body.key) || `own/${uid++}.png`;
       if (m[2] === 'figures') { if (raw.length > 900 * 1024) return no(422, 'invalid_homework', 'The picture is larger than 900 KB.'); pictures.set(key, { url: `data:${req.headers['content-type']};base64,${raw.toString('base64')}`, width: 640, height: 400 }); }

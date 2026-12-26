@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import type { Images, SetQuestion } from '@/api/homeworkSets';
 import { useRichImages } from '@/components/assignments/QuestionView';
 import { RichContent } from '@/components/practice/RichContent';
+import { Segmented } from '@/components/ui';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -76,6 +77,30 @@ export function Counts({ counts }: { counts: NonNullable<SetQuestion['counts']> 
         ))}
       </p>
       {counts.note && <p className="t-footnote mt-1.5 text-ink-2">{counts.note}</p>}
+    </div>
+  );
+}
+
+export type ListOrder = 'any' | 'ordered';
+
+/** An answer of several values: whether they are right in any order, with one press to change it. Named ones (x = 2; y = 3) go by their names. */
+export function OrderSwitch({ order, busy, onChange }: { order: NonNullable<SetQuestion['list_order']>; busy: boolean; /** Without it, only said. */ onChange?: (to: ListOrder) => void }) {
+  if (order === 'named') return <p className="t-footnote mt-2.5 text-ink-2">Each value goes by its name.</p>;
+  if (!onChange) return <p className="t-footnote mt-2.5 text-ink-2">{order === 'any' ? 'The values count in any order.' : 'The values count only in this order.'}</p>;
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span className="t-footnote text-ink-2">The values count</span>
+      <span className={busy ? 'pointer-events-none opacity-60' : ''}>
+        <Segmented<ListOrder>
+          label="The order of the values"
+          value={order}
+          onChange={onChange}
+          options={[
+            { value: 'any', label: 'In any order' },
+            { value: 'ordered', label: 'Only in this order' },
+          ]}
+        />
+      </span>
     </div>
   );
 }

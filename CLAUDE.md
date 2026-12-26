@@ -328,14 +328,16 @@ homework; said without blame), the drop zone, the saved sets.
 those to check first, all by keyboard (the keys are listed behind `?`); the
 editor (`QuestionEditor`) saves each field when it is left; a picture is cut
 out by drawing a box on the page (`PdfPane`). A typed answer says how it
-will be marked (`Counts`, from the API); a question nobody could read has its
+will be marked (`Counts`, from the API) and, for a list, whether its order
+counts (`OrderSwitch`: one press saves `list_order`); a question nobody could read has its
 place with no text, to copy in or leave out. `GiveHomework` proposes the next
 lesson as the deadline and sends one `key` per opening, so nothing is given
 twice. Students answer an `answer_kind` of expression, list, equation or text
 in the courses' field (`components/practice/TypedAnswer`, loaded only then).
 The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
-file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question;
-`MOCK_SETS=on|off|limit|month|month-end|old`).
+file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question, `order` asks
+about a list;
+`MOCK_SETS=on|off|limit|month|month-end|no-order|old`).
 
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same

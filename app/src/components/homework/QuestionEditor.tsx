@@ -6,7 +6,7 @@ import { usePatchQuestion, useQuestionPicture, type Images, type QuestionPatch, 
 import { Segmented } from '@/components/ui';
 import { smallPicture } from '@/lib/homework/picture';
 
-import { Counts, QuestionBody } from './QuestionBody';
+import { Counts, OrderSwitch, QuestionBody, type ListOrder } from './QuestionBody';
 
 // A question's text, choices, answer and pictures. Each field saves itself
 // when it is left; the question as students see it stands above and follows
@@ -48,6 +48,8 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
     if (text === now[part].trim() || (part === 'stem' && !text)) return;
     send({ [part]: text });
   };
+  // How it is marked is known of the saved answer only.
+  const saved = d.type === 'grid_in' && q.type === 'grid_in' && same(forms(d.accepted), q.accepted ?? []);
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-card border border-line bg-surface p-4">
@@ -55,7 +57,7 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
         <QuestionBody passage={d.passage} stem={d.stem} choices={d.type === 'mcq' ? choicesOf(d) : null} correct={d.type === 'mcq' ? d.correct : null} answer={d.type === 'grid_in' ? (forms(d.accepted)[0] ?? null) : null} images={images} />
       </div>
       {givenTimes > 0 && <p className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">This set was given before. A corrected answer marks the finished homework again.</p>}
-      <Fields d={d} onChange={setD} onLeave={leave} hasPassage={!!q.passage} counts={d.type === 'grid_in' && q.counts && same(forms(d.accepted), q.accepted ?? []) ? q.counts : null} />
+      <Fields d={d} onChange={setD} onLeave={leave} hasPassage={!!q.passage} counts={saved ? q.counts : null} order={saved ? q.list_order : null} busy={patch.isPending} onOrder={(list_order) => list_order !== q.list_order && send({ list_order })} />
       <Pictures setId={setId} q={q} images={images} onCrop={onCrop} />
       <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-paper px-4 py-3 md:-mx-5 md:px-5">
         <p className="t-footnote min-w-0 flex-1 text-ink-2" role="status">
@@ -72,7 +74,7 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
 const AREA = 'w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 focus:border-accent';
 
 /** The fields themselves, for a question there is and for a new one. */
-export function Fields({ d, onChange, onLeave, hasPassage, counts }: { d: Draft; onChange: (d: Draft) => void; onLeave?: (part: 'passage' | 'stem' | 'explanation' | 'answer', next?: Draft) => void; hasPassage: boolean; /** How the saved answer is marked. */ counts?: SetQuestion['counts'] }) {
+export function Fields({ d, onChange, onLeave, hasPassage, counts, order, busy = false, onOrder }: { d: Draft; onChange: (d: Draft) => void; onLeave?: (part: 'passage' | 'stem' | 'explanation' | 'answer', next?: Draft) => void; hasPassage: boolean; /** How the saved answer is marked. */ counts?: SetQuestion['counts']; /** Of a saved list. */ order?: SetQuestion['list_order']; busy?: boolean; onOrder?: (to: ListOrder) => void }) {
   const [passage, setPassage] = useState(hasPassage);
   const last = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const focus = (e: { currentTarget: HTMLTextAreaElement | HTMLInputElement }) => {
@@ -145,6 +147,7 @@ export function Fields({ d, onChange, onLeave, hasPassage, counts }: { d: Draft;
               <span className="t-caption mt-1 block font-medium text-ink-3">Every form that counts as right, one on a line. The first is shown as the answer.</span>
             </label>
             {counts && <Counts counts={counts} />}
+            {order && <OrderSwitch order={order} busy={busy} onChange={onOrder} />}
           </>
         )}
       </fieldset>
