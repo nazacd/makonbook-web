@@ -1,5 +1,5 @@
 import { BookOpenCheck, CalendarClock, ClipboardCheck, Search, SearchX, Signpost, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 
 import { KIND, useMyAssignments, useStartAssignment, type AssignmentKind } from '@/api/assignments';
@@ -16,6 +16,8 @@ import { useTitle } from '@/lib/title';
 // what the student's teachers set, as cards under New / In progress / Passed,
 // with a search. Homework and level checks open the assessment runner; an
 // exam opens its mock test with the sections chosen.
+
+const TeacherHomework = lazy(() => import('@/screens/teacher/Homework').then((m) => ({ default: m.TeacherHomework })));
 
 export const KIND_ICON: Record<AssignmentKind, LucideIcon> = { homework: BookOpenCheck, level_check: ClipboardCheck, exam: CalendarClock };
 
@@ -34,7 +36,8 @@ export function StudentAssignments({ kind }: { kind: AssignmentKind }) {
   const start = useStartAssignment();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Tab | null>(null);
-  if (me?.kind === 'teacher') return <Navigate to="/assignments" replace />;
+  // A teacher's own: giving homework. The other two are among the assignments.
+  if (me?.kind === 'teacher') return kind === 'homework' ? <TeacherHomework /> : <Navigate to="/assignments" replace />;
 
   const mine = (list.data ?? []).filter((a) => a.kind === kind);
   const q = query.trim().toLowerCase();

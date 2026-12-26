@@ -314,6 +314,29 @@ checks of `mock/homework.cjs`, `=first` their first version; the last three also
 /v1/mock/switch`); never commit lesson
 content.
 
+Teachers' own homework (`api/homeworkSets.ts`; `/homework` for a teacher, `/homework/sets/:id`
+full screen; hidden on a 404 and for a teacher without groups; a teacher who
+said no to the AI can't import, nor anybody while the office hasn't switched
+importing on; the rest works): a PDF is read by an AI
+into a set of questions, the teacher checks them, and gives the set to groups
+as ordinary homework, again and again. `lib/homework/upload.ts` sends the
+file in small parts from any page and waits out a lost connection.
+`screens/teacher/Homework`: the groups, those with no homework since their
+last lesson first ("Given on paper" and "No homework this time" beside Give
+homework; said without blame), the drop zone, the saved sets.
+`screens/teacher/HomeworkSet`: the PDF's pages beside one question at a time,
+those to check first, all by keyboard (the keys are listed behind `?`); the
+editor (`QuestionEditor`) saves each field when it is left; a picture is cut
+out by drawing a box on the page (`PdfPane`). A typed answer says how it
+will be marked (`Counts`, from the API); a question nobody could read has its
+place with no text, to copy in or leave out. `GiveHomework` proposes the next
+lesson as the deadline and sends one `key` per opening, so nothing is given
+twice. Students answer an `answer_kind` of expression, list, equation or text
+in the courses' field (`components/practice/TypedAnswer`, loaded only then).
+The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
+file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question;
+`MOCK_SETS=on|off|limit|month|month-end|old`).
+
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same
 questions; the first finished work is the result (later tries are practice),

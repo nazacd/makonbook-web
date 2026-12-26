@@ -6,6 +6,7 @@ import { drawQuestions, useCreateAssignment, useTeacherCurriculum, useTeacherTax
 import { ApiError } from '@/api/client';
 import { describeError } from '@/api/errors';
 import { OLD_FOUNDATION_ID, useFoundationMap } from '@/api/foundation';
+import { useHomeworkHome } from '@/api/homeworkSets';
 import { useMe } from '@/api/queries';
 import type { Group } from '@/api/types';
 import { fromLocalInput, KIND_COLOR, toLocalInput } from '@/components/assignments/format';
@@ -61,6 +62,7 @@ export function NewAssignment() {
   const [params] = useSearchParams();
   const groups = useMe().data?.groups ?? [];
   const curriculum = useTeacherCurriculum();
+  const ownSets = !!useHomeworkHome().data;
   // While the new Foundation course is on, the old Foundation roadmap's lessons aren't offered (spec 41.5).
   const foundationOn = useFoundationMap().isSuccess;
   const catalog = useCatalog();
@@ -244,6 +246,14 @@ export function NewAssignment() {
                 { value: 'custom', label: 'Pick skills' },
               ]}
             />
+          )}
+          {kind === 'homework' && ownSets && (
+            <p className="t-footnote text-ink-2">
+              Have your own exercises?{' '}
+              <Link to={`/homework${groupId ? `?group=${groupId}` : ''}`} className="font-semibold text-accent hover:underline">
+                Give a saved set or bring in a PDF
+              </Link>
+            </p>
           )}
           {fromLesson && foundationOn && groupCourse === OLD_FOUNDATION_ID && group && (
             <p className="t-subhead rounded-control bg-accent-tint px-3.5 py-3 text-ink">

@@ -43,7 +43,7 @@ module.exports = function assignments(ctx) {
     answerLog.set('demo.student', log);
     savedQ.set('demo.student', [bank.math[2].id, bank.english[1].id]);
   }
-  const full = (q, position) => ({ id: q.id, position, type: q.type, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, correct: q.correct, accepted: q.accepted, explanation: q.explanation, domain: q.domain, skill: q.skill, difficulty: q.difficulty });
+  const full = (q, position) => ({ id: q.id, position, type: q.type, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, correct: q.correct, accepted: q.accepted, explanation: q.explanation, domain: q.domain, skill: q.skill, difficulty: q.difficulty, ...(q.own ? { own: true, answer_kind: q.answer_kind } : {}) });
   ctx.bank = bank; ctx.full = full; // for competitions.cjs
   const right = (q, given) => given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).includes(String(given).trim()));
 
@@ -234,6 +234,9 @@ module.exports = function assignments(ctx) {
     assessments.set(x.id, x); return x;
   }
 
+  // Teachers' own sets (mock/homework-sets.cjs): their questions are known here, never in the bank.
+  ctx.ownImages = {};
+  Object.assign(ctx, { assignments: list, createAssignment: create, addQuestions: (qs, images) => { for (const q of qs) byId.set(q.id, q); Object.assign(ctx.ownImages, images); } });
   ctx.notify = notify; // for the other mocks' notifications (mock/support.cjs)
 
   return function handle(req, res, url, body, me) {
