@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useStartAssignment } from '@/api/assignments';
 import { ApiError } from '@/api/client';
-import type { OwnQuestion } from '@/api/coming';
 import { isTimeUp, useCompetitionBoard } from '@/api/competitions';
 import { describeError } from '@/api/errors';
 import { checkQuestion, PRACTICE_STATS_KEY, PracticeOpenError, useSavedQuestions, useSaveQuestion, useStartPractice, type Checked } from '@/api/practiceSets';
@@ -46,7 +45,7 @@ import { useTitle } from '@/lib/title';
 const LETTERS = ['A', 'B', 'C', 'D'];
 // Only a teacher's own questions take letters in a typed answer, and the field brings the courses' maths.
 const TypedAnswer = lazy(() => import('@/components/practice/TypedAnswer').then((m) => ({ default: m.TypedAnswer })));
-const lettersIn = (q: AssessmentQuestion & OwnQuestion) => !!q.answer_kind && !['choice', 'number'].includes(q.answer_kind);
+const lettersIn = (q: AssessmentQuestion) => !!q.answer_kind && !['choice', 'number'].includes(q.answer_kind);
 
 /** Where leaving goes: the assignment's tab, or the roadmap lesson. */
 const ASSIGNMENT_TAB = { homework: '/homework', level_check: '/level-checks', exam: '/exams' } as const;
@@ -407,7 +406,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
         </button>
         <span className="ml-auto flex items-center gap-0.5">
           {q.difficulty && <span className="t-micro mr-1.5 hidden text-ink-3 sm:inline">{q.difficulty}</span>}
-          {a.kind === 'practice' && !(q as OwnQuestion).own && <SaveButton id={q.id} />}
+          {a.kind === 'practice' && !q.own && <SaveButton id={q.id} />}
           {q.type === 'mcq' && !review && (
             <button type="button" onClick={() => setCrossOut((v) => !v)} aria-pressed={crossOut} aria-label="Cross out answer choices" title="Cross out answer choices" className={`flex size-8 items-center justify-center rounded-full ${crossOut ? 'bg-ink text-surface' : 'text-ink-2 hover:bg-paper hover:text-ink'}`}>
               <Strikethrough size={16} strokeWidth={2.2} aria-hidden="true" />
@@ -440,7 +439,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
           <p className="t-micro mb-2 text-ink-3">Your answer</p>
           {lettersIn(q) ? (
             <Suspense fallback={<Skeleton height={48} radius={12} />}>
-              <TypedAnswer key={q.id} kind={(q as OwnQuestion).answer_kind!} value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
+              <TypedAnswer key={q.id} kind={q.answer_kind!} value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
             </Suspense>
           ) : (
             <GridInInput value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
@@ -589,7 +588,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                 <MenuItem icon={ScrollText} label="Directions" className="md:hidden" onClick={() => (setShowMore(false), setShowDirections(true))} />
                 {math && <MenuItem icon={BookOpen} label="Reference" className="sm:hidden" onClick={() => (setShowMore(false), setShowReference(true))} />}
                 <MenuItem icon={LayoutGrid} label="All questions" onClick={() => (setShowMore(false), setShowNav(true))} />
-                {!(q as OwnQuestion).own && <MenuItem icon={Flag} label="Report an issue" onClick={() => (setShowMore(false), setReporting(true))} />}
+                {!q.own && <MenuItem icon={Flag} label="Report an issue" onClick={() => (setShowMore(false), setReporting(true))} />}
                 <MenuItem icon={ListChecks} label={ownPace ? 'Finish the set' : 'Finish and check'} onClick={askFinish} />
               </MoreMenu>
             )}
@@ -924,7 +923,7 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
             </div>
           )}
           <MakoRow target={{ questionId: q.id, assessmentId: assessment, letters: q.type === 'mcq' && q.choices ? LETTERS.filter((l) => q.choices![l] != null) : [] }} remix={!q.figures?.length} />
-          {!(q as OwnQuestion).own && (
+          {!q.own && (
             <button type="button" onClick={() => setReporting(true)} className="t-footnote mt-3 flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
               <Flag size={14} aria-hidden="true" /> Report an issue with this question
             </button>

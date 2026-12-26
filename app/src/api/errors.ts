@@ -115,14 +115,15 @@ export function describeError(error: unknown): string {
     case 'marker_unavailable':
       return 'Checking is not available right now. Try again in a minute.';
     // A teacher's own homework: the API's words say what is wrong with the file, the question or the choice.
+    // This month's limit: over, or only this file is too long for what is left.
     case 'invalid_homework':
+    case 'import_month_limit':
       return error.message;
     case 'set_state':
       return 'This PDF is still being read. Try again when it is done.';
     case 'import_off':
       return 'Reading PDFs is switched off for now.';
     case 'import_day_limit':
-    case 'import_month_limit':
       return 'No more PDFs can be read for now. Your saved sets still work.';
     case 'lesson_locked':
       return 'This isn’t open yet. Your teacher opens it for your class, or finish the lesson before.';

@@ -2,8 +2,11 @@
 // check, saved sets are given to groups, and the page says which groups have
 // no homework. Nothing is really read: any PDF becomes the same made-up
 // questions in about ten seconds, `notes` in the file's name fails kindly,
-// `broken` fails and can be retried. The rules and the shapes are the API's.
-// MOCK_SETS=old answers 404, as the API from before it does.
+// `broken` fails and can be retried, `month` stops for the month's money.
+// The rules and the shapes are the API's. MOCK_SETS=old answers 404, as the
+// API from before it does; off: the office hasn't switched importing on;
+// limit, month: today's or this month's used up; month-end: too little is
+// left for the file, said once it is all there.
 
 const DAY = 86400e3;
 const TZ = 5 * 3600e3;
@@ -11,6 +14,7 @@ const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const iso = (t) => new Date(t).toISOString();
 const PART = 262144;
 const READ_MS = 10e3;
+const WHY_OFF = { limit: 'day_limit', off: 'off', month: 'month_limit' };
 const STEPS = [['parts', 'Looking at the pages'], ['questions', 'Reading the questions'], ['pictures', 'Cutting out the pictures'], ['solving', 'Solving each question']];
 
 const svg = (w, h, inner) => ({ url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="100%" height="100%" fill="#fff"/>${inner}</svg>`)}`, width: w, height: h });
@@ -72,6 +76,7 @@ module.exports = function homeworkSets(ctx) {
     if (Date.now() - s.reading < READ_MS) return;
     s.reading = null; s.updated = Date.now();
     if (s.fate === 'notes') s.problem = { code: 'no_questions', message: 'We found no questions in this PDF. It looks like notes.', what_to_do: 'Choose a PDF with numbered exercises.', can_retry: false };
+    else if (s.fate === 'month' && !s.retried) s.problem = { code: 'month_limit', message: 'The reading stopped: the school has used what it set aside for this month.', what_to_do: 'Try again next month: it goes on from where it stopped.', can_retry: true };
     else if (s.fate === 'broken' && !s.retried) s.problem = { code: 'stopped', message: 'The reading stopped half way.', what_to_do: 'Try again: it goes on from where it stopped.', can_retry: true };
     else { s.questions = make(); s.problem = null; }
     notify(s.owner, { kind: 'homework', title: s.problem ? `Couldn’t read ${s.title}` : `Ready to check: ${s.title}`, body: s.problem ? s.problem.message : `${s.questions.filter((q) => stateOf(q) === 'to_check').length} questions wait for a look.`, link: `/homework?set=${s.id}` });
@@ -90,7 +95,7 @@ module.exports = function homeworkSets(ctx) {
     return { id: s.id, title: s.title, subject: s.subject, state: s.reading ? 'reading' : s.problem ? 'failed' : to_check || !kept.length ? 'check' : 'ready', questions: kept.length, to_check, left_out: s.questions.length - kept.length, pictures: s.questions.flatMap((q) => q.figures).length, note: s.uploaded && s.questions.length === 12 ? 'We read 12 questions; the PDF seems to have 13. Look through the pages, and add what is missing.' : null,
       progress: s.reading ? { step: step[0], percent: Math.min(99, Math.round(at * 100)), text: step[1] } : null, problem: s.problem, created_at: iso(s.created), updated_at: iso(s.updated), archived: s.archived, given: givenOf(s), file: { name: s.file, pages: s.pages } };
   }
-  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : null }; sets.set(s.id, s); return s; };
+  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : /month/i.test(file) ? 'month' : null }; sets.set(s.id, s); return s; };
   const store = (s) => addQuestions(s.questions.map((q) => ({ ...q, subject: s.subject, own: true, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind })), imagesOf(s.questions));
 
   // --- Groups ------------------------------------------------------------------
@@ -131,12 +136,16 @@ module.exports = function homeworkSets(ctx) {
     const mine = [...sets.values()].filter((s) => s.owner === me.login); mine.forEach(settle);
     const path = url.slice(B.length); let m;
     if (path === '' && req.method === 'GET') {
-      const want = Number(query.get('group_id')) || 0; const left = 5 - mine.filter((s) => s.created > Date.now() - 86400e3 && s.uploaded).length; const off = me.ai_permission?.allowed === false ? 'ai_not_allowed' : process.env.MOCK_SETS === 'limit' ? 'day_limit' : left <= 0 ? 'day_limit' : null;
+      const want = Number(query.get('group_id')) || 0; const left = 5 - mine.filter((s) => s.created > Date.now() - 86400e3 && s.uploaded).length; const off = me.ai_permission?.allowed === false ? 'ai_not_allowed' : WHY_OFF[process.env.MOCK_SETS] ? WHY_OFF[process.env.MOCK_SETS] : left <= 0 ? 'day_limit' : null;
       const groups = groupsOf(me).map((g) => groupOut(g, query.get('set_id'))).sort((a, b) => (b.id === want) - (a.id === want) || b.needs - a.needs || a.name.localeCompare(b.name));
       return send(200, { import: { on: !off, why_off: off, max_bytes: 20971520, max_pages: 40, per_day: 5, left_today: off ? 0 : left }, groups, sets: mine.filter((s) => !s.archived).map(setOut).sort((a, b) => (b.state === 'ready') - (a.state === 'ready') || b.updated_at.localeCompare(a.updated_at)).slice(0, 5) });
     }
     // Someone who said no to the AI: nothing is stored or read (the saved sets work).
     if (me.ai_permission?.allowed === false && req.method !== 'GET' && (path.startsWith('/uploads') || path.endsWith('/retry'))) return no(403, 'ai_not_allowed', 'You chose not to let the AI read what you write.');
+    // Importing switched off by the office, and the month's money used up. "month-end": only too little is left for this file, which shows at "finish".
+    if (process.env.MOCK_SETS === 'off' && req.method !== 'GET' && (path === '/uploads' || path.endsWith('/retry'))) return no(409, 'import_off', 'Reading PDFs is switched off.');
+    if (process.env.MOCK_SETS === 'month' && req.method !== 'GET' && (path === '/uploads' || path.endsWith('/retry'))) return no(429, 'import_month_limit', 'The school has used what it set aside for reading PDFs this month. Saved sets can still be given.');
+    if (process.env.MOCK_SETS === 'month-end' && path.endsWith('/finish')) return no(429, 'import_month_limit', 'Little is left of what the school set aside for reading PDFs this month, and this file would go over it. Try a shorter one.');
     // The upload
     if (path === '/uploads' && req.method === 'POST') {
       if (body.size > 20971520) return no(422, 'invalid_homework', 'The PDF is larger than 20 MB.');
@@ -147,7 +156,7 @@ module.exports = function homeworkSets(ctx) {
     }
     if ((m = /^\/uploads\/([^/]+)\/(parts\/(\d+)|finish)$/.exec(path))) {
       const u = uploads.get(`${me.login}:${m[1]}`); if (!u) return no(404, 'not_found', 'no such upload');
-      if (m[3] != null) { const n = Number(m[3]); const want = n === u.parts - 1 ? u.size - n * PART : PART; if (n >= u.parts || raw.length !== want) return no(422, 'invalid_homework', 'a part of another size'); u.have.set(n, raw); return send(200, { have: [...u.have.keys()], parts: u.parts }); }
+      if (m[3] != null) { const n = Number(m[3]); const want = n === u.parts - 1 ? u.size - n * PART : PART; if (n >= u.parts || raw.length !== want) return no(422, 'invalid_homework', 'a part of another size'); u.have.set(n, raw); return send(200, { key: m[1], part_size: PART, have: [...u.have.keys()], parts: u.parts, set: null }); }
       if (u.set) return send(200, setOut(u.set));
       const missing = Array.from({ length: u.parts }, (_, i) => i).filter((i) => !u.have.has(i)); if (missing.length) return fail(409, 'parts_missing', 'some parts are missing', { missing });
       if (u.have.get(0).subarray(0, 4).toString() !== '%PDF') return no(422, 'invalid_homework', 'This file isn’t a PDF, or it is damaged.');
@@ -155,7 +164,7 @@ module.exports = function homeworkSets(ctx) {
       u.set = newSet(me.login, (u.title || '').trim() || u.name.replace(/\.pdf$/i, ''), u.subject, u.name, u.size); u.set.uploaded = true; return send(201, setOut(u.set));
     }
     if (path === '/sets' && req.method === 'GET') {
-      const q = (query.get('q') || '').toLowerCase(); const arch = query.get('archived') === 'true'; const list = mine.filter((s) => s.archived === arch && s.title.toLowerCase().includes(q)).sort((a, b) => b.created - a.created);
+      const q = (query.get('q') || '').toLowerCase(); const arch = query.get('archived') === 'true'; const list = mine.filter((s) => s.archived === arch && s.title.toLowerCase().includes(q)).map((s) => [s, Math.max(s.created, Date.parse(givenOf(s).last_at) || 0)]).sort((a, b) => b[1] - a[1]).map(([s]) => s);
       const off = Number(query.get('offset')) || 0; return send(200, { sets: list.slice(off, off + (Number(query.get('limit')) || 20)).map(setOut), total: list.length });
     }
     if (path === '/give' && req.method === 'POST') {

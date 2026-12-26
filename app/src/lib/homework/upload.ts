@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { ApiError, sameSession } from '@/api/client';
-import type { HomeworkSet } from '@/api/coming';
-import { finishUpload, sendPart, startUpload } from '@/api/homeworkSets';
+import { finishUpload, sendPart, startUpload, type HomeworkSet } from '@/api/homeworkSets';
 
 // A teacher's PDF on its way: sent in small parts, up to three at a time,
 // each safe to send again. A lost connection only makes it wait; it goes on

@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { KIND, useAssignment, useAssignmentResults, useDeleteAssignment, useStudentWork, useUpdateAssignment, type AssignmentDetail as Detail, type AssignmentResults, type QuestionStats, type StudentResult } from '@/api/assignments';
 import { ApiError } from '@/api/client';
-import type { FromSet } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import { Avatar } from '@/components/Avatar';
 import { dueLong, dueRelative, fromLocalInput, KIND_COLOR, toLocalInput } from '@/components/assignments/format';
@@ -78,10 +77,10 @@ export function AssignmentDetail() {
               {KIND[d.kind].label} for <Link to={`/groups/${d.group_id}`} className="font-semibold text-accent hover:underline">{teacherTitle(parseClassName(d.group_name))}</Link>
               {d.status === 'scheduled' && <>, opens {dueLong(d.opens_at)} ({dueRelative(d.opens_at, now)})</>}, due {dueLong((a ?? d).due_at)} ({dueRelative((a ?? d).due_at, now)})
             </p>
-            {(d as FromSet).set_id && (
+            {d.set_id && (
               <p className="t-footnote mt-0.5 text-ink-3">
                 From{' '}
-                <Link to={`/homework/sets/${(d as FromSet).set_id}`} className="font-semibold text-accent hover:underline">
+                <Link to={`/homework/sets/${d.set_id}`} className="font-semibold text-accent hover:underline">
                   your saved set
                 </Link>
                 : correct a question there and the results follow

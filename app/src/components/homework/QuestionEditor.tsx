@@ -1,9 +1,8 @@
 import { Bold, Check, Crop as CropIcon, ImagePlus, Italic, Trash2, Underline, Upload } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 
-import type { Images, QuestionPatch, SetChanged, SetQuestion } from '@/api/coming';
 import { describeError } from '@/api/errors';
-import { usePatchQuestion, useQuestionPicture } from '@/api/homeworkSets';
+import { usePatchQuestion, useQuestionPicture, type Images, type QuestionPatch, type SetChanged, type SetQuestion } from '@/api/homeworkSets';
 import { Segmented } from '@/components/ui';
 import { smallPicture } from '@/lib/homework/picture';
 
@@ -28,7 +27,7 @@ export function answerGap(d: Draft): string | null {
   if (Object.keys(c).length < 2) return 'Write at least two choices.';
   return d.correct && c[d.correct] ? null : 'Mark the right choice.';
 }
-export const answerPatch = (d: Draft): QuestionPatch => (d.type === 'mcq' ? { type: 'mcq', choices: choicesOf(d), correct: d.correct } : { type: 'grid_in', accepted: forms(d.accepted) });
+export const answerPatch = (d: Draft): QuestionPatch => (d.type === 'mcq' ? { type: 'mcq', choices: choicesOf(d), ...(d.correct ? { correct: d.correct } : {}) } : { type: 'grid_in', accepted: forms(d.accepted) });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

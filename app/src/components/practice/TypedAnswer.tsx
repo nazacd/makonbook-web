@@ -1,4 +1,4 @@
-import type { AnswerKind } from '@/api/coming';
+import type { Schemas } from '@/api/client';
 import type { InputKind } from '@/api/foundation';
 import { AnswerInput } from '@/components/lesson/AnswerInput';
 
@@ -7,10 +7,10 @@ import { AnswerInput } from '@/components/lesson/AnswerInput';
 // and how the server reads what is typed. (Loaded only for such a question:
 // it brings the courses' maths with it.)
 
-const KIND: Partial<Record<AnswerKind, InputKind>> = { expression: 'expression', list: 'solutions', equation: 'line' };
+const KIND: Partial<Record<Schemas['AnswerKind'], InputKind>> = { expression: 'expression', list: 'solutions', equation: 'line' };
 const MOST = 100;
 
-export function TypedAnswer({ kind, value, onChange, disabled = false }: { kind: AnswerKind; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+export function TypedAnswer({ kind, value, onChange, disabled = false }: { kind: Schemas['AnswerKind']; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   const maths = KIND[kind];
   if (!maths)
     return (

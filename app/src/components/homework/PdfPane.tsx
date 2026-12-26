@@ -1,9 +1,8 @@
 import { ChevronLeft, ChevronRight, ExternalLink, Minus, Plus, X } from 'lucide-react';
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
-import type { Crop, SetQuestion } from '@/api/coming';
 import { describeError } from '@/api/errors';
-import { setFile, useSetPage } from '@/api/homeworkSets';
+import { setFile, useSetPage, type Crop, type SetQuestion } from '@/api/homeworkSets';
 import { ErrorState, Skeleton } from '@/components/States';
 import { Segmented } from '@/components/ui';
 

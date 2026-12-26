@@ -3,9 +3,8 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { ApiError } from '@/api/client';
-import type { GiveResult, HomeworkGroup, HomeworkSet } from '@/api/coming';
 import { describeError } from '@/api/errors';
-import { useGive, useHomeworkHome, useSetQuestions, useSets } from '@/api/homeworkSets';
+import { useGive, useHomeworkHome, useSetQuestions, useSets, type GiveResult, type HomeworkGroup, type HomeworkSet } from '@/api/homeworkSets';
 import { dueLong, fromLocalInput, toLocalInput } from '@/components/assignments/format';
 import { Notice } from '@/components/Notice';
 import { Skeleton } from '@/components/States';
@@ -33,7 +32,8 @@ export function GiveHomework({ what: given, group, onClose }: { what?: What; /**
 function ChooseSet({ group, onChoose, onClose }: { group?: number; onChoose: (w: What) => void; onClose: () => void }) {
   const [q, setQ] = useState('');
   const sets = useSets(q.trim(), false, 0);
-  const g = useHomeworkHome({ group }).data?.groups.find((x) => x.id === group);
+  const home = useHomeworkHome({ group }).data;
+  const g = home?.groups.find((x) => x.id === group);
   const last = g?.last_given;
   const row = 'flex w-full items-center gap-3 rounded-control border border-line px-3.5 py-3 text-left hover:bg-surface-2';
   return (
@@ -85,7 +85,7 @@ function ChooseSet({ group, onChoose, onClose }: { group?: number; onChoose: (w:
           ))
         )}
       </ul>
-      {sets.data?.sets.length === 0 && <p className="t-subhead py-4 text-center text-ink-2">{q ? `Nothing matches “${q.trim()}”.` : 'You have no saved sets yet. Bring in a PDF first.'}</p>}
+      {sets.data?.sets.length === 0 && <p className="t-subhead py-4 text-center text-ink-2">{q ? `Nothing matches “${q.trim()}”.` : `You have no saved sets yet.${home?.import.on ? ' Bring in a PDF first.' : ''}`}</p>}
       <Link to={`/assignments/new${group ? `?group=${group}` : ''}`} className="t-subhead mt-4 inline-block font-semibold text-accent hover:underline">
         From a lesson or the question bank instead
       </Link>

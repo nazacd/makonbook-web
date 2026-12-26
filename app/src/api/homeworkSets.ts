@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { ApiError } from './client';
-import { comingCall, type Crop, type GiveInput, type GiveResult, type HomeworkGroup, type HomeworkHome, type HomeworkSet, type Img, type QuestionPatch, type SetChanged, type SetCheck, type SetPreview, type SetQuestion, type SetQuestions, type UploadState } from './coming';
+import { api, ApiError, call, type Schemas } from './client';
 
 // Teachers' own homework (the API's `/v1/teacher/homework`): a PDF is read
 // into a set of questions, the teacher checks them, and gives the set to
@@ -9,7 +8,19 @@ import { comingCall, type Crop, type GiveInput, type GiveResult, type HomeworkGr
 // says which groups have no homework since their last lesson. An older API
 // answers 404 and a support teacher without groups 403: then none of it shows.
 
-const BASE = '/v1/teacher/homework';
+export type HomeworkHome = Schemas['HomeworkHome'];
+export type HomeworkGroup = Schemas['HomeworkGiveGroup'];
+/** A PDF's questions, kept for the teacher. `check`: some wait for a look; `ready`: can be given. */
+export type HomeworkSet = Schemas['HomeworkSet'];
+export type SetQuestion = Schemas['HomeworkQuestion'];
+export type Images = Schemas['ImageLinks'];
+export type SetQuestions = { set: HomeworkSet; questions: SetQuestion[]; images: Images };
+/** `marked_again`: finished work that changed with the answer. */
+export type SetChanged = Schemas['HomeworkQuestionChanged'];
+export type QuestionPatch = Schemas['HomeworkQuestionChange'];
+export type GiveResult = Schemas['HomeworkGiveResult'];
+export type Crop = { key: string | null; page: number; x0: number; y0: number; x1: number; y1: number };
+
 const key = ['homework-sets'] as const;
 const setKey = (id: string) => [...key, 'set', id] as const;
 
@@ -21,7 +32,7 @@ export function useHomeworkHome({ group, set, enabled = true }: { group?: number
     staleTime: 60_000,
     queryFn: async (): Promise<HomeworkHome | null> => {
       try {
-        return await comingCall<HomeworkHome>('GET', BASE, { params: { query: { ...(group ? { group_id: group } : {}), ...(set ? { set_id: set } : {}) } } });
+        return await call(api.GET('/v1/teacher/homework', { params: { query: { ...(group ? { group_id: group } : {}), ...(set ? { set_id: set } : {}) } } }));
       } catch (e) {
         if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
         throw e;
@@ -29,6 +40,9 @@ export function useHomeworkHome({ group, set, enabled = true }: { group?: number
     },
   });
 }
+
+/** Bytes as they are, not JSON. */
+const bytes = (b: unknown) => b as Blob;
 
 /** While a set is read the page asks again every few seconds. */
 const READING_MS = 5_000;
@@ -38,7 +52,7 @@ export function useSets(q: string, archived: boolean, page: number) {
     queryKey: [...key, 'list', q, archived, page],
     placeholderData: (prev) => prev,
     refetchInterval: (query) => (query.state.data?.sets.some((s) => s.state === 'reading') ? READING_MS : false),
-    queryFn: () => comingCall<{ sets: HomeworkSet[]; total: number }>('GET', `${BASE}/sets`, { params: { query: { ...(q ? { q } : {}), ...(archived ? { archived: 'true' } : {}), offset: page * SETS_PAGE, limit: SETS_PAGE } } }),
+    queryFn: () => call(api.GET('/v1/teacher/homework/sets', { params: { query: { ...(q ? { q } : {}), ...(archived ? { archived: true } : {}), offset: page * SETS_PAGE, limit: SETS_PAGE } } })),
   });
 }
 export const SETS_PAGE = 20;
@@ -47,7 +61,7 @@ export function useSet(id: string) {
   return useQuery({
     queryKey: setKey(id),
     refetchInterval: (query) => (query.state.data?.state === 'reading' ? READING_MS : false),
-    queryFn: () => comingCall<HomeworkSet>('GET', `${BASE}/sets/{id}`, { params: { path: { id } } }),
+    queryFn: () => call(api.GET('/v1/teacher/homework/sets/{id}', { params: { path: { id } } })),
   });
 }
 
@@ -57,7 +71,7 @@ export function useSetQuestions(id: string, enabled: boolean) {
     queryKey: [...setKey(id), 'questions'],
     enabled,
     staleTime: 60 * 60_000,
-    queryFn: () => comingCall<SetQuestions>('GET', `${BASE}/sets/{id}/questions`, { params: { path: { id } } }),
+    queryFn: () => call(api.GET('/v1/teacher/homework/sets/{id}/questions', { params: { path: { id } } })),
   });
 }
 
@@ -66,13 +80,13 @@ export function useSetPage(id: string, n: number, enabled = true) {
     queryKey: [...setKey(id), 'page', n],
     enabled: enabled && n > 0,
     staleTime: 60 * 60_000,
-    queryFn: () => comingCall<{ page: number; pages: number; image: Img | null }>('GET', `${BASE}/sets/{id}/pages/{n}`, { params: { path: { id, n } } }),
+    queryFn: () => call(api.GET('/v1/teacher/homework/sets/{id}/pages/{n}', { params: { path: { id, n } } })),
   });
 }
 
-export const setFile = (id: string) => comingCall<{ url: string }>('GET', `${BASE}/sets/{id}/file`, { params: { path: { id } } });
+export const setFile = (id: string) => call(api.GET('/v1/teacher/homework/sets/{id}/file', { params: { path: { id } } }));
 
-export const setPreview = (id: string) => comingCall<SetPreview>('GET', `${BASE}/sets/{id}/preview`, { params: { path: { id } } });
+export const setPreview = (id: string) => call(api.GET('/v1/teacher/homework/sets/{id}/preview', { params: { path: { id } } }));
 
 function putSet(qc: QueryClient, set: HomeworkSet) {
   qc.setQueryData(setKey(set.id), set);
@@ -83,7 +97,7 @@ function putSet(qc: QueryClient, set: HomeworkSet) {
 export function useChangeSet(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { title?: string; archived?: boolean }) => comingCall<HomeworkSet>('PATCH', `${BASE}/sets/{id}`, { params: { path: { id } }, body }),
+    mutationFn: (body: { title?: string; archived?: boolean }) => call(api.PATCH('/v1/teacher/homework/sets/{id}', { params: { path: { id } }, body })),
     onSuccess: (s) => putSet(qc, s),
   });
 }
@@ -91,7 +105,7 @@ export function useChangeSet(id: string) {
 export function useDeleteSet(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => comingCall<void>('DELETE', `${BASE}/sets/{id}`, { params: { path: { id } } }),
+    mutationFn: () => call(api.DELETE('/v1/teacher/homework/sets/{id}', { params: { path: { id } } })),
     onSuccess: () => {
       for (const k of ['list', 'home']) void qc.invalidateQueries({ queryKey: [...key, k] });
     },
@@ -101,7 +115,7 @@ export function useDeleteSet(id: string) {
 export function useRetrySet(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => comingCall<HomeworkSet>('POST', `${BASE}/sets/{id}/retry`, { params: { path: { id } } }),
+    mutationFn: () => call(api.POST('/v1/teacher/homework/sets/{id}/retry', { params: { path: { id } } })),
     onSuccess: (s) => putSet(qc, s),
   });
 }
@@ -128,7 +142,7 @@ export type CheckInput = { do: 'ok' | 'leave_out' | 'undo' } | { do: 'answer'; a
 export function useCheckQuestion(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ qid, ...body }: CheckInput & { qid: string }) => comingCall<SetCheck>('POST', `${BASE}/sets/{id}/questions/{qid}/check`, { params: { path: { id, qid } }, body }),
+    mutationFn: ({ qid, ...body }: CheckInput & { qid: string }) => call(api.POST('/v1/teacher/homework/sets/{id}/questions/{questionId}/check', { params: { path: { id, questionId: qid } }, body })),
     onSuccess: (r) => r.checked && putQuestion(qc, id, r.checked, r.images),
   });
 }
@@ -136,7 +150,7 @@ export function useCheckQuestion(id: string) {
 export function usePatchQuestion(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ qid, body }: { qid: string; body: QuestionPatch }) => comingCall<SetChanged>('PATCH', `${BASE}/sets/{id}/questions/{qid}`, { params: { path: { id, qid } }, body }),
+    mutationFn: ({ qid, body }: { qid: string; body: QuestionPatch }) => call(api.PATCH('/v1/teacher/homework/sets/{id}/questions/{questionId}', { params: { path: { id, questionId: qid } }, body })),
     onSuccess: (r) => putQuestion(qc, id, r.question, r.images, r.set),
   });
 }
@@ -144,7 +158,7 @@ export function usePatchQuestion(id: string) {
 export function useAddQuestion(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: QuestionPatch & { after: number }) => comingCall<SetChanged>('POST', `${BASE}/sets/{id}/questions`, { params: { path: { id } }, body }),
+    mutationFn: (body: QuestionPatch & { after: number }) => call(api.POST('/v1/teacher/homework/sets/{id}/questions', { params: { path: { id } }, body })),
     // The numbers after it move on.
     onSuccess: () => qc.invalidateQueries({ queryKey: setKey(id) }),
   });
@@ -156,8 +170,8 @@ export function useQuestionPicture(id: string) {
   return useMutation({
     mutationFn: ({ qid, ...how }: { qid: string } & ({ picture: Blob; key: string | null } | { crop: Crop })) =>
       'crop' in how
-        ? comingCall<SetChanged>('POST', `${BASE}/sets/{id}/questions/{qid}/figures/crop`, { params: { path: { id, qid } }, body: how.crop })
-        : comingCall<SetChanged>('PUT', `${BASE}/sets/{id}/questions/{qid}/figures`, { params: { path: { id, qid }, query: how.key ? { key: how.key } : {} }, body: how.picture, bodySerializer: (b) => b as Blob, headers: { 'Content-Type': how.picture.type } }),
+        ? call(api.POST('/v1/teacher/homework/sets/{id}/questions/{questionId}/figures/crop', { params: { path: { id, questionId: qid } }, body: how.crop }))
+        : call(api.PUT('/v1/teacher/homework/sets/{id}/questions/{questionId}/figures', { params: { path: { id, questionId: qid }, query: how.key ? { key: how.key } : {} }, body: how.picture as unknown as string, bodySerializer: bytes, headers: { 'Content-Type': how.picture.type } })),
     onSuccess: (r) => putQuestion(qc, id, r.question, r.images, r.set),
   });
 }
@@ -166,7 +180,7 @@ export function useQuestionPicture(id: string) {
 export function useGive() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: GiveInput) => comingCall<{ results: GiveResult[] }>('POST', `${BASE}/give`, { body }).then((r) => r.results),
+    mutationFn: (body: Schemas['HomeworkGive']) => call(api.POST('/v1/teacher/homework/give', { body })).then((r) => r.results),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: key });
       void qc.invalidateQueries({ queryKey: ['assignments', 'teacher'] });
@@ -178,7 +192,7 @@ export function useGive() {
 export function useAnswerLesson() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ group, day, answer }: { group: number; day: string; answer: 'paper' | 'skipped' | null }) => comingCall<HomeworkGroup>('PUT', `${BASE}/lessons/{group_id}/{day}`, { params: { path: { group_id: group, day } }, body: { answer } }),
+    mutationFn: ({ group, day, answer }: { group: number; day: string; answer: 'paper' | 'skipped' | null }) => call(api.PUT('/v1/teacher/homework/lessons/{groupId}/{day}', { params: { path: { groupId: group, day } }, body: { answer } })),
     onSuccess: (g) => {
       qc.setQueriesData<HomeworkHome | null>({ queryKey: [...key, 'home'] }, (d) => d && { ...d, groups: d.groups.map((x) => (x.id === g.id ? g : x)) });
     },
@@ -187,8 +201,8 @@ export function useAnswerLesson() {
 
 // --- The upload's three calls (lib/homework/upload.ts runs them) ---
 
-export const startUpload = (body: { key: string; size: number; name: string; subject: 'math' | 'english'; title: string }) => comingCall<UploadState>('POST', `${BASE}/uploads`, { body });
+export const startUpload = (body: Schemas['HomeworkUploadInput']) => call(api.POST('/v1/teacher/homework/uploads', { body }));
 export const sendPart = (uploadKey: string, n: number, part: Blob) =>
-  comingCall<{ have: number[]; parts: number }>('PUT', `${BASE}/uploads/{key}/parts/{n}`, { params: { path: { key: uploadKey, n } }, body: part, bodySerializer: (b) => b as Blob, headers: { 'Content-Type': 'application/octet-stream' } });
-export const finishUpload = (uploadKey: string, again: boolean) => comingCall<HomeworkSet>('POST', `${BASE}/uploads/{key}/finish`, { params: { path: { key: uploadKey } }, body: { again } });
+  call(api.PUT('/v1/teacher/homework/uploads/{key}/parts/{n}', { params: { path: { key: uploadKey, n } }, body: part as unknown as string, bodySerializer: bytes, headers: { 'Content-Type': 'application/octet-stream' } }));
+export const finishUpload = (uploadKey: string, again: boolean) => call(api.POST('/v1/teacher/homework/uploads/{key}/finish', { params: { path: { key: uploadKey } }, body: { again } }));
 export const setsChanged = (qc: QueryClient) => qc.invalidateQueries({ queryKey: key });
