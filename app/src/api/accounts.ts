@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { deviceId } from '@/lib/device-id';
 
-import { api, call } from './client';
+import { api, ApiError, call } from './client';
 import { meKey } from './queries';
 import type { LoginResponse, Profile } from './types';
 
@@ -147,4 +147,29 @@ export function useRemovePhoto() {
 export function formatUzPhone(digits: string): string {
   const d = digits.replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
   return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
+}
+
+/** "+998 90 123 45 67" for Uzbek numbers; others (from Telegram) as they are. */
+export const formatPhone = (phone: string) => (phone.startsWith('+998') ? `+998 ${formatUzPhone(phone)}` : phone);
+
+// --- The Telegram username parents write to (a teacher's; not the sign-in above) ---
+
+/** Saves it (null takes it away). Parents don't see it before `useConfirmTelegram`. */
+export function useSaveTelegram() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string | null) => call(api.PUT('/v1/me/telegram-username', { body: { username } })),
+    onSuccess: (profile: Profile) => queryClient.setQueryData(meKey, profile),
+  });
+}
+
+/** The teacher opened its page and says it is theirs. */
+export function useConfirmTelegram() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) => call(api.POST('/v1/me/telegram-username/confirm', { body: { username } })),
+    onSuccess: (profile: Profile) => queryClient.setQueryData(meKey, profile),
+    // Another name was saved meanwhile, on another phone or by the office: show that one.
+    onError: (e) => void (e instanceof ApiError && e.code === 'telegram_username_changed' && queryClient.invalidateQueries({ queryKey: meKey })),
+  });
 }

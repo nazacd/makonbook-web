@@ -2,7 +2,7 @@ import { AtSign, Camera, GraduationCap, KeyRound, LogOut, Mail, Monitor, Moon, P
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { formatUzPhone, needsPhone } from '@/api/accounts';
+import { formatPhone, needsPhone } from '@/api/accounts';
 import { namesWaiting } from '@/api/consent';
 import { useGoals } from '@/api/learning';
 import { countryName } from '@/api/universities';
@@ -10,6 +10,7 @@ import { useMe, useParentCode } from '@/api/queries';
 import type { Profile as ProfileType } from '@/api/types';
 import { useAuth } from '@/auth/session';
 import { EditProfile } from '@/components/accounts/EditProfile';
+import { ParentCard } from '@/components/accounts/ParentCard';
 import { PhotoEditor } from '@/components/accounts/PhotoEditor';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark } from '@/components/brand/Logo';
@@ -198,6 +199,11 @@ export function Profile() {
       </div>
 
       <div className="mt-3.5 grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+        {profile.parent_card && (
+          <div className="lg:col-span-2">
+            <ParentCard profile={profile} />
+          </div>
+        )}
         <section className="mb-frostcorner mb-frost-light relative min-h-[180px] overflow-hidden rounded-card bg-[#1a3b73] p-5 text-white">
           <ShieldMark size={140} className="absolute -bottom-6 -right-4 text-white/10" />
           <p className="t-micro relative flex items-center gap-2 text-white/80">
@@ -347,9 +353,4 @@ function ParentCode({ code, failed }: { code: string | null; failed: boolean }) 
       <p className="t-caption mt-0.5 text-ink-3">Parents enter it in the MakonBook app, under “Ota-onalar uchun”.</p>
     </div>
   );
-}
-
-// "+998 90 123 45 67" for Uzbek numbers; others (from Telegram) as they are.
-function formatPhone(phone: string): string {
-  return phone.startsWith('+998') ? `+998 ${formatUzPhone(phone)}` : phone;
 }

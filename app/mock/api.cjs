@@ -40,6 +40,10 @@ for (const [login, p] of Object.entries(people)) Object.assign(p, { status: 'enr
 const freshConsent = () => ({ ai_permission: { allowed: null, answered_at: null }, chat_rules: { version: null, accepted_at: null }, names_waiting: { username: null, first_name: null, last_name: null } });
 function setConsent(on) { for (const p of Object.values(people)) if (on) { if (!p.ai_permission) Object.assign(p, freshConsent()); } else for (const k of Object.keys(freshConsent())) delete p[k]; }
 setConsent(process.env.MOCK_CONSENT !== 'old');
+// What parents see of a teacher from HolliHop (spec 12.7). The username "taken_name" is another teacher's.
+// MOCK_PARENT_CARD=old (also by the switch) is an API from before it.
+function setParentCard(on) { for (const p of Object.values(people)) if (!on) delete p.parent_card; else if (p.parent_card === undefined) p.parent_card = p.kind === 'teacher' && p.id > 0 ? { phone: p.phone, telegram_username: null, photo_url: null, telegram_to_confirm: null } : null; }
+setParentCard(process.env.MOCK_PARENT_CARD !== 'old');
 const saidNo = (p) => p.ai_permission?.allowed === false;
 const passwords = new Map(); // login -> own password (sign-ups, resets)
 const codes = new Map(); // phone:purpose -> { code, at }
@@ -412,7 +416,7 @@ http.createServer(async (req, res) => {
     return signIn(res, p);
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
-  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY', 'MOCK_SETS', 'MOCK_BOOKING', 'MOCK_TAKEN']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } return json(res, 204); }
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY', 'MOCK_SETS', 'MOCK_BOOKING', 'MOCK_TAKEN']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } if ('MOCK_PARENT_CARD' in body) setParentCard(body.MOCK_PARENT_CARD !== 'old'); return json(res, 204); }
   // The team accepts every name that waits.
   if (url === '/v1/mock/names' && req.method === 'POST') { for (const p of Object.values(people)) for (const [k, v] of Object.entries(p.names_waiting || {})) if (v) { p[k] = v; p.names_waiting[k] = null; } return json(res, 204); }
   if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
@@ -420,6 +424,15 @@ http.createServer(async (req, res) => {
   if (!me) return err(res, 401, 'unauthorized', 'session ended');
   if (url === '/v1/auth/logout') { tokens.delete(auth); return json(res, 204); }
   if (url === '/v1/me') return json(res, 200, me);
+  if (me.parent_card !== undefined && ((url === '/v1/me/telegram-username' && req.method === 'PUT') || (url === '/v1/me/telegram-username/confirm' && req.method === 'POST'))) {
+    const c = me.parent_card; if (!c) return err(res, 403, 'forbidden', 'teachers from HolliHop only');
+    const name = String(body.username ?? '').trim().replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, '');
+    if ((name || req.method === 'POST') && !/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(name)) return err(res, 422, 'invalid_telegram_username', 'not a Telegram username');
+    if (name === 'taken_name') return err(res, 409, 'telegram_username_taken', 'another teacher has confirmed it');
+    if (req.method === 'PUT') { if (!name || name !== c.telegram_username) Object.assign(c, { telegram_username: null, telegram_to_confirm: name || null }); }
+    else { if (name !== (c.telegram_to_confirm ?? c.telegram_username)) return err(res, 409, 'telegram_username_changed', 'another one is saved now'); Object.assign(c, { telegram_username: name, telegram_to_confirm: null }); }
+    return json(res, 200, me);
+  }
   if (me.ai_permission && url === '/v1/me/ai-permission' && req.method === 'PUT') { me.ai_permission = { allowed: !!body.allowed, answered_at: new Date().toISOString() }; return json(res, 200, me); }
   if (me.chat_rules && url === '/v1/me/chat-rules' && req.method === 'PUT') { me.chat_rules = { version: Math.max(me.chat_rules.version || 0, Number(body.version) || 1), accepted_at: new Date().toISOString() }; return json(res, 200, me); }
   if (url === '/v1/me/gamification') {
