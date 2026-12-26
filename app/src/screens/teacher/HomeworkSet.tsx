@@ -63,6 +63,22 @@ function Header({ title, children }: { title: string; children?: React.ReactNode
 }
 
 function Reading({ s }: { s: Set_ }) {
+  // Held up, and it goes on by itself: nothing for the teacher to press.
+  const waits = s.progress?.waiting;
+  if (waits)
+    return (
+      <div className="flex flex-col items-center text-center" role="status">
+        <span className="size-28">
+          <Panda initial="idle" gaze={false} label="" />
+        </span>
+        <p className="t-title3 mt-3 text-ink">{waits === 'school' ? 'Waiting for the school' : 'This one takes longer'}</p>
+        <p className="t-subhead mt-3 max-w-md text-ink-2">{s.progress!.text}</p>
+        <p className="t-subhead mt-3 text-ink-2">You can close this page.</p>
+        <Link to="/homework" className="mt-5 inline-flex h-10 items-center rounded-control border border-line-strong bg-surface px-4 text-[14px] font-bold text-ink hover:bg-surface-2">
+          Back to Homework
+        </Link>
+      </div>
+    );
   return (
     <div className="flex flex-col items-center text-center" role="status">
       <span className="size-28">

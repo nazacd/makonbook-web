@@ -44,14 +44,17 @@ export function useHomeworkHome({ group, set, enabled = true }: { group?: number
 /** Bytes as they are, not JSON. */
 const bytes = (b: unknown) => b as Blob;
 
-/** While a set is read the page asks again every few seconds. */
-const READING_MS = 5_000;
+/** While sets are read the page asks again every few seconds; held up (the AI is busy, the school has to look), once a minute. */
+function askAgain(sets: HomeworkSet[]) {
+  const reading = sets.filter((s) => s.state === 'reading');
+  return reading.length === 0 ? false : reading.every((s) => s.progress?.waiting) ? 60_000 : 5_000;
+}
 
 export function useSets(q: string, archived: boolean, page: number) {
   return useQuery({
     queryKey: [...key, 'list', q, archived, page],
     placeholderData: (prev) => prev,
-    refetchInterval: (query) => (query.state.data?.sets.some((s) => s.state === 'reading') ? READING_MS : false),
+    refetchInterval: (query) => askAgain(query.state.data?.sets ?? []),
     queryFn: () => call(api.GET('/v1/teacher/homework/sets', { params: { query: { ...(q ? { q } : {}), ...(archived ? { archived: true } : {}), offset: page * SETS_PAGE, limit: SETS_PAGE } } })),
   });
 }
@@ -60,7 +63,7 @@ export const SETS_PAGE = 20;
 export function useSet(id: string) {
   return useQuery({
     queryKey: setKey(id),
-    refetchInterval: (query) => (query.state.data?.state === 'reading' ? READING_MS : false),
+    refetchInterval: (query) => askAgain(query.state.data ? [query.state.data] : []),
     queryFn: () => call(api.GET('/v1/teacher/homework/sets/{id}', { params: { path: { id } } })),
   });
 }
