@@ -6,11 +6,11 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import { useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
-import { setPreview, useAddQuestion, useCheckQuestion, useQuestionPicture, useRetrySet, useSet, useSetQuestions, type CheckInput, type HomeworkSet as Set_, type Images, type SetQuestion, type SetQuestions } from '@/api/homeworkSets';
+import { setPreview, useAddQuestion, useCheckQuestion, usePatchQuestion, useQuestionPicture, useRetrySet, useSet, useSetQuestions, type CheckInput, type HomeworkSet as Set_, type Images, type SetQuestion, type SetQuestions } from '@/api/homeworkSets';
 import { MakoOff } from '@/components/consent/AiPermission';
 import { GiveHomework, questionsText } from '@/components/homework/GiveHomework';
 import { PdfPane, type PdfView } from '@/components/homework/PdfPane';
-import { Counts, QuestionBody } from '@/components/homework/QuestionBody';
+import { Counts, OrderSwitch, QuestionBody, type ListOrder } from '@/components/homework/QuestionBody';
 import { answerGap, answerPatch, BLANK, Fields, QuestionEditor, type Draft } from '@/components/homework/QuestionEditor';
 import { useMinWidth } from '@/components/practice/Chrome';
 import { Panda } from '@/components/mascot/Panda';
@@ -102,7 +102,7 @@ function Failed({ s }: { s: Set_ }) {
 
 const DOT: Record<SetQuestion['state'], string> = { to_check: 'border-fill-watch bg-watch-tint text-watch', ok: 'border-line bg-surface text-ink', left_out: 'border-dashed border-line-strong bg-transparent text-ink-3 line-through' };
 const FROM: Record<string, string> = { key: 'the PDF’s key', solution: 'a solution' };
-type Step = { qid: string; state: SetQuestion['state']; answer: string | null };
+type Step = { qid: string; state: SetQuestion['state']; answer: string | null; /** The order of a list's values, when that was changed. */ order?: ListOrder };
 
 function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   const list = d.questions;
@@ -118,6 +118,8 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   const [said, setSaid] = useState<string | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
   const check = useCheckQuestion(s.id);
+  const patch = usePatchQuestion(s.id);
+  const busy = check.isPending || patch.isPending;
   const picture = useQuestionPicture(s.id);
   const q = list.find((x) => x.id === at) ?? null;
   const [page, setPage] = useState(q?.page ?? 1);
@@ -125,7 +127,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   const times = s.given.times;
   // Not known for a moment: at least up to the last question's page.
   const pages = s.file.pages ?? Math.max(1, ...list.map((x) => x.page ?? 1));
-  const again = (n?: number) => setSaid(n ? `Finished homework marked again with the new answer: ${n}.` : null);
+  const again = (n?: number, how = ' with the new answer') => setSaid(n ? `Finished homework marked again${how}: ${n}.` : null);
 
   const goto = (to: SetQuestion | undefined) => {
     if (!to) return;
@@ -140,7 +142,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   /** The next one to check after this, then from the start. */
   const nextWaiting = (after: SetQuestion) => waiting.find((x) => x.number > after.number) ?? waiting.find((x) => x.id !== after.id);
   const act = (input: CheckInput) => {
-    if (!q || check.isPending) return;
+    if (!q || busy) return;
     const from = q;
     const go = () => {
       setSaid(null);
@@ -159,9 +161,52 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
     if (input.do === 'answer' && input.answer !== from.answer && times > 0) confirm({ title: 'Change this answer?', message: 'This set was given before. Homework that is finished is marked again with the new answer.', onConfirm: go });
     else go();
   };
+  /** Whether a list's values are right in any order. Saving it also marks the question checked. */
+  const setOrder = (order: ListOrder) => {
+    if (!q || busy) return;
+    const from = q;
+    const asked = from.state === 'to_check' && from.why.every((w) => w.code === 'list_order');
+    // The one that is chosen already, pressed as the answer to "in any order, or in this one?".
+    if (order === from.list_order) return asked ? act({ do: 'ok' }) : undefined;
+    const go = () => {
+      setSaid(null);
+      patch.mutate(
+        { qid: from.id, body: { list_order: order } },
+        {
+          onSuccess: (r) => {
+            setSteps((x) => [...x.slice(-30), { qid: from.id, state: from.state, answer: from.answer, order: from.list_order as ListOrder }]);
+            again(r.marked_again, '');
+            settle();
+            // With another doubt left to read, it stays.
+            if (asked) goto(nextWaiting(from));
+          },
+        },
+      );
+    };
+    if (times > 0) confirm({ title: 'Change how this answer counts?', message: 'This set was given before. Homework that is finished is marked again.', onConfirm: go });
+    else go();
+  };
   const undo = () => {
     const last = steps.at(-1);
-    if (!last || check.isPending) return;
+    if (!last || busy) return;
+    if (last.order) {
+      const back = () => {
+        setSteps((x) => x.slice(0, -1));
+        settle();
+        goto(list.find((x) => x.id === last.qid));
+      };
+      patch.mutate(
+        { qid: last.qid, body: { list_order: last.order } },
+        {
+          onSuccess: (r) => {
+            again(r.marked_again, '');
+            if (last.state === 'to_check') check.mutate({ qid: last.qid, do: 'undo' }, { onSettled: back });
+            else back();
+          },
+        },
+      );
+      return;
+    }
     // A checked question whose answer was changed gets its old answer back; else it waits to be checked again.
     const input: CheckInput = last.state === 'ok' && last.answer ? { do: 'answer', answer: last.answer } : { do: 'undo' };
     check.mutate(
@@ -302,9 +347,9 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
                 {said}
               </p>
             )}
-            {(check.isError || picture.isError) && (
+            {(check.isError || patch.isError || picture.isError) && (
               <p role="alert" className="t-footnote rounded-control bg-bad-tint px-3.5 py-2.5 font-semibold text-bad">
-                {describeError(check.error ?? picture.error)}
+                {describeError(check.error ?? patch.error ?? picture.error)}
               </p>
             )}
 
@@ -318,7 +363,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
               // A new or another picture changes the text too: the fields start again from what is saved.
               <QuestionEditor key={`${q.id}:${q.figures.map((f) => f.key).join()}`} setId={s.id} q={q} images={d.images} givenTimes={times} onDone={() => setMode('look')} onCrop={startCrop} onMarkedAgain={(r) => r.marked_again && again(r.marked_again)} />
             ) : (
-              <Look q={q} images={d.images} busy={check.isPending} onAct={act} onEdit={() => setMode('edit')} onUndo={steps.length ? undo : undefined} />
+              <Look q={q} images={d.images} busy={busy} onAct={act} onOrder={setOrder} onEdit={() => setMode('edit')} onUndo={steps.length ? undo : undefined} />
             )}
           </div>
         </div>
@@ -344,7 +389,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
 /** The number the PDF prints, where it isn't the place in the set. */
 const inPdf = (q: SetQuestion) => (q.label && q.label !== String(q.number) ? `number ${q.label} in the PDF` : null);
 
-function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; images: Images; busy: boolean; onAct: (i: CheckInput) => void; onEdit: () => void; onUndo?: () => void }) {
+function Look({ q, images, busy, onAct, onOrder, onEdit, onUndo }: { q: SetQuestion; images: Images; busy: boolean; onAct: (i: CheckInput) => void; onOrder: (to: ListOrder) => void; onEdit: () => void; onUndo?: () => void }) {
   const waits = q.state === 'to_check';
   // One the PDF has and nobody could read: only its place is here, to copy it in or leave it out.
   const empty = !q.stem.trim();
@@ -375,6 +420,7 @@ function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; imag
           <QuestionBody passage={q.passage} stem={q.stem} choices={q.choices} correct={q.correct} answer={q.answer} images={images} onChoose={q.state === 'left_out' ? undefined : (l) => (waits || l !== q.correct) && onAct({ do: 'answer', answer: l })} />
         )}
         {q.counts && <Counts counts={q.counts} />}
+        {!empty && q.list_order && <OrderSwitch order={q.list_order} busy={busy} onChange={q.state === 'left_out' ? undefined : onOrder} />}
         {!empty && q.type === 'grid_in' && q.state !== 'left_out' && <TypedAnswer key={q.id} q={q} busy={busy} onAnswer={(answer) => onAct({ do: 'answer', answer })} />}
         {q.type === 'mcq' && waits && q.suggestions.length > 1 && (
           <p className="t-footnote mt-3 text-ink-2">{q.suggestions.map((x) => `${x.answer}: ${x.from.map((f) => FROM[f] ?? f).join(' and ')}`).join('. ')}.</p>

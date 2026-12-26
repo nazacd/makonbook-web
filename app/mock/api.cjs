@@ -275,7 +275,7 @@ function buildRoadmap(p, id) {
 const findLesson = (id, lid) => { const c = courses[id]; if (!c) return null; for (const u of c.units) for (const l of u.lessons) if (l.id === lid) return { u, l }; return null; };
 const strip = (q) => ({ id: q.id, position: q.position, type: q.type, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, domain: q.domain, skill: q.skill, difficulty: q.difficulty, ...(q.own ? { own: true, answer_kind: q.answer_kind } : {}) });
 /** A typed answer as the marker reads it, roughly: spaces, case and the order of a list don't matter. */
-const sameAnswer = (kind, a, b) => { const n = (s) => String(s).toLowerCase().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/,/g, '.'); const l = (s) => (kind === 'list' ? n(s).split(';').sort().join(';') : n(s)); return l(a) === l(b); };
+const sameAnswer = (kind, a, b, order) => { const n = (s) => String(s).toLowerCase().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/,/g, '.'); const l = (s) => (kind === 'list' && order !== 'ordered' ? n(s).split(';').sort().join(';') : n(s)); return l(a) === l(b); };
 let competitionsApi = null; // mock/competitions.cjs, below
 const assessmentOut = (a) => { const o = assessmentBase(a); return a.kind === 'competition' && competitionsApi ? competitionsApi.decorate(a, o) : o; };
 const assessmentBase = (a) => ({ id: a.id, kind: a.kind, roadmap_id: a.roadmap_id, lesson_id: a.lesson_id, homework_index: a.homework_index, assignment: a.assignment || null, title: a.title, subject: a.subject, created_at: a.created_at, finished_at: a.finished_at,
@@ -499,7 +499,7 @@ http.createServer(async (req, res) => {
     a.answers = { ...a.answers, ...(input.answers || {}) };
     a.times = { ...(a.times || {}), ...(input.times || {}) };
     if (mm[2] === '/answers') return json(res, 204);
-    const items = a.questions.map((q) => { const given = a.answers[q.id] ?? null; const ok = given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).some((x) => sameAnswer(q.answer_kind, x, given)));
+    const items = a.questions.map((q) => { const given = a.answers[q.id] ?? null; const ok = given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).some((x) => sameAnswer(q.answer_kind, x, given, q.order)));
       return { question_id: q.id, given, correct: ok, correct_answer: q.type === 'mcq' ? q.correct : (q.accepted || [''])[0], explanation: q.explanation, note: !ok && given && q.own && q.answer_kind === 'expression' && /[()]/.test(given) ? 'Your answer has the right value, but it isn’t finished. Open all the brackets.' : null }; });
     const correct = items.filter((x) => x.correct).length; const percent = Math.round((100 * correct) / items.length);
     const passed = a.kind === 'homework' ? true : percent >= 70; let lessonIsDone = false;
