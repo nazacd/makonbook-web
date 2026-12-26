@@ -693,10 +693,6 @@ one step. Students see who booked, "I can’t come", and their own teacher's
 support teacher first (`yours`). Mock: `mock/support-bookings.cjs`,
 `MOCK_BOOKING=old|none|full`, `MOCK_TAKEN=1` (somebody was faster).
 
-What parents see of a teacher (`me.parent_card`, the parents' app): a HolliHop
-teacher's Profile says so, with their Telegram username to add, change or
-remove (`/profile/telegram-username`). No card, nothing of it.
-
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones

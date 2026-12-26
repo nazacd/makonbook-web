@@ -16,7 +16,6 @@ import { Home, StudentClasses } from '@/screens/Classes';
 import { Password } from '@/screens/Password';
 import { Profile } from '@/screens/Profile';
 import { SignIn } from '@/screens/SignIn';
-import { TelegramUsername } from '@/screens/TelegramUsername';
 import { Username } from '@/screens/Username';
 
 // Sign-in, Classes and Profile come with the first load; the rest arrives
@@ -250,7 +249,6 @@ export function App() {
                   <Route path="/groups/:id/foundation/extra-stops/:stopId" element={<TeacherExtraStop />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/profile/username" element={<Username />} />
-                  <Route path="/profile/telegram-username" element={<TelegramUsername />} />
                   <Route path="/profile/password" element={<Password />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>

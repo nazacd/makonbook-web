@@ -1,9 +1,8 @@
-import { AtSign, Camera, GraduationCap, KeyRound, LogOut, Mail, Monitor, Moon, Pencil, Phone, Send, Sparkles, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
+import { AtSign, Camera, GraduationCap, KeyRound, LogOut, Mail, Monitor, Moon, Pencil, Phone, Sparkles, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { formatUzPhone, needsPhone } from '@/api/accounts';
-import type { ParentCard } from '@/api/coming';
 import { namesWaiting } from '@/api/consent';
 import { useGoals } from '@/api/learning';
 import { countryName } from '@/api/universities';
@@ -57,8 +56,6 @@ export function Profile() {
   const [photo, setPhoto] = useState(false);
   const name = normalCase(`${profile.first_name} ${profile.last_name}`);
   const waiting = namesWaiting(profile);
-  // A HolliHop teacher's: what parents of their students see (an API without it sends none).
-  const parentCard = (profile as ParentCard).parent_card;
   const g = goals.data;
   const days = g?.exam_date ? Math.round((Date.parse(`${g.exam_date}T00:00:00Z`) - Date.parse(`${schoolDate(now)}T00:00:00Z`)) / 86_400_000) : null;
 
@@ -151,22 +148,7 @@ export function Profile() {
                 'Not provided'
               )}
             </Fact>
-            {parentCard && (
-              <Fact icon={Send} label="Telegram for parents">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{parentCard.telegram_username ? `@${parentCard.telegram_username}` : 'Not added'}</span>
-                  <Link to="/profile/telegram-username" aria-label={parentCard.telegram_username ? 'Change your Telegram username' : 'Add your Telegram username'} title={parentCard.telegram_username ? 'Change' : 'Add'} className="shrink-0 rounded-[6px] p-1 text-ink-3 hover:bg-surface-2 hover:text-ink">
-                    <Pencil size={13} aria-hidden="true" />
-                  </Link>
-                </span>
-              </Fact>
-            )}
           </dl>
-          {parentCard && (
-            <p className="t-footnote relative mt-4 text-ink-2">
-              All parents of your students see your name and photo{parentCard.phone ? `, your phone number (${formatPhone(parentCard.phone)})` : ''} and your Telegram username. {parentCard.phone ? 'If the number is wrong, tell the office.' : ''}
-            </p>
-          )}
         </section>
 
         {student ? (

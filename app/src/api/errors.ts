@@ -71,8 +71,6 @@ export function describeError(error: unknown): string {
       return 'There aren’t enough places left in that lesson.';
     case 'no_support_teacher':
       return 'You don’t have a support teacher yet. Please ask the office.';
-    case 'invalid_telegram_username':
-      return 'That isn’t a Telegram username. It has 5 to 32 letters, numbers or underscores, like @name_surname.';
     case 'invalid_photo':
       return 'That file isn’t a picture we can use. Try a JPEG or PNG.';
     case 'phone_required':

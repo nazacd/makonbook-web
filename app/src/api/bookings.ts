@@ -2,9 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { ApiError } from './client';
 import { comingCall, type Booking, type BookingChange, type BookingOptions, type Bookings, type MoveTimes, type NewBooking } from './coming';
-import { meKey } from './queries';
 import type { SupportPlanner } from './support';
-import type { Profile } from './types';
 
 // A teacher books support lessons for their own students with the support
 // teacher the office attached to them (spec 36). A booking stands at once:
@@ -81,15 +79,5 @@ export function useMoveSession(session: string) {
     mutationFn: (starts_at: string) => comingCall<SupportPlanner>('POST', '/v1/teacher/support/sessions/{id}/move', { params: { path: { id: session } }, body: { starts_at } }),
     onSuccess: (p) => queryClient.setQueryData(['support', 'planner'], p),
     onError: () => void queryClient.invalidateQueries({ queryKey: ['support', 'move', session] }),
-  });
-}
-
-// A teacher's Telegram username, which parents of their students see ---------------
-
-export function useSetTelegramUsername() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (username: string | null) => comingCall<Profile>('PUT', '/v1/me/telegram-username', { body: { username } }),
-    onSuccess: (me) => queryClient.setQueryData(meKey, me),
   });
 }

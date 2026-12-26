@@ -1,7 +1,7 @@
 import { api, call } from './client';
 
-// What the API has on branches that aren't final yet (makonbook-api
-// claude/support-booking and claude/parent-app), typed by hand here and nowhere else. Once they are merged:
+// What the API has on a branch that isn't final yet (makonbook-api
+// claude/support-booking), typed by hand here and nowhere else. Once it is merged:
 // `npm run api:pull -w app`, use the generated schemas
 // and typed calls, and delete this file. A server without them sends none of
 // it, so every field read from an existing answer is optional.
@@ -85,8 +85,3 @@ export type RequestBooking = BookedBy & { cancelled_by_who?: CancelledBy | null 
 export type YoursCard = { yours?: boolean; yours_with?: Person[] };
 /** In a support teacher's lesson. */
 export type SessionBookings = { bookings?: { id: string; teacher: Person; note: string; problem: BookingProblem | null }[] };
-
-// --- What parents see of a teacher (spec, the parents' app) ---
-
-/** In a HolliHop teacher's own profile. */
-export type ParentCard = { parent_card?: { phone: string | null; telegram_username: string | null; photo_url: string | null } | null };
