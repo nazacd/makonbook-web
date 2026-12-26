@@ -6,7 +6,7 @@ import { usePatchQuestion, useQuestionPicture, type Images, type QuestionPatch, 
 import { Segmented } from '@/components/ui';
 import { smallPicture } from '@/lib/homework/picture';
 
-import { QuestionBody } from './QuestionBody';
+import { Counts, QuestionBody } from './QuestionBody';
 
 // A question's text, choices, answer and pictures. Each field saves itself
 // when it is left; the question as students see it stands above and follows
@@ -55,7 +55,7 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
         <QuestionBody passage={d.passage} stem={d.stem} choices={d.type === 'mcq' ? choicesOf(d) : null} correct={d.type === 'mcq' ? d.correct : null} answer={d.type === 'grid_in' ? (forms(d.accepted)[0] ?? null) : null} images={images} />
       </div>
       {givenTimes > 0 && <p className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">This set was given before. A corrected answer marks the finished homework again.</p>}
-      <Fields d={d} onChange={setD} onLeave={leave} hasPassage={!!q.passage} />
+      <Fields d={d} onChange={setD} onLeave={leave} hasPassage={!!q.passage} counts={d.type === 'grid_in' && q.counts && same(forms(d.accepted), q.accepted ?? []) ? q.counts : null} />
       <Pictures setId={setId} q={q} images={images} onCrop={onCrop} />
       <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-paper px-4 py-3 md:-mx-5 md:px-5">
         <p className="t-footnote min-w-0 flex-1 text-ink-2" role="status">
@@ -72,7 +72,7 @@ export function QuestionEditor({ setId, q, images, onDone, onCrop, onMarkedAgain
 const AREA = 'w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-ink-3 focus:border-accent';
 
 /** The fields themselves, for a question there is and for a new one. */
-export function Fields({ d, onChange, onLeave, hasPassage }: { d: Draft; onChange: (d: Draft) => void; onLeave?: (part: 'passage' | 'stem' | 'explanation' | 'answer', next?: Draft) => void; hasPassage: boolean }) {
+export function Fields({ d, onChange, onLeave, hasPassage, counts }: { d: Draft; onChange: (d: Draft) => void; onLeave?: (part: 'passage' | 'stem' | 'explanation' | 'answer', next?: Draft) => void; hasPassage: boolean; /** How the saved answer is marked. */ counts?: SetQuestion['counts'] }) {
   const [passage, setPassage] = useState(hasPassage);
   const last = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const focus = (e: { currentTarget: HTMLTextAreaElement | HTMLInputElement }) => {
@@ -139,10 +139,13 @@ export function Fields({ d, onChange, onLeave, hasPassage }: { d: Draft; onChang
             ))}
           </ul>
         ) : (
-          <label className="block">
-            <textarea value={d.accepted} onFocus={focus} onChange={(e) => set({ accepted: e.target.value })} onBlur={() => onLeave?.('answer')} rows={3} aria-label="Answers that count as right" placeholder={'3/4\n0.75'} className={`${AREA} font-mono`} />
-            <span className="t-caption mt-1 block font-medium text-ink-3">Every form that counts as right, one on a line. The first is shown as the answer.</span>
-          </label>
+          <>
+            <label className="block">
+              <textarea value={d.accepted} onFocus={focus} onChange={(e) => set({ accepted: e.target.value })} onBlur={() => onLeave?.('answer')} rows={3} aria-label="Answers that count as right" placeholder={'3/4\n0.75'} className={`${AREA} font-mono`} />
+              <span className="t-caption mt-1 block font-medium text-ink-3">Every form that counts as right, one on a line. The first is shown as the answer.</span>
+            </label>
+            {counts && <Counts counts={counts} />}
+          </>
         )}
       </fieldset>
       <label className="block">

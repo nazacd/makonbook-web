@@ -432,6 +432,7 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
                   </span>
                 </div>
                 <QuestionView q={full} img={shown} given={item?.given ?? null} compact />
+                {item?.note && <p className="t-footnote mt-3 rounded-control bg-watch-tint px-3.5 py-2.5 text-ink">Told to the student: {item.note}</p>}
               </li>
             );
           })}

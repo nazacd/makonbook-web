@@ -327,12 +327,14 @@ homework; said without blame), the drop zone, the saved sets.
 `screens/teacher/HomeworkSet`: the PDF's pages beside one question at a time,
 those to check first, all by keyboard (the keys are listed behind `?`); the
 editor (`QuestionEditor`) saves each field when it is left; a picture is cut
-out by drawing a box on the page (`PdfPane`). `GiveHomework` proposes the next
+out by drawing a box on the page (`PdfPane`). A typed answer says how it
+will be marked (`Counts`, from the API); a question nobody could read has its
+place with no text, to copy in or leave out. `GiveHomework` proposes the next
 lesson as the deadline and sends one `key` per opening, so nothing is given
 twice. Students answer an `answer_kind` of expression, list, equation or text
 in the courses' field (`components/practice/TypedAnswer`, loaded only then).
 The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
-file named `notes`, `broken` or `month` fails;
+file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question;
 `MOCK_SETS=on|off|limit|month|month-end|old`).
 
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups

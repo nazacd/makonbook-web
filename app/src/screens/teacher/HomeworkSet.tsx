@@ -10,7 +10,7 @@ import { setPreview, useAddQuestion, useCheckQuestion, useQuestionPicture, useRe
 import { MakoOff } from '@/components/consent/AiPermission';
 import { GiveHomework, questionsText } from '@/components/homework/GiveHomework';
 import { PdfPane, type PdfView } from '@/components/homework/PdfPane';
-import { QuestionBody } from '@/components/homework/QuestionBody';
+import { Counts, QuestionBody } from '@/components/homework/QuestionBody';
 import { answerGap, answerPatch, BLANK, Fields, QuestionEditor, type Draft } from '@/components/homework/QuestionEditor';
 import { useMinWidth } from '@/components/practice/Chrome';
 import { Panda } from '@/components/mascot/Panda';
@@ -266,6 +266,7 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
         {wide && <div className="w-[46%] min-w-0 shrink-0 border-r border-line">{pdfPane}</div>}
         <div ref={pane} tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto outline-none">
           <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 pb-0 pt-4 md:px-5">
+            {s.note && <p className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">{s.note}</p>}
             <div className="flex flex-wrap items-center gap-2.5">
               <Segmented
                 label="Which questions"
@@ -290,13 +291,12 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
             </div>
             <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
               {shown.map((x) => (
-                <button key={x.id} type="button" onClick={() => goto(x)} aria-current={x.id === at ? 'true' : undefined} aria-label={`Question ${x.number}${x.state === 'to_check' ? ', to check' : x.state === 'left_out' ? ', left out' : ''}`} className={`t-number flex size-8 items-center justify-center rounded-chip border text-[13px] ${DOT[x.state]} ${x.id === at ? 'ring-2 ring-accent ring-offset-1 ring-offset-paper' : ''}`}>
+                <button key={x.id} type="button" onClick={() => goto(x)} aria-current={x.id === at ? 'true' : undefined} title={inPdf(x) ?? undefined} aria-label={`Question ${x.number}${inPdf(x) ? `, ${inPdf(x)}` : ''}${x.state === 'to_check' ? ', to check' : x.state === 'left_out' ? ', left out' : ''}`} className={`t-number flex size-8 items-center justify-center rounded-chip border text-[13px] ${DOT[x.state]} ${x.id === at ? 'ring-2 ring-accent ring-offset-1 ring-offset-paper' : ''}`}>
                   {x.number}
                 </button>
               ))}
             </nav>
 
-            {s.note && <p className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">{s.note}</p>}
             {said && (
               <p role="status" className="t-footnote rounded-control bg-info-tint px-3.5 py-2.5 text-ink">
                 {said}
@@ -341,14 +341,20 @@ function Review({ s, d }: { s: Set_; d: SetQuestions }) {
   );
 }
 
+/** The number the PDF prints, where it isn't the place in the set. */
+const inPdf = (q: SetQuestion) => (q.label && q.label !== String(q.number) ? `number ${q.label} in the PDF` : null);
+
 function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; images: Images; busy: boolean; onAct: (i: CheckInput) => void; onEdit: () => void; onUndo?: () => void }) {
   const waits = q.state === 'to_check';
+  // One the PDF has and nobody could read: only its place is here, to copy it in or leave it out.
+  const empty = !q.stem.trim();
   const quiet = 't-footnote flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 font-semibold text-ink hover:bg-surface-2 disabled:opacity-50';
   return (
     <>
       <article className={`rounded-card border bg-surface p-4 md:p-5 ${q.state === 'left_out' ? 'border-dashed border-line-strong opacity-70' : 'border-line'}`} aria-label={`Question ${q.number}`}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="t-headline mr-auto text-ink">Question {q.number}</h2>
+          <h2 className="t-headline text-ink">Question {q.number}</h2>
+          <span className="t-footnote mr-auto text-ink-2">{inPdf(q)}</span>
           {q.state === 'ok' && (
             <Pill tone="good">
               <Check size={13} strokeWidth={3} aria-hidden="true" /> Checked
@@ -363,8 +369,13 @@ function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; imag
             ))}
           </ul>
         )}
-        <QuestionBody passage={q.passage} stem={q.stem} choices={q.choices} correct={q.correct} answer={q.answer} images={images} onChoose={q.state === 'left_out' ? undefined : (l) => (waits || l !== q.correct) && onAct({ do: 'answer', answer: l })} />
-        {q.type === 'grid_in' && q.state !== 'left_out' && <TypedAnswer key={q.id} q={q} busy={busy} onAnswer={(answer) => onAct({ do: 'answer', answer })} />}
+        {empty ? (
+          q.page && <p className="t-subhead text-ink-2">It is on page {q.page} of the PDF.</p>
+        ) : (
+          <QuestionBody passage={q.passage} stem={q.stem} choices={q.choices} correct={q.correct} answer={q.answer} images={images} onChoose={q.state === 'left_out' ? undefined : (l) => (waits || l !== q.correct) && onAct({ do: 'answer', answer: l })} />
+        )}
+        {q.counts && <Counts counts={q.counts} />}
+        {!empty && q.type === 'grid_in' && q.state !== 'left_out' && <TypedAnswer key={q.id} q={q} busy={busy} onAnswer={(answer) => onAct({ do: 'answer', answer })} />}
         {q.type === 'mcq' && waits && q.suggestions.length > 1 && (
           <p className="t-footnote mt-3 text-ink-2">{q.suggestions.map((x) => `${x.answer}: ${x.from.map((f) => FROM[f] ?? f).join(' and ')}`).join('. ')}.</p>
         )}
@@ -378,10 +389,16 @@ function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; imag
         )}
       </article>
       <div className="sticky bottom-0 -mx-4 mt-auto flex flex-wrap items-center gap-2 border-t border-line bg-paper px-4 py-3 md:-mx-5 md:px-5">
-        {waits && (
-          <button type="button" onClick={() => onAct({ do: 'ok' })} disabled={busy || !q.answer} title={q.answer ? undefined : 'Choose the answer first'} className="lift t-subhead flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-40">
-            <Check size={16} aria-hidden="true" /> Right as it is <Cap>Enter</Cap>
+        {empty && q.state !== 'left_out' ? (
+          <button type="button" onClick={onEdit} className="lift t-subhead flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-on-primary hover:bg-primary-hover">
+            <Pencil size={15} aria-hidden="true" /> Copy it in <Cap>E</Cap>
           </button>
+        ) : (
+          waits && (
+            <button type="button" onClick={() => onAct({ do: 'ok' })} disabled={busy || !q.answer} title={q.answer ? undefined : 'Choose the answer first'} className="lift t-subhead flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-40">
+              <Check size={16} aria-hidden="true" /> Right as it is <Cap>Enter</Cap>
+            </button>
+          )
         )}
         {q.state === 'left_out' ? (
           <button type="button" onClick={() => onAct({ do: 'undo' })} disabled={busy} className={quiet}>
@@ -392,9 +409,11 @@ function Look({ q, images, busy, onAct, onEdit, onUndo }: { q: SetQuestion; imag
             <X size={15} aria-hidden="true" /> Leave out <Cap>X</Cap>
           </button>
         )}
-        <button type="button" onClick={onEdit} className={quiet}>
-          <Pencil size={14} aria-hidden="true" /> Change <Cap>E</Cap>
-        </button>
+        {!empty && (
+          <button type="button" onClick={onEdit} className={quiet}>
+            <Pencil size={14} aria-hidden="true" /> Change <Cap>E</Cap>
+          </button>
+        )}
         {onUndo && (
           <button type="button" onClick={onUndo} disabled={busy} className={`${quiet} ml-auto`}>
             <Undo2 size={15} aria-hidden="true" /> Undo <Cap>U</Cap>
