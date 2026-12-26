@@ -145,7 +145,7 @@ function film() {
       video.pause();
       return;
     }
-    if (!video.src) video.src = '/hero/study-loop.mp4';
+    if (!video.src) video.src = '/hero/study-loop.mp4?v=2';
     // Keep the poster visible if autoplay is blocked.
     video.play().catch(() => {});
   }
