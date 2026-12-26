@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 
-import type { Images } from '@/api/coming';
+import type { Images } from '@/api/homeworkSets';
 import { useRichImages } from '@/components/assignments/QuestionView';
 import { RichContent } from '@/components/practice/RichContent';
 

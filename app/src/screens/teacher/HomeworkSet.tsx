@@ -4,10 +4,9 @@ import { Link, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
-import type { HomeworkSet as Set_, Images, SetQuestion, SetQuestions } from '@/api/coming';
 import { useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
-import { setPreview, useAddQuestion, useCheckQuestion, useQuestionPicture, useRetrySet, useSet, useSetQuestions, type CheckInput } from '@/api/homeworkSets';
+import { setPreview, useAddQuestion, useCheckQuestion, useQuestionPicture, useRetrySet, useSet, useSetQuestions, type CheckInput, type HomeworkSet as Set_, type Images, type SetQuestion, type SetQuestions } from '@/api/homeworkSets';
 import { MakoOff } from '@/components/consent/AiPermission';
 import { GiveHomework, questionsText } from '@/components/homework/GiveHomework';
 import { PdfPane, type PdfView } from '@/components/homework/PdfPane';

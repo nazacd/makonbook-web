@@ -314,10 +314,10 @@ checks of `mock/homework.cjs`, `=first` their first version; the last three also
 /v1/mock/switch`); never commit lesson
 content.
 
-Teachers' own homework (`api/homeworkSets.ts`; types in `api/coming.ts` until
-the API's branch is merged; `/homework` for a teacher, `/homework/sets/:id`
+Teachers' own homework (`api/homeworkSets.ts`; `/homework` for a teacher, `/homework/sets/:id`
 full screen; hidden on a 404 and for a teacher without groups; a teacher who
-said no to the AI can't import, the rest works): a PDF is read by an AI
+said no to the AI can't import, nor anybody while the office hasn't switched
+importing on; the rest works): a PDF is read by an AI
 into a set of questions, the teacher checks them, and gives the set to groups
 as ordinary homework, again and again. `lib/homework/upload.ts` sends the
 file in small parts from any page and waits out a lost connection.
@@ -332,7 +332,8 @@ lesson as the deadline and sends one `key` per opening, so nothing is given
 twice. Students answer an `answer_kind` of expression, list, equation or text
 in the courses' field (`components/practice/TypedAnswer`, loaded only then).
 The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
-file named `notes` or `broken` fails; `MOCK_SETS=on|limit|old`).
+file named `notes`, `broken` or `month` fails;
+`MOCK_SETS=on|off|limit|month|month-end|old`).
 
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same

@@ -4,10 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useSearchParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
-import type { HomeworkGroup, HomeworkHome, HomeworkSet } from '@/api/coming';
 import { noteAiRefusal, useAiAnswer } from '@/api/consent';
 import { describeError } from '@/api/errors';
-import { SETS_PAGE, setsChanged, useAnswerLesson, useChangeSet, useDeleteSet, useHomeworkHome, useSets } from '@/api/homeworkSets';
+import { SETS_PAGE, setsChanged, useAnswerLesson, useChangeSet, useDeleteSet, useHomeworkHome, useSets, type HomeworkGroup, type HomeworkHome, type HomeworkSet } from '@/api/homeworkSets';
 import { dueShort } from '@/components/assignments/format';
 import { GiveHomework, questionsText, type What } from '@/components/homework/GiveHomework';
 import { MakoOff } from '@/components/consent/AiPermission';
@@ -42,7 +41,7 @@ export function TeacherHomework() {
       <PageHeader
         icon={BookOpenCheck}
         title="Homework"
-        subtitle="Give your groups a saved set, or bring in your own PDF."
+        subtitle={d && isOff(d.import) ? 'Give your groups homework, and see who has none since the last lesson.' : 'Give your groups a saved set, or bring in your own PDF.'}
         actions={
           <Link to="/assignments/new" className="inline-flex h-10 items-center rounded-full border border-line-strong bg-surface px-4 text-[14px] font-bold text-ink hover:bg-surface-2">
             From a lesson or the bank
@@ -57,7 +56,7 @@ export function TeacherHomework() {
         <div className="flex flex-col gap-6">
           <Groups groups={d.groups} chosen={group} onGive={(g) => setGiving({ group: g })} />
           <Import limits={d.import} />
-          <Sets onGive={(s) => setGiving({ what: { set: s } })} />
+          <Sets canImport={!isOff(d.import)} onGive={(s) => setGiving({ what: { set: s } })} />
         </div>
       )}
       {giving && <GiveHomework {...giving} onClose={() => setGiving(null)} />}
@@ -144,10 +143,12 @@ function GroupRow({ g, chosen, onGive }: { g: HomeworkGroup; chosen: boolean; on
 
 const AI_OFF = 'An AI reads the PDFs, and you chose not to send it anything. Your saved sets still work.';
 const WHY_OFF: Record<string, string> = {
-  off: 'Reading PDFs is switched off for now. Your saved sets still work.',
+  off: 'The office hasn’t switched this on. Your saved sets still work.',
   day_limit: 'You have brought in today’s PDFs. You can go on tomorrow; your saved sets still work.',
-  month_limit: 'The school’s PDFs for this month are used up. Your saved sets still work.',
+  month_limit: 'The school has read all the PDFs it can this month. You can go on next month; your saved sets still work.',
 };
+/** The office hasn't switched importing on (or off again): nothing a teacher can do about it. */
+const isOff = (l: HomeworkHome['import']) => !l.on && (l.why_off ?? 'off') === 'off';
 const nameOf = (file: string) => file.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 120);
 
 function Import({ limits }: { limits: HomeworkHome['import'] }) {
@@ -184,7 +185,7 @@ function Import({ limits }: { limits: HomeworkHome['import'] }) {
   return (
     <section>
       <h2 className="t-title3 mb-1 text-ink">Bring in a PDF</h2>
-      <p className="t-footnote mb-3 text-ink-2">
+      <p className={`t-footnote mb-3 text-ink-2 ${isOff(limits) ? 'hidden' : ''}`}>
         An AI reads your PDF and solves the questions; you check them before your students see anything. Up to {Math.round(limits.max_bytes / 1048576)} MB and {limits.max_pages} pages.
       </p>
       {!limits.on && limits.why_off === 'ai_not_allowed' ? (
@@ -257,7 +258,8 @@ function Import({ limits }: { limits: HomeworkHome['import'] }) {
   );
 }
 
-const UPLOAD_ERROR: Record<string, string> = { import_off: WHY_OFF.off!, import_day_limit: WHY_OFF.day_limit!, import_month_limit: WHY_OFF.month_limit! };
+// The month's limit isn't here: the API's own words say whether the month is over or only this file is too long.
+const UPLOAD_ERROR: Record<string, string> = { import_off: WHY_OFF.off!, import_day_limit: WHY_OFF.day_limit! };
 
 function UploadRow({ u }: { u: Upload }) {
   const allowed = useAiAnswer() !== false;
@@ -340,7 +342,7 @@ function UploadRow({ u }: { u: Upload }) {
 
 // --- Saved sets ---------------------------------------------------------------
 
-function Sets({ onGive }: { onGive: (s: HomeworkSet) => void }) {
+function Sets({ canImport, onGive }: { canImport: boolean; onGive: (s: HomeworkSet) => void }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [archived, setArchived] = useState(false);
@@ -383,7 +385,7 @@ function Sets({ onGive }: { onGive: (s: HomeworkSet) => void }) {
         <ErrorState title="Your sets didn’t load" message={describeError(list.error)} onRetry={() => void list.refetch()} retrying={list.isFetching} />
       ) : list.data.sets.length === 0 ? (
         <div className="rounded-card border border-line bg-surface">
-          <EmptyState icon={FileText} title={q ? `Nothing matches “${q}”` : archived ? 'Nothing archived' : 'No saved sets yet'} message={q || archived ? undefined : 'A PDF you bring in stays here, to give to any group again.'} />
+          <EmptyState icon={FileText} title={q ? `Nothing matches “${q}”` : archived ? 'Nothing archived' : 'No saved sets yet'} message={q || archived || !canImport ? undefined : 'A PDF you bring in stays here, to give to any group again.'} />
         </div>
       ) : (
         <ul className="flex flex-col gap-2.5">
