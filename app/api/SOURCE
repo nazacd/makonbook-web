@@ -1,2 +1,2 @@
-74e85f5a418003ff7963ecc044d7c65cf09938f8
-# nazacd/makonbook-api branch claude/weekly-ratings (with claude/store-requirements; not merged yet); refresh from main with `npm run api:pull -w app` once it merges.
+f86354f8ca106345a8af89a9616c135ed17c8c98
+# nazacd/makonbook-api branch claude/parent-app (with main; not merged yet); refresh from main with `npm run api:pull -w app` once it merges.

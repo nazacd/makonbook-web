@@ -657,6 +657,14 @@ the Customise menu in the header, a tick per widget, kept in this browser as
 `mb.dashboard.hidden`; Today's plan and Your SAT always stay; the hidden ones
 are named in one row at the bottom to bring back). No dragging, no editor.
 
+What parents see of a teacher (`components/accounts/ParentCard`, spec 12.7): a
+card in a HolliHop teacher's Profile from `me.parent_card` (none for others and
+from an older API) with the school's photo and number (the office changes
+them) and a Telegram username of their own. It takes two steps: saved
+(`telegram_to_confirm`, parents don't see it), then its page opened and
+"Yes, this is me", offered only after the link was pressed. The mock:
+`MOCK_PARENT_CARD=on|old`; `taken_name` is another teacher's.
+
 Permission for the AI (`api/consent.ts`, `components/consent`): a person may
 say that their text must not go to the AI company behind Mako and the check
 of chats and names. The phone app asks; **the web never asks by itself** and

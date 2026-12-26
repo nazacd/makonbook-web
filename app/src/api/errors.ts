@@ -57,6 +57,12 @@ export function describeError(error: unknown): string {
       return 'An account already uses this email. Sign in instead, or reset your password.';
     case 'invalid_telegram':
       return 'Telegram sign-in didn’t work this time. Try again, or use another way.';
+    case 'invalid_telegram_username':
+      return 'That isn’t a Telegram username. It has 5 to 32 letters, numbers or underscores, like @name_surname.';
+    case 'telegram_username_taken':
+      return 'Another teacher has this username already. Check the spelling, or tell the office.';
+    case 'telegram_username_changed':
+      return 'Your username was changed somewhere else, maybe on your phone. Look at it again.';
     case 'telegram_unavailable':
       return 'Telegram isn’t available right now. Use another way.';
     case 'telegram_taken':
