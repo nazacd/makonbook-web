@@ -1,8 +1,9 @@
-import { ArrowLeft, Check, ChevronRight, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, LifeBuoy, Plus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
 import { useGroupRoadmap, useTeacherAssignments, type GroupRoadmap } from '@/api/assignments';
+import { useBookings, type Booking } from '@/api/bookings';
 import { describeError } from '@/api/errors';
 import { useGroupHomeworkChecks } from '@/api/homework';
 import { useMe } from '@/api/queries';
@@ -14,8 +15,10 @@ import { Notice } from '@/components/Notice';
 import { GroupParked } from '@/components/practice/GroupParked';
 import { ToneBar } from '@/components/practice/cards/TestCard';
 import { EmptyState, Skeleton } from '@/components/States';
+import { BookedNote } from '@/components/support/booking';
+import { BookSheet } from '@/components/support/BookSheet';
 import { groupTitle } from '@/components/TeacherGroupRow';
-import { PageHeader, Segmented } from '@/components/ui';
+import { Action, PageHeader, Segmented } from '@/components/ui';
 import { useNow } from '@/lib/clock';
 import { dayLetters, normalCase, parseClassName } from '@/lib/groups';
 import { useGroupPractice } from '@/lib/practice/summary';
@@ -149,9 +152,21 @@ export function GroupHub() {
 function Students({ groupId, foundation }: { groupId: number; foundation: GroupFoundation | null }) {
   const practice = useGroupPractice(String(groupId));
   const roadmap = useGroupRoadmap(groupId);
+  const bookings = useBookings();
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  const [booking, setBooking] = useState(false);
+  const [booked, setBooked] = useState<Booking | null>(null);
   if (practice.isPending) return <Skeleton height={240} radius={16} />;
   if (practice.isError) return <Notice tone="error" message={describeError(practice.error)} />;
   const students = practice.data ?? [];
+  // Booking support for some of them, once the API has it.
+  const canBook = !!bookings.data;
+  const toggle = (id: number) =>
+    setTicked((t) => {
+      const next = new Set(t);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   if (students.length === 0) return <EmptyState icon={Users} title="No students yet" message="Students show up here once the office adds them to this group." />;
   const progress = new Map<number, { lessons_done: number; lessons_total: number } | undefined>(
     foundation
@@ -159,36 +174,62 @@ function Students({ groupId, foundation }: { groupId: number; foundation: GroupF
       : (roadmap.data?.students ?? []).map((s) => [s.client_id, Object.values(s.courses)[0]]),
   );
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-      {students.map((s) => {
-        const full = s.attempts.find((a) => a.total != null);
-        const latest = s.attempts[0];
-        const p = progress.get(s.client_id);
-        return (
-          <li key={s.client_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <span className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-              <Avatar kind="student" firstName={s.first_name} lastName={s.last_name} id={s.client_id} size={36} />
-              <span className="t-subhead truncate font-semibold text-ink">{normalCase(`${s.first_name} ${s.last_name}`)}</span>
-            </span>
-            <span className="w-32">
-              <span className="t-caption block font-normal text-ink-3">Latest mock</span>
-              <span className="t-headline text-ink tabular">{full ? full.total : latest ? `${latest.sections[0] === 'math' ? 'Math' : 'R&W'} ${latest.scores[latest.sections[0]!]?.score}` : '—'}</span>
-            </span>
-            <span className="w-44">
-              <span className="t-caption flex justify-between font-normal text-ink-3">
-                <span>{foundation ? 'Foundation' : 'Roadmap'}</span>
-                {p && (
-                  <span className="tabular">
-                    {p.lessons_done}/{p.lessons_total}
-                  </span>
-                )}
+    <>
+      {booked && <BookedNote b={booked} what="booked" link onClose={() => setBooked(null)} />}
+      {canBook && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="t-subhead min-w-0 flex-1 basis-56 text-ink-2" aria-live="polite">
+            {ticked.size === 0 ? 'Does somebody need extra help? Tick them and book a support lesson.' : ticked.size === 1 ? '1 student ticked' : `${ticked.size} students ticked`}
+          </p>
+          <Action icon={LifeBuoy} variant={ticked.size ? 'primary' : 'outline'} onClick={() => setBooking(true)}>
+            Book support
+          </Action>
+        </div>
+      )}
+      {booking && (
+        <BookSheet
+          group={groupId}
+          students={students.map((s) => s.client_id).filter((id) => ticked.has(id))}
+          onClose={() => setBooking(false)}
+          onDone={(b) => {
+            setBooking(false);
+            setTicked(new Set());
+            setBooked(b);
+          }}
+        />
+      )}
+      <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        {students.map((s) => {
+          const full = s.attempts.find((a) => a.total != null);
+          const latest = s.attempts[0];
+          const p = progress.get(s.client_id);
+          return (
+            <li key={s.client_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <label className={`flex min-w-0 flex-1 basis-56 items-center gap-3 ${canBook ? 'cursor-pointer' : ''}`}>
+                {canBook && <input type="checkbox" checked={ticked.has(s.client_id)} onChange={() => toggle(s.client_id)} className="size-[18px] shrink-0 accent-[var(--color-primary)]" />}
+                <Avatar kind="student" firstName={s.first_name} lastName={s.last_name} id={s.client_id} size={36} />
+                <span className="t-subhead truncate font-semibold text-ink">{normalCase(`${s.first_name} ${s.last_name}`)}</span>
+              </label>
+              <span className="w-32">
+                <span className="t-caption block font-normal text-ink-3">Latest mock</span>
+                <span className="t-headline text-ink tabular">{full ? full.total : latest ? `${latest.sections[0] === 'math' ? 'Math' : 'R&W'} ${latest.scores[latest.sections[0]!]?.score}` : '—'}</span>
               </span>
-              {p ? <ToneBar className="mt-1.5" value={p.lessons_total ? p.lessons_done / p.lessons_total : 0} color="var(--color-teal)" /> : <span className="t-footnote text-ink-3">—</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+              <span className="w-44">
+                <span className="t-caption flex justify-between font-normal text-ink-3">
+                  <span>{foundation ? 'Foundation' : 'Roadmap'}</span>
+                  {p && (
+                    <span className="tabular">
+                      {p.lessons_done}/{p.lessons_total}
+                    </span>
+                  )}
+                </span>
+                {p ? <ToneBar className="mt-1.5" value={p.lessons_total ? p.lessons_done / p.lessons_total : 0} color="var(--color-teal)" /> : <span className="t-footnote text-ink-3">—</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

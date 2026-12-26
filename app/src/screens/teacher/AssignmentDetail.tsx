@@ -77,6 +77,15 @@ export function AssignmentDetail() {
               {KIND[d.kind].label} for <Link to={`/groups/${d.group_id}`} className="font-semibold text-accent hover:underline">{teacherTitle(parseClassName(d.group_name))}</Link>
               {d.status === 'scheduled' && <>, opens {dueLong(d.opens_at)} ({dueRelative(d.opens_at, now)})</>}, due {dueLong((a ?? d).due_at)} ({dueRelative((a ?? d).due_at, now)})
             </p>
+            {d.set_id && (
+              <p className="t-footnote mt-0.5 text-ink-3">
+                From{' '}
+                <Link to={`/homework/sets/${d.set_id}`} className="font-semibold text-accent hover:underline">
+                  your saved set
+                </Link>
+                : correct a question there and the results follow
+              </p>
+            )}
             {d.lesson && <p className="t-footnote mt-0.5 text-ink-3">{d.lesson.unit_title}, {d.lesson.title}</p>}
              {d.test && <p className="t-footnote mt-0.5 text-ink-3">{testName(d.test.title)}, {d.test.sections.map((x) => SECTION_LABEL[x]).join(' + ')}</p>}
             {(a ?? d).instructions && <p className="t-footnote mt-2 max-w-2xl whitespace-pre-line text-ink-2">{(a ?? d).instructions}</p>}
@@ -423,6 +432,7 @@ function WorkModal({ assignment, student, img, onClose }: { assignment: Detail; 
                   </span>
                 </div>
                 <QuestionView q={full} img={shown} given={item?.given ?? null} compact />
+                {item?.note && <p className="t-footnote mt-3 rounded-control bg-watch-tint px-3.5 py-2.5 text-ink">Told to the student: {item.note}</p>}
               </li>
             );
           })}

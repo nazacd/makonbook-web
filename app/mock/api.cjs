@@ -273,11 +273,13 @@ function buildRoadmap(p, id) {
   return { ...summary, countries: c.countries.map((k) => ({ ...k, code: COUNTRY_CODES[k.id] || null })), units };
 }
 const findLesson = (id, lid) => { const c = courses[id]; if (!c) return null; for (const u of c.units) for (const l of u.lessons) if (l.id === lid) return { u, l }; return null; };
-const strip = (q) => ({ id: q.id, position: q.position, type: q.type, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, domain: q.domain, skill: q.skill, difficulty: q.difficulty });
+const strip = (q) => ({ id: q.id, position: q.position, type: q.type, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, domain: q.domain, skill: q.skill, difficulty: q.difficulty, ...(q.own ? { own: true, answer_kind: q.answer_kind } : {}) });
+/** A typed answer as the marker reads it, roughly: spaces, case and the order of a list don't matter. */
+const sameAnswer = (kind, a, b) => { const n = (s) => String(s).toLowerCase().replace(/\s+/g, '').replace(/[−–]/g, '-').replace(/,/g, '.'); const l = (s) => (kind === 'list' ? n(s).split(';').sort().join(';') : n(s)); return l(a) === l(b); };
 let competitionsApi = null; // mock/competitions.cjs, below
 const assessmentOut = (a) => { const o = assessmentBase(a); return a.kind === 'competition' && competitionsApi ? competitionsApi.decorate(a, o) : o; };
 const assessmentBase = (a) => ({ id: a.id, kind: a.kind, roadmap_id: a.roadmap_id, lesson_id: a.lesson_id, homework_index: a.homework_index, assignment: a.assignment || null, title: a.title, subject: a.subject, created_at: a.created_at, finished_at: a.finished_at,
-  questions: a.finished_at ? a.questions : a.questions.map((q) => (a.checked && q.id in a.checked ? q : strip(q))), images: {}, answers: Object.fromEntries(a.questions.map((q) => [q.id, a.answers[q.id] ?? null])), times: a.times || {}, result: a.result, practice: a.practice || null, checked: a.finished_at ? {} : Object.fromEntries(Object.entries(a.checked || {})) });
+  questions: a.finished_at ? a.questions : a.questions.map((q) => (a.checked && q.id in a.checked ? q : strip(q))), images: a.questions.some((q) => q.own) ? Object.fromEntries(Object.entries(shared.ownImages).filter(([k]) => a.questions.some((q) => q.stem.includes(k)))) : {}, answers: Object.fromEntries(a.questions.map((q) => [q.id, a.answers[q.id] ?? null])), times: a.times || {}, result: a.result, practice: a.practice || null, checked: a.finished_at ? {} : Object.fromEntries(Object.entries(a.checked || {})) });
 
 const err = (res, status, code, message, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', ...extra }); res.end(JSON.stringify({ error: { code, message, request_id: 'req_demo' } })); };
 const json = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
@@ -296,6 +298,7 @@ const assignmentsApi = require('./assignments.cjs')(shared);
 competitionsApi = require('./competitions.cjs')(shared);
 const arenaApi = require('./arena.cjs')(shared); // the Arena: duels, the stream, bots
 const tutorApi = require('./tutor.cjs')({ ...shared, packages }); // Mako the tutor
+const setsApi = require('./homework-sets.cjs')(shared); // teachers' own homework from a PDF
 const examsApi = require('./exams.cjs')(shared); // monthly, mid-term and final exams on paper, and the course grades
 const supportApi = require('./support.cjs')(shared); // support lessons: students ask, support teachers plan
 const homeworkApi = require('./homework.cjs')({ people, roster, json, err }); // homework checks (spec 43.3), read only here
@@ -304,7 +307,7 @@ http.createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks);
   // Pictures come as their own bytes; everything else is JSON.
-  const isImage = /^image\//.test(req.headers['content-type'] || '');
+  const isImage = /^(image\/|application\/octet-stream)/.test(req.headers['content-type'] || '');
   const body = chunks.length && !isImage ? JSON.parse(raw.toString()) : {};
   const auth = req.headers.authorization?.replace(/^Bearer /, '');
   const url = req.url.split('?')[0];
@@ -413,7 +416,7 @@ http.createServer(async (req, res) => {
     return signIn(res, p);
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
-  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } if ('MOCK_PARENT_CARD' in body) setParentCard(body.MOCK_PARENT_CARD !== 'old'); return json(res, 204); }
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY', 'MOCK_SETS', 'MOCK_BOOKING', 'MOCK_TAKEN']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } if ('MOCK_PARENT_CARD' in body) setParentCard(body.MOCK_PARENT_CARD !== 'old'); return json(res, 204); }
   // The team accepts every name that waits.
   if (url === '/v1/mock/names' && req.method === 'POST') { for (const p of Object.values(people)) for (const [k, v] of Object.entries(p.names_waiting || {})) if (v) { p[k] = v; p.names_waiting[k] = null; } return json(res, 204); }
   if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
@@ -447,6 +450,7 @@ http.createServer(async (req, res) => {
   }
   if (universitiesApi.route(url, req, res, json, err, me)) return;
   if (homeworkApi(url, req, res, me)) return;
+  if (setsApi(url, req, res, me, body, new URL(req.url, 'http://x').searchParams, raw)) return;
   if (foundationApi(url, req, res, me, { json, err, body })) return;
   // Onboarding and roadmaps.
   if (url === '/v1/me/onboarding' && req.method === 'GET') { const o = onboardings.get(me.login); return o ? json(res, 200, o) : err(res, 404, 'not_found', 'no onboarding yet'); }
@@ -495,8 +499,8 @@ http.createServer(async (req, res) => {
     a.answers = { ...a.answers, ...(input.answers || {}) };
     a.times = { ...(a.times || {}), ...(input.times || {}) };
     if (mm[2] === '/answers') return json(res, 204);
-    const items = a.questions.map((q) => { const given = a.answers[q.id] ?? null; const ok = given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).includes(String(given).trim()));
-      return { question_id: q.id, given, correct: ok, correct_answer: q.type === 'mcq' ? q.correct : (q.accepted || [''])[0], explanation: q.explanation }; });
+    const items = a.questions.map((q) => { const given = a.answers[q.id] ?? null; const ok = given != null && (q.type === 'mcq' ? given === q.correct : (q.accepted || []).some((x) => sameAnswer(q.answer_kind, x, given)));
+      return { question_id: q.id, given, correct: ok, correct_answer: q.type === 'mcq' ? q.correct : (q.accepted || [''])[0], explanation: q.explanation, note: !ok && given && q.own && q.answer_kind === 'expression' && /[()]/.test(given) ? 'Your answer has the right value, but it isn’t finished. Open all the brackets.' : null }; });
     const correct = items.filter((x) => x.correct).length; const percent = Math.round((100 * correct) / items.length);
     const passed = a.kind === 'homework' ? true : percent >= 70; let lessonIsDone = false;
     if (a.lesson_id) {

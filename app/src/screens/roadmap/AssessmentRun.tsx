@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Calculator as CalculatorIcon, Check, ChevronDown, ChevronLeft, ChevronUp, EllipsisVertical, Flag, GraduationCap, Highlighter, LayoutGrid, ListChecks, Lock, Pause, Play, RotateCcw, ScrollText, Shuffle, Star, Strikethrough, Trophy, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -29,6 +29,7 @@ import { MakoRow, useMakoHere, useMakoOff } from '@/components/tutor/MakoButtons
 import { MakoPanel, type MakoCommand } from '@/components/tutor/MakoPanel';
 import { RemixBody, RemixNote, RemixPassage, RemixPicker, RemixTag, RemixWash, remixErrorText, remixRetryable, useRemix } from '@/components/tutor/Remix';
 import { RichContent, type ImageLinks } from '@/components/practice/RichContent';
+import { Skeleton } from '@/components/States';
 import { useNow } from '@/lib/clock';
 import { usePerson } from '@/lib/practice/hooks';
 import type { PackageImage, Subject } from '@/lib/practice/types';
@@ -42,6 +43,9 @@ import { useTitle } from '@/lib/title';
 // the right answer and its explanation.
 
 const LETTERS = ['A', 'B', 'C', 'D'];
+// Only a teacher's own questions take letters in a typed answer, and the field brings the courses' maths.
+const TypedAnswer = lazy(() => import('@/components/practice/TypedAnswer').then((m) => ({ default: m.TypedAnswer })));
+const lettersIn = (q: AssessmentQuestion) => !!q.answer_kind && !['choice', 'number'].includes(q.answer_kind);
 
 /** Where leaving goes: the assignment's tab, or the roadmap lesson. */
 const ASSIGNMENT_TAB = { homework: '/homework', level_check: '/level-checks', exam: '/exams' } as const;
@@ -402,7 +406,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
         </button>
         <span className="ml-auto flex items-center gap-0.5">
           {q.difficulty && <span className="t-micro mr-1.5 hidden text-ink-3 sm:inline">{q.difficulty}</span>}
-          {a.kind === 'practice' && <SaveButton id={q.id} />}
+          {a.kind === 'practice' && !q.own && <SaveButton id={q.id} />}
           {q.type === 'mcq' && !review && (
             <button type="button" onClick={() => setCrossOut((v) => !v)} aria-pressed={crossOut} aria-label="Cross out answer choices" title="Cross out answer choices" className={`flex size-8 items-center justify-center rounded-full ${crossOut ? 'bg-ink text-surface' : 'text-ink-2 hover:bg-paper hover:text-ink'}`}>
               <Strikethrough size={16} strokeWidth={2.2} aria-hidden="true" />
@@ -431,9 +435,15 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
           ))}
         </div>
       ) : (
-        <div className="mt-5 max-w-xs">
+        <div className={`mt-5 ${lettersIn(q) ? 'max-w-md' : 'max-w-xs'}`}>
           <p className="t-micro mb-2 text-ink-3">Your answer</p>
-          <GridInInput value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
+          {lettersIn(q) ? (
+            <Suspense fallback={<Skeleton height={48} radius={12} />}>
+              <TypedAnswer key={q.id} kind={q.answer_kind!} value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
+            </Suspense>
+          ) : (
+            <GridInInput value={answers[q.id] ?? ''} onChange={(v) => answer(v === '' ? null : v)} />
+          )}
         </div>
       )}
       {review && (
@@ -578,7 +588,7 @@ function Run({ a, skew }: { a: Assessment; skew: number }) {
                 <MenuItem icon={ScrollText} label="Directions" className="md:hidden" onClick={() => (setShowMore(false), setShowDirections(true))} />
                 {math && <MenuItem icon={BookOpen} label="Reference" className="sm:hidden" onClick={() => (setShowMore(false), setShowReference(true))} />}
                 <MenuItem icon={LayoutGrid} label="All questions" onClick={() => (setShowMore(false), setShowNav(true))} />
-                <MenuItem icon={Flag} label="Report an issue" onClick={() => (setShowMore(false), setReporting(true))} />
+                {!q.own && <MenuItem icon={Flag} label="Report an issue" onClick={() => (setShowMore(false), setReporting(true))} />}
                 <MenuItem icon={ListChecks} label={ownPace ? 'Finish the set' : 'Finish and check'} onClick={askFinish} />
               </MoreMenu>
             )}
@@ -888,6 +898,7 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
           <span>Answer: {item?.correct_answer}</span>
         </span>
       </button>
+      {item?.note && <p className="t-footnote border-t border-line bg-watch-tint px-4 py-2.5 text-ink">{item.note}</p>}
       {open && (
         <div className="border-t border-line p-4">
           {q.passage && <RichContent text={q.passage} images={images} links={links} className="rich t-subhead mb-3 text-ink-2" />}
@@ -913,9 +924,11 @@ function Review({ assessment, q, n, item, images, links }: { assessment: string;
             </div>
           )}
           <MakoRow target={{ questionId: q.id, assessmentId: assessment, letters: q.type === 'mcq' && q.choices ? LETTERS.filter((l) => q.choices![l] != null) : [] }} remix={!q.figures?.length} />
-          <button type="button" onClick={() => setReporting(true)} className="t-footnote mt-3 flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
-            <Flag size={14} aria-hidden="true" /> Report an issue with this question
-          </button>
+          {!q.own && (
+            <button type="button" onClick={() => setReporting(true)} className="t-footnote mt-3 flex items-center gap-1.5 font-semibold text-ink-2 hover:text-ink">
+              <Flag size={14} aria-hidden="true" /> Report an issue with this question
+            </button>
+          )}
         </div>
       )}
       {reporting && <ReportIssue question={{ assessment, question_id: q.id, label: `Question ${n}` }} onClose={() => setReporting(false)} />}

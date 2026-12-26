@@ -69,6 +69,14 @@ export function describeError(error: unknown): string {
       return 'That Telegram account is already linked to another SATMAKON account.';
     case 'photo_too_large':
       return 'That photo is too big. Choose a smaller picture.';
+    case 'support_slot_taken':
+      return 'Somebody was faster: that time is taken now.';
+    case 'support_students_busy':
+      return 'Somebody has another lesson then.';
+    case 'support_full':
+      return 'There aren’t enough places left in that lesson.';
+    case 'no_support_teacher':
+      return 'You don’t have a support teacher yet. Please ask the office.';
     case 'invalid_photo':
       return 'That file isn’t a picture we can use. Try a JPEG or PNG.';
     case 'phone_required':
@@ -120,6 +128,17 @@ export function describeError(error: unknown): string {
     // The Foundation course's practice (spec 41.8).
     case 'marker_unavailable':
       return 'Checking is not available right now. Try again in a minute.';
+    // A teacher's own homework: the API's words say what is wrong with the file, the question or the choice.
+    // This month's limit: over, or only this file is too long for what is left.
+    case 'invalid_homework':
+    case 'import_month_limit':
+      return error.message;
+    case 'set_state':
+      return 'This PDF is still being read. Try again when it is done.';
+    case 'import_off':
+      return 'Reading PDFs is switched off for now.';
+    case 'import_day_limit':
+      return 'No more PDFs can be read for now. Your saved sets still work.';
     case 'lesson_locked':
       return 'This isn’t open yet. Your teacher opens it for your class, or finish the lesson before.';
     case 'no_extra_practice':

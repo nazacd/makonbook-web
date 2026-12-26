@@ -4,8 +4,10 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 
 import { isDue, useMyAssignments, useNotifications } from '@/api/assignments';
 import { useFoundationMap } from '@/api/foundation';
+import { useHomeworkHome } from '@/api/homeworkSets';
 import { useMe } from '@/api/queries';
-import { usePlanner } from '@/api/support';
+import { needsTeacher, useBookings } from '@/api/bookings';
+import { needsTime, usePlanner } from '@/api/support';
 import { useAuth } from '@/auth/session';
 import { Avatar } from '@/components/Avatar';
 import { ShieldMark, Wordmark } from '@/components/brand/Logo';
@@ -68,6 +70,8 @@ const STUDENT_TABS = ['/', '/classes', '/roadmaps', ASSESSMENTS_TAB];
 const TEACHER: Item[] = [
   { to: '/', label: 'Today', icon: CalendarCheck, end: true },
   { to: '/assignments', label: 'Assignments', icon: FileStack },
+  // Their own sets and the groups without homework: once the API has it.
+  { to: '/homework', label: 'Homework', icon: BookOpenCheck },
   { to: '/groups', label: 'Groups', icon: Users },
   // The Foundation course's lessons (spec 41), shown only while the API serves the course.
   { to: '/teach/foundation', label: 'Curriculum', icon: BookMarked },
@@ -83,7 +87,7 @@ const TEACHER: Item[] = [
 const TEACHER_TABS = ['/', '/assignments', '/groups', '/practice'];
 // A support teacher the office made an account for (spec 36.6), without a
 // group: the pages that only work on groups would be empty.
-const GROUP_PAGES = ['/assignments', '/groups', '/rating', '/practice'];
+const GROUP_PAGES = ['/assignments', '/homework', '/groups', '/rating', '/practice'];
 const NO_GROUPS_TABS = ['/', '/support', '/words', '/library'];
 
 const SHORT: Record<string, string> = { '/': 'Home', '/practice': 'Tests', '/words': 'Words', '/roadmaps': 'Roadmap', '/assignments': 'Assign', '/support': 'Support' };
@@ -133,13 +137,19 @@ export function AppShell() {
   const due = (kind: string) => (assignments.data ?? []).filter((a) => a.kind === kind && isDue(a)).length;
   const notifications = useNotifications(!!me && !phoneless);
   const unread = notifications.data?.unread ?? 0;
-  // Support teachers (the office's choice, `me.support`): the students waiting for a time. Other teachers have no support lessons.
+  // Support teachers (the office's choice, `me.support`): the students waiting for a time, and lessons to move.
   const planner = usePlanner(teacher && !!me?.support);
-  const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0);
+  const supportWaiting = (planner.data?.waiting ?? []).reduce((n, w) => n + w.requests.length, 0) + (planner.data?.sessions ?? []).filter(needsTime).length;
   const foundation = useFoundationMap(teacher);
   // The groups come with `me`, so they are never "still loading" here.
   const noGroups = supportOnly(me);
-  const teacherItems = TEACHER.filter((i) => (i.to !== '/support' || me?.support) && (i.to !== '/teach/foundation' || !!foundation.data) && !(noGroups && GROUP_PAGES.includes(i.to))).map((i) => (i.to === '/support' ? { ...i, count: supportWaiting } : i));
+  const homework = useHomeworkHome({ enabled: teacher && !noGroups });
+  // Any teacher with groups books support lessons for their students, once the API has it.
+  const bookings = useBookings(teacher && !!me?.groups.length);
+  const bookingsNeed = (bookings.data?.coming ?? []).filter(needsTeacher).length;
+  const teacherItems = TEACHER.filter((i) => (i.to !== '/support' || me?.support || !!bookings.data) && (i.to !== '/teach/foundation' || !!foundation.data) && (i.to !== '/homework' || !!homework.data) && !(noGroups && GROUP_PAGES.includes(i.to))).map((i) =>
+    i.to === '/support' ? { ...i, count: supportWaiting + bookingsNeed } : i.to === '/homework' ? { ...i, count: homework.data!.groups.filter((g) => g.needs).length } : i,
+  );
   const order = useNavOrder(usePerson());
   const everything = teacher ? teacherItems : STUDENT.map((i) => (ASSESSMENT_KIND[i.to] ? { ...i, count: due(ASSESSMENT_KIND[i.to]!) } : i));
   const items = arrange(hasArena(me) ? everything : everything.filter((i) => i.to !== '/arena'), order.saved);
@@ -222,7 +232,7 @@ export function AppShell() {
   );
 }
 
-const isActive = (pathname: string, item: Item) => (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
+const isActive = (pathname: string, item: Item) => (item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`) || (item.to === '/support' && pathname.startsWith('/support-bookings')));
 
 /** A sidebar row and the gap under it: how far a dragged row moves per place. */
 const ROW_STEP = 41;

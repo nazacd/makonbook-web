@@ -14,9 +14,10 @@ export const answerWord = (now: boolean | null) => (now === null ? 'Not asked ye
 
 const hasMako = (me: Profile | undefined) => me?.kind === 'student' && me.status !== 'registered';
 
-/** What is sent for this person: only what they have. */
-export function aiSends(me: Profile | undefined): string[] {
+/** What is sent for this person: only what they have. `pdfs`: a teacher who can bring in their own homework. */
+export function aiSends(me: Profile | undefined, pdfs = false): string[] {
   return [
+    ...(pdfs ? ['The PDFs you import as homework: their pages, to read the questions and find the answers.'] : []),
     ...(hasMako(me) ? ['What you ask Mako, with the exercise and your answer. That is how he writes his answers.'] : []),
     ...(hasArena(me) ? ['Your messages in the Arena, with a few messages before them. They are checked before others read them.'] : []),
     'Names you choose, for yourself or a cup, and word decks you share. They are checked too.',
@@ -27,8 +28,8 @@ export function aiSends(me: Profile | undefined): string[] {
 }
 
 /** What "no" means, said before they choose. */
-export function aiIfNo(me: Profile | undefined): string {
-  const off = [...(hasMako(me) ? ['Mako is off'] : []), ...(hasArena(me) ? ['you can read the chats but not write in them'] : []), 'a person at the school looks at the names and decks first'];
+export function aiIfNo(me: Profile | undefined, pdfs = false): string {
+  const off = [...(pdfs ? ['you can’t import a PDF'] : []), ...(hasMako(me) ? ['Mako is off'] : []), ...(hasArena(me) ? ['you can read the chats but not write in them'] : []), 'a person at the school looks at the names and decks first'];
   const list = off.length > 1 ? `${off.slice(0, -1).join(', ')}, and ${off.at(-1)}` : off[0]!;
   return `If you say no, ${list}. Your homework and results don’t change. You can choose again at any time in your Profile.`;
 }

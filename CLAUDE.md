@@ -314,6 +314,29 @@ checks of `mock/homework.cjs`, `=first` their first version; the last three also
 /v1/mock/switch`); never commit lesson
 content.
 
+Teachers' own homework (`api/homeworkSets.ts`; `/homework` for a teacher, `/homework/sets/:id`
+full screen; hidden on a 404 and for a teacher without groups; a teacher who
+said no to the AI can't import, nor anybody while the office hasn't switched
+importing on; the rest works): a PDF is read by an AI
+into a set of questions, the teacher checks them, and gives the set to groups
+as ordinary homework, again and again. `lib/homework/upload.ts` sends the
+file in small parts from any page and waits out a lost connection.
+`screens/teacher/Homework`: the groups, those with no homework since their
+last lesson first ("Given on paper" and "No homework this time" beside Give
+homework; said without blame), the drop zone, the saved sets.
+`screens/teacher/HomeworkSet`: the PDF's pages beside one question at a time,
+those to check first, all by keyboard (the keys are listed behind `?`); the
+editor (`QuestionEditor`) saves each field when it is left; a picture is cut
+out by drawing a box on the page (`PdfPane`). A typed answer says how it
+will be marked (`Counts`, from the API); a question nobody could read has its
+place with no text, to copy in or leave out. `GiveHomework` proposes the next
+lesson as the deadline and sends one `key` per opening, so nothing is given
+twice. Students answer an `answer_kind` of expression, list, equation or text
+in the courses' field (`components/practice/TypedAnswer`, loaded only then).
+The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
+file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question;
+`MOCK_SETS=on|off|limit|month|month-end|old`).
+
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
 homework, level checks and exams with deadlines; the whole group gets the same
 questions; the first finished work is the result (later tries are practice),
@@ -651,6 +674,28 @@ search and the phone's tabs, where Support lessons comes forward; their
 addresses still open. Today shows the way to the support lessons and where
 homework is marked (`SupportWork`). A HolliHop teacher whose groups have ended
 keeps the whole menu: old assignments and missed ratings are there.
+
+Teachers book support lessons for their own students (spec 36.7;
+`api/bookings.ts`):
+with the support teacher the office attached to them, at one of that
+person's free times; it stands at once. An API without it answers 404 and
+nothing of it shows; a teacher without a support teacher is told to ask the
+office. `components/support/BookSheet` is the one sheet: from ticked rows of
+a group's student table, from Support lessons (a group to choose), and to
+change a booking or book a cancelled one again. The times are seven days in
+columns (`TimeWeek`; green suits everybody ticked, a grey one says who has
+what, an amber one who *may* have a lesson, `maybe`: said, never in the way);
+ticking needs no new call (each slot names its busy students), another
+length of topic does (own words always take an hour, `own_words`). A refusal (`Refused`) offers the API's nearest times.
+The note is for the support teacher only: never on a student's page.
+`screens/teacher/SupportBookings` (`/support-bookings`, and `/<id>` from a
+notification) lists what needs another time first, then coming, then who
+came in pages of 20; a `problem` that isn't `sure` stays where it is and
+isn't counted; somebody who is a support teacher too gets tabs between it and the
+planner. The planner has the lessons with a `problem` first and moves one in
+one step. Students see who booked, "I can’t come", and their own teacher's
+support teacher first (`yours`). Mock: `mock/support-bookings.cjs`,
+`MOCK_BOOKING=old|none|full`, `MOCK_TAKEN=1` (somebody was faster).
 
 Dashboard widgets can be hidden, lightly (`components/dashboard/Customise`:
 the Customise menu in the header, a tick per widget, kept in this browser as

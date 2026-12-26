@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { useTeacherAssignments, type Assignment, type AssignmentKind } from '@/api/assignments';
 import { describeError } from '@/api/errors';
+import { useHomeworkHome } from '@/api/homeworkSets';
 import { useMe } from '@/api/queries';
 import { TeacherAssignmentRow } from '@/components/assignments/TeacherAssignmentRow';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
@@ -28,6 +29,7 @@ export function TeacherAssignments() {
   const me = useMe().data;
   const now = useNow();
   const list = useTeacherAssignments();
+  const needs = useHomeworkHome().data?.groups.filter((g) => g.needs).length ?? 0;
   const [tab, setTab] = useState<Tab>('active');
   const [group, setGroup] = useState<number | 'all'>('all');
   const [kind, setKind] = useState<AssignmentKind | 'all'>('all');
@@ -51,6 +53,12 @@ export function TeacherAssignments() {
           </Link>
         }
       />
+      {needs > 0 && (
+        <Link to="/homework" className="mb-4 flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 hover:bg-surface-2">
+          <span className="t-subhead min-w-0 flex-1 text-ink">{needs === 1 ? 'One group has no homework since its last lesson.' : `${needs} groups have no homework since their last lesson.`}</span>
+          <span className="t-footnote shrink-0 font-semibold text-accent">Give homework</span>
+        </Link>
+      )}
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <div className="max-w-full overflow-x-auto no-scrollbar">
           <Segmented
