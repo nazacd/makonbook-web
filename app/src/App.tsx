@@ -39,6 +39,7 @@ const Grades = page(() => import('@/screens/Grades'), 'Grades');
 const TermExamsMoved = page(() => import('@/screens/Grades'), 'TermExamsMoved');
 const TermExamResult = page(() => import('@/screens/TermExamResult'), 'TermExamResult');
 const SupportPage = page(() => import('@/screens/Support'), 'Support');
+const SupportBookingsPage = page(() => import('@/screens/Support'), 'TeacherBookings');
 const WordsList = page(() => import('@/screens/WordsList'), 'WordsList');
 const Study = page(() => import('@/screens/Study'), 'Study');
 const Pairs = page(() => import('@/screens/vocab/Pairs'), 'Pairs');
@@ -207,6 +208,8 @@ export function App() {
                   <Route path="/term-exams" element={<TermExamsMoved />} />
                   <Route path="/term-exams/:seat" element={<TermExamsMoved />} />
                   <Route path="/support" element={<SupportPage />} />
+                  <Route path="/support-bookings" element={<SupportBookingsPage />} />
+                  <Route path="/support-bookings/:id" element={<SupportBookingsPage />} />
                   <Route path="/library" element={<Library />} />
                   <Route path="/universities" element={<Universities />} />
                   <Route path="/competitions" element={<Competitions />} />

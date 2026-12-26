@@ -63,6 +63,14 @@ export function describeError(error: unknown): string {
       return 'That Telegram account is already linked to another SATMAKON account.';
     case 'photo_too_large':
       return 'That photo is too big. Choose a smaller picture.';
+    case 'support_slot_taken':
+      return 'Somebody was faster: that time is taken now.';
+    case 'support_students_busy':
+      return 'Somebody has another lesson then.';
+    case 'support_full':
+      return 'There aren’t enough places left in that lesson.';
+    case 'no_support_teacher':
+      return 'You don’t have a support teacher yet. Please ask the office.';
     case 'invalid_photo':
       return 'That file isn’t a picture we can use. Try a JPEG or PNG.';
     case 'phone_required':

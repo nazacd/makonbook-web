@@ -65,6 +65,11 @@ export function useRateSupport() {
 
 // Support teachers -----------------------------------------------------------
 
+/** What teachers booked in a lesson; none from an API without bookings. */
+export const bookingsOf = (s: SupportSession) => (s.bookings as SupportSession['bookings'] | undefined) ?? [];
+/** Something changed under a teacher's booking in it: it wants another time. A student who only may have a lesson then doesn't count. */
+export const needsTime = (s: SupportSession) => s.status === 'scheduled' && bookingsOf(s).some((b) => b.problem?.sure);
+
 const plannerKey = ['support', 'planner'] as const;
 
 export function usePlanner(enabled = true) {

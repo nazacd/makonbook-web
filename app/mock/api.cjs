@@ -412,7 +412,7 @@ http.createServer(async (req, res) => {
     return signIn(res, p);
   }
   // The mock's own: plays Mako down, the daily limit or the old API without a restart (mock/foundation.cjs).
-  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY', 'MOCK_SETS']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } return json(res, 204); }
+  if (url === '/v1/mock/switch' && req.method === 'POST') { for (const k of ['MOCK_MAKO', 'MOCK_HOMEWORK', 'MOCK_MARKER', 'MOCK_WEEKLY', 'MOCK_SETS', 'MOCK_BOOKING', 'MOCK_TAKEN']) if (k in body) process.env[k] = String(body[k]); if ('MOCK_CONSENT' in body) { process.env.MOCK_CONSENT = body.MOCK_CONSENT; setConsent(body.MOCK_CONSENT !== 'old'); } return json(res, 204); }
   // The team accepts every name that waits.
   if (url === '/v1/mock/names' && req.method === 'POST') { for (const p of Object.values(people)) for (const [k, v] of Object.entries(p.names_waiting || {})) if (v) { p[k] = v; p.names_waiting[k] = null; } return json(res, 204); }
   if (url === '/v1/mock/join' && req.method === 'POST') { const p = people['demo.support']; const old = p.id; Object.assign(p, { id: 85, arena: true, groups: body.groups ? [people['demo.teacher'].groups[2]] : [] }); supportApi.joined(old, p.id); return json(res, 204); }
