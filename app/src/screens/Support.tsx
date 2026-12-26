@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Navigate } from 'react-router';
 
 import { ApiError } from '@/api/client';
-import type { RequestBooking, YoursCard } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
 import {
@@ -45,7 +44,7 @@ export function TeacherBookings() {
   return useMe().data?.kind === 'teacher' ? <SupportBookings /> : <Navigate to="/support" replace />;
 }
 
-const bookedBy = (r: SupportRequest) => (r as RequestBooking).booked_by ?? null;
+const bookedBy = (r: SupportRequest) => r.booked_by ?? null;
 /** Those the student asked for themselves: what a teacher booked doesn't use up their requests. */
 const askedOpen = (v: SupportView) => v.requests.filter((r) => OPEN.has(r.status) && !bookedBy(r)).length;
 
@@ -250,7 +249,7 @@ function PastRequest({ r, now }: { r: SupportRequest; now: number }) {
   const p = PAST_LABEL[r.status] ?? PAST_LABEL.cancelled!;
   const when = r.session ? sittingWhen(r.session.starts_at, r.session.ends_at) : `Asked ${relativeDay(Date.parse(r.created_at), now)}`;
   const booker = bookedBy(r);
-  const by = (r as RequestBooking).cancelled_by_who;
+  const by = r.cancelled_by_who;
   const who = by === 'teacher' && booker ? `by ${booker.name.split(' ')[0]}` : r.cancelled_by === 'student' ? 'by you' : r.cancelled_by === 'teacher' ? `by ${r.teacher.name.split(' ')[0]}` : r.cancelled_by === 'admin' ? 'by the office' : '';
   return (
     <div className="px-4 py-3.5">
@@ -362,7 +361,7 @@ function TeacherCard({ t, topics, onAsk }: { t: SupportTeacherCard; topics: Supp
   const [more, setMore] = useState(false);
   const topicName = new Map(topics.map((x) => [x.id, x.name]));
   // The support teacher of one of the student's own teachers: the API puts them first.
-  const { yours, yours_with: withWhom = [] } = t as YoursCard;
+  const { yours, yours_with: withWhom = [] } = t;
   // A lesson on a teacher's own words isn't one to ask for.
   const planned = t.sessions.filter((x) => topicName.has(x.topic_id));
   return (

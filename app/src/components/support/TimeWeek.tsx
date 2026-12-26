@@ -1,17 +1,29 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 
-import type { BookingSlot } from '@/api/coming';
+import type { BookingSlot } from '@/api/bookings';
 import { addDays, formatDate, schoolClock, schoolDate } from '@/lib/schedule';
 
 // The support teacher's free times, seven days at a time: a column a day, the
-// times that suit everybody in green, the others quiet (pressing one says who
-// can't, by name and lesson).
+// times that suit everybody in green, those where somebody may have a lesson in
+// amber (it can be booked), the others quiet (pressing one says who can't, by
+// name and lesson).
 
 const ROWS = 8;
 
-/** Whether nobody of `ids` has something then (nobody chosen: nobody listed). */
-export const suits = (s: Pick<BookingSlot, 'busy'>, ids: ReadonlySet<number>) => (ids.size === 0 ? s.busy.length === 0 : !s.busy.some((id) => ids.has(id)));
+type Slot = Pick<BookingSlot, 'busy' | 'maybe'>;
+type Fit = 'suits' | 'maybe' | 'busy';
+const some = (list: number[], ids: ReadonlySet<number>) => (ids.size === 0 ? list.length > 0 : list.some((id) => ids.has(id)));
+
+/** How a time is for `ids` (nobody chosen: for everybody listed). */
+export const fitOf = (s: Slot, ids: ReadonlySet<number>): Fit => (some(s.busy, ids) ? 'busy' : some(s.maybe, ids) ? 'maybe' : 'suits');
+export const suits = (s: Slot, ids: ReadonlySet<number>) => fitOf(s, ids) === 'suits';
+
+const LOOK: Record<Fit, { style: string; said: string }> = {
+  suits: { style: 'border-good/35 bg-good-tint text-good', said: 'suits everybody' },
+  maybe: { style: 'border-watch/40 bg-watch-tint text-watch', said: 'somebody may have a lesson' },
+  busy: { style: 'border-line bg-surface-2 text-ink-3', said: 'somebody can’t' },
+};
 
 export function TimeWeek({ slots, chosen, value, now, onChange }: { slots: BookingSlot[]; chosen: ReadonlySet<number>; value: string | null; now: number; onChange: (starts_at: string) => void }) {
   const today = schoolDate(now);
@@ -59,16 +71,16 @@ export function TimeWeek({ slots, chosen, value, now, onChange }: { slots: Booki
                 <span className="t-subhead tabular block font-semibold">{date.split(' ')[0]}</span>
               </p>
               {(all ? list : list.slice(0, ROWS)).map((s) => {
-                const good = suits(s, chosen);
+                const look = LOOK[fitOf(s, chosen)];
                 const on = s.starts_at === value;
                 return (
                   <button
                     key={s.starts_at}
                     type="button"
                     aria-pressed={on}
-                    aria-label={`${formatDate(d)}, ${schoolClock(Date.parse(s.starts_at))}, ${good ? 'suits everybody' : 'somebody can’t'}`}
+                    aria-label={`${formatDate(d)}, ${schoolClock(Date.parse(s.starts_at))}, ${look.said}`}
                     onClick={() => onChange(s.starts_at)}
-                    className={`tabular h-9 rounded-[9px] border text-[12.5px] font-semibold transition-colors ${on ? 'border-primary bg-primary text-on-primary' : good ? 'border-good/35 bg-good-tint text-good hover:border-good' : 'border-line bg-surface-2 text-ink-3 hover:border-line-strong'}`}>
+                    className={`tabular h-9 rounded-[9px] border text-[12.5px] font-semibold transition-colors ${on ? 'border-primary bg-primary text-on-primary' : `${look.style} hover:border-line-strong`}`}>
                     {schoolClock(Date.parse(s.starts_at))}
                   </button>
                 );
@@ -78,8 +90,9 @@ export function TimeWeek({ slots, chosen, value, now, onChange }: { slots: Booki
         })}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Key className="border-good/35 bg-good-tint" text="Suits everybody" />
-        <Key className="border-line bg-surface-2" text="Somebody can’t" />
+        <Key className={LOOK.suits.style} text="Suits everybody" />
+        {slots.some((s) => fitOf(s, chosen) === 'maybe') && <Key className={LOOK.maybe.style} text="Somebody may have a lesson" />}
+        <Key className={LOOK.busy.style} text="Somebody can’t" />
         {hidden.length > 0 && (
           <button type="button" onClick={() => setAll(true)} className="t-footnote ml-auto font-semibold text-accent hover:underline">
             Later times{hiddenGood > 0 ? ` (${hiddenGood} ${hiddenGood === 1 ? 'suits' : 'suit'} everybody)` : ''}

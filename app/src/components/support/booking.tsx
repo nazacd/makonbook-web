@@ -2,11 +2,15 @@ import { CalendarX2, Check, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { ApiError } from '@/api/client';
-import type { Booking, BookingProblem, BookingSlot, BookingStudent, BusyTime, Person } from '@/api/coming';
+import { ApiError, type Schemas } from '@/api/client';
+import type { Booking, BookingProblem, BookingSlot, BookingStudent } from '@/api/bookings';
 import { describeError } from '@/api/errors';
 import { sittingWhen } from '@/components/termExams/parts';
 import { schoolClock } from '@/lib/schedule';
+
+type Person = Schemas['SupportPerson'];
+type BusyTime = Schemas['SupportBusy'];
+type Clash = { student: Person; busy: BusyTime | null };
 
 // Pieces of booking a support lesson (spec 36) that the teacher's sheet, My
 // bookings and the support teacher's planner share.
@@ -16,18 +20,18 @@ export const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'n
 
 const clock = (iso: string) => schoolClock(Date.parse(iso));
 
-/** "has English B then (14:00 to 15:30)". */
-const busyText = (b: BusyTime) => `has ${b.kind === 'support' ? `another support lesson${b.name ? ` (${b.name})` : ''}` : b.name || 'a lesson'} then, ${clock(b.starts_at)} to ${clock(b.ends_at)}`;
+/** "has English B then, 14:00 to 15:30", or "may have …" for an extra lesson of their group. */
+const busyText = (b: BusyTime) => `${b.sure === false ? 'may have' : 'has'} ${b.kind === 'support' ? `another support lesson${b.name ? ` (${b.name})` : ''}` : b.name || 'a lesson'} then, ${clock(b.starts_at)} to ${clock(b.ends_at)}`;
 
-/** What the listed people have over a slot. */
-export function clashesOf(slot: BookingSlot, students: BookingStudent[], ids: ReadonlySet<number>): { student: Person; busy: BusyTime | null }[] {
+/** What the listed people have over a slot; `maybe`: what they only may have. */
+export function clashesOf(slot: BookingSlot, students: BookingStudent[], ids: ReadonlySet<number>, maybe = false): Clash[] {
   return students // everybody, when nobody is chosen
-    .filter((s) => slot.busy.includes(s.id) && (ids.size === 0 || ids.has(s.id)))
-    .map((s) => ({ student: s, busy: s.busy.find((b) => Date.parse(b.starts_at) < Date.parse(slot.ends_at) && Date.parse(b.ends_at) > Date.parse(slot.starts_at)) ?? null }));
+    .filter((s) => slot[maybe ? 'maybe' : 'busy'].includes(s.id) && (ids.size === 0 || ids.has(s.id)))
+    .map((s) => ({ student: s, busy: s.busy.find((b) => b.sure !== maybe && Date.parse(b.starts_at) < Date.parse(slot.ends_at) && Date.parse(b.ends_at) > Date.parse(slot.starts_at)) ?? null }));
 }
 
 /** Who can't then, by name and lesson, each with a way on. */
-export function Clashes({ list, action }: { list: { student: Person; busy: BusyTime | null }[]; action?: (p: Person) => ReactNode }) {
+export function Clashes({ list, action }: { list: Clash[]; action?: (p: Person) => ReactNode }) {
   return (
     <ul className="flex flex-col gap-2 rounded-control border border-watch/30 bg-watch-tint px-3 py-2.5">
       {list.map((c) => (
@@ -39,6 +43,22 @@ export function Clashes({ list, action }: { list: { student: Person; busy: BusyT
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Who may have a lesson then: said, never in the way. */
+export function Maybes({ slot, students, ids }: { slot: BookingSlot; students: BookingStudent[]; ids: ReadonlySet<number> }) {
+  const list = clashesOf(slot, students, ids, true);
+  if (list.length === 0) return null;
+  return (
+    <div className="mt-3 rounded-control border border-watch/30 bg-watch-tint px-3 py-2.5" role="status" ref={inView}>
+      {list.map((c) => (
+        <p key={c.student.id} className="t-subhead text-ink">
+          <b className="font-semibold">{c.student.name}</b> {c.busy ? busyText(c.busy) : 'may have a lesson then'}.
+        </p>
+      ))}
+      <p className="t-footnote mt-1 text-ink-2">It’s an extra lesson of the group. You can still choose this time.</p>
+    </div>
   );
 }
 
@@ -74,7 +94,7 @@ export function ProblemNote({ problem, children }: { problem: BookingProblem; ch
     <div className="mt-3 rounded-control border border-watch/30 bg-watch-tint px-3 py-2.5">
       <p className="t-subhead flex items-start gap-2 text-ink">
         <TriangleAlert size={16} className="mt-0.5 shrink-0 text-watch" aria-hidden="true" />
-        <span>{problem.message} The lesson stands until it is moved or cancelled.</span>
+        <span>{problem.message} {problem.sure ? 'The lesson stands until it is moved or cancelled.' : 'The lesson stands. Ask them, and move it if they do.'}</span>
       </p>
       {children}
     </div>

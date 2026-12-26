@@ -1,9 +1,8 @@
 import { CalendarClock, CalendarPlus, Check, Clock, DoorOpen, LifeBuoy, Lock, Plus, Smartphone, Trash2, Users, Video } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { useMoveSession, useMoveTimes } from '@/api/bookings';
+import { useMoveSession, useMoveTimes, type BookingSlot } from '@/api/bookings';
 import { ApiError } from '@/api/client';
-import type { BookedBy, BookingSlot, SessionBookings } from '@/api/coming';
 import { describeError } from '@/api/errors';
 import {
   bookingsOf,
@@ -30,7 +29,7 @@ import {
 } from '@/api/support';
 import { useHomeworkMarking } from '@/api/homework';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
-import { Clashes, clashesOf, inView, ProblemNote, Refused } from '@/components/support/booking';
+import { Clashes, clashesOf, inView, Maybes, ProblemNote, Refused } from '@/components/support/booking';
 import { suits, TimeWeek } from '@/components/support/TimeWeek';
 import { Face, Field, fitsHours, fromSchool, hoursText, INPUT, schoolWhen, startsIn, Stars, SubjectPills, TEXTAREA, TIME_INPUT, Toggle, weekdayOf } from '@/components/support/parts';
 import { DateLeaf, roomText, sittingWhen, untilText } from '@/components/termExams/parts';
@@ -260,11 +259,12 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
   const [moving, setMoving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const bookings = bookingsOf(s);
-  const problem = bookings.find((b) => b.problem)?.problem;
+  // What surely changed before what only may be.
+  const problem = (bookings.find((b) => b.problem?.sure) ?? bookings.find((b) => b.problem))?.problem;
   // Who came how, said per student only when it differs.
   const mixed = bookings.length > 0 && new Set(s.students.filter((x) => x.status !== 'cancelled').map((x) => bookerOf(x)?.id ?? 0)).size > 1;
   const teachers = [...new Set(bookings.map((b) => b.teacher.name))].join(' and ');
-  const canMove = !started && (s as SessionBookings).bookings !== undefined;
+  const canMove = !started && 'bookings' in s;
   const [removing, setRemoving] = useState<SupportSessionStudent | null>(null);
   const close = useCloseSession();
   const booked = s.students.filter((x) => x.status !== 'cancelled');
@@ -302,7 +302,7 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
         </ul>
         {problem && !started && (
           <ProblemNote problem={problem}>
-            <Action className="mt-2.5" icon={CalendarClock} onClick={() => setMoving(true)}>
+            <Action className="mt-2.5" variant={problem.sure ? 'primary' : 'outline'} icon={CalendarClock} onClick={() => setMoving(true)}>
               Move it
             </Action>
           </ProblemNote>
@@ -386,7 +386,7 @@ function PlannedSession({ s, now }: { s: SupportSession; now: number }) {
   );
 }
 
-const bookerOf = (st: SupportSessionStudent) => (st as BookedBy).booked_by ?? null;
+const bookerOf = (st: SupportSessionStudent) => st.booked_by ?? null;
 
 /** What each teacher who booked wrote; students never see it. */
 function BookingNotes({ list }: { list: ReturnType<typeof bookingsOf> }) {
@@ -464,6 +464,7 @@ function MoveModal({ s, onClose }: { s: SupportSession; onClose: () => void }) {
           <Clashes list={clashes} />
         </div>
       )}
+      {slot && clashes.length === 0 && <Maybes slot={slot} students={times.data?.students ?? []} ids={nobody} />}
       {move.isError && (
         <div className="mt-3" ref={inView}>
           <Refused error={move.error} onTake={choose} />

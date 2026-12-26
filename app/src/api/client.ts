@@ -1,6 +1,5 @@
 import createClient from 'openapi-fetch';
 
-import type { BookingSlot, BusyTime, Person } from './coming';
 import type { components, paths } from './schema';
 
 export type Schemas = components['schemas'];
@@ -81,7 +80,7 @@ api.use({
   },
 });
 
-export type ErrorDetail = { next_at?: string; attempt_id?: string; kind?: string; place?: string; missing?: number[]; set?: unknown; to_check?: number; nearest?: BookingSlot[]; clashes?: { student: Person; busy: BusyTime }[]; places?: number };
+export type ErrorDetail = { next_at?: string; attempt_id?: string; kind?: string; place?: string; missing?: number[]; set?: unknown; to_check?: number; nearest?: Schemas['SupportFreeSlot'][]; clashes?: { student: Schemas['SupportPerson']; busy: Schemas['SupportBusy'] }[]; places?: number };
 
 /** An error answer from the API. Branch on `code`, never on `message`. */
 export class ApiError extends Error {

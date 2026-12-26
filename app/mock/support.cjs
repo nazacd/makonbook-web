@@ -42,7 +42,7 @@ module.exports = function support(shared) {
     { id: 5, subject: 'math', name: 'Review Math mistakes', description: 'The Math questions you got wrong, one by one', minutes: 60, capacity: 20 },
     { id: 6, subject: 'math', name: 'Time management', description: 'Pacing through the Math modules', minutes: 60, capacity: 20 },
     { id: 7, subject: 'math', name: 'Module strategy', description: 'How to work through the two modules', minutes: 60, capacity: 20 },
-    { id: 8, subject: 'math', name: 'Full test review', description: 'The Math of a mock test you took, question by question', minutes: 60, capacity: 20 },
+    { id: 8, subject: 'math', name: 'Full test review', description: 'The Math of a mock test you took, question by question', minutes: 90, capacity: 20 },
     { id: 9, subject: 'math', name: 'Other question', description: 'Anything else, told in your note', minutes: 60, capacity: 20 },
     { id: 10, subject: 'english', name: 'Information and Ideas', description: 'Central ideas, details, command of evidence and inferences', minutes: 60, capacity: 20 },
     { id: 11, subject: 'english', name: 'Craft and Structure', description: 'Words in context, text structure and purpose, cross-text connections', minutes: 60, capacity: 20 },

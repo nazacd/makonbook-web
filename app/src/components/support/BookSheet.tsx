@@ -2,16 +2,15 @@ import { Check, LifeBuoy, Users } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
-import { useBook, useBookingOptions, useChangeBooking } from '@/api/bookings';
-import type { Booking, BookingChange, BookingSlot, JoinLesson } from '@/api/coming';
+import { useBook, useBookingOptions, useChangeBooking, type Booking, type BookingChange, type BookingSlot, type JoinLesson } from '@/api/bookings';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
 import { SUBJECT_LABEL, type Subject } from '@/api/support';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
 import { groupTitle } from '@/components/TeacherGroupRow';
-import { Clashes, clashesOf, inView, Refused } from '@/components/support/booking';
+import { Clashes, clashesOf, inView, Maybes, Refused } from '@/components/support/booking';
 import { Field, INPUT, TEXTAREA, Toggle } from '@/components/support/parts';
-import { suits, TimeWeek } from '@/components/support/TimeWeek';
+import { fitOf, suits, TimeWeek } from '@/components/support/TimeWeek';
 import { roomText, sittingWhen } from '@/components/termExams/parts';
 import { Action, Modal } from '@/components/ui';
 import { useNow } from '@/lib/clock';
@@ -34,16 +33,16 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
   const before = (booking?.students ?? []).filter((s) => s.status === 'booked' || (booking?.status === 'cancelled' && s.cancelled_by === booking.cancelled_by)).map((s) => s.id);
   const [ticked, setTicked] = useState<ReadonlySet<number>>(() => new Set(booking ? before : students));
   // What the times were asked for: ticking a listed student needs no new answer.
-  const [asked, setAsked] = useState<{ group?: number; students: number[]; topic: number | null }>({ group: group ?? (!booking && groups.length === 1 ? groups[0]!.id : undefined), students: booking ? before : students, topic: booking?.topic.id ?? null });
+  const [asked, setAsked] = useState<{ group?: number; students: number[]; topic: number | null; ownWords: boolean }>({ group: group ?? (!booking && groups.length === 1 ? groups[0]!.id : undefined), students: booking ? before : students, topic: null, ownWords: false });
   const [picking, setPicking] = useState(ticked.size === 0);
   // The time: undefined follows the proposal, null is none (somebody took it).
-  const [picked, setPicked] = useState<BookingSlot | null | undefined>(booking && booking.status === 'booked' && !booking.problem ? { starts_at: booking.starts_at, ends_at: booking.ends_at, suits: true, busy: [] } : undefined);
+  const [picked, setPicked] = useState<BookingSlot | null | undefined>(booking && booking.status === 'booked' && !booking.problem?.sure ? { starts_at: booking.starts_at, ends_at: booking.ends_at, suits: true, busy: [], maybe: [] } : undefined);
   const [join, setJoin] = useState<string | null>(null);
-  const [topicPick, setTopicPick] = useState<string | null>(booking ? String(booking.topic.id) : null);
+  const [topicPick, setTopicPick] = useState<string | null>(null);
   const [own, setOwn] = useState('');
   const [ownSubject, setOwnSubject] = useState<Subject>(booking?.topic.subject ?? 'math');
   const [note, setNote] = useState(booking?.note ?? '');
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(booking?.only_mine ?? false);
   const [reason, setReason] = useState('');
   const q = useBookingOptions({ ...asked, booking: booking?.id });
   const book = useBook();
@@ -70,7 +69,10 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
       </Modal>
     );
 
-  const topicId = topicPick ?? (o.topic ? String(o.topic) : '');
+  // Of a subject the support teacher gives: theirs may be another one than when it was booked.
+  const gives = (s: Subject) => o.support_teacher!.subjects.length === 0 || o.support_teacher!.subjects.includes(s);
+  const old = booking && gives(booking.topic.subject) ? String(booking.topic.id) : '';
+  const topicId = topicPick ?? (booking ? old : o.topic ? String(o.topic) : '');
   const byTime = [...o.slots].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   // Only listed people count: one ticked in another group is in the answer too, as they were asked for.
   const ids = new Set([...ticked].filter((id) => o.students.some((s) => s.id === id)));
@@ -78,23 +80,25 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
   const lesson = o.join.find((j) => j.session_id === join) ?? null;
   const proposal = ids.size > 0 ? byTime.find((s) => suits(s, ids) && s.starts_at !== booking?.starts_at) : undefined;
   // Theirs already, though too soon to choose now: only the note or a student changes.
-  const kept = (at: string) => !!booking && booking.status === 'booked' && !booking.problem && at === booking.starts_at && topicPick === String(booking.topic.id);
+  const kept = (at: string) => !!booking && booking.status === 'booked' && !booking.problem?.sure && at === booking.starts_at && topicId === String(booking.topic.id);
   const offered = (at: string) => write.error instanceof ApiError && !!write.error.detail?.nearest?.some((n) => n.starts_at === at);
   const slot = lesson ? null : picked === undefined ? (proposal ?? null) : picked && (o.slots.find((s) => s.starts_at === picked.starts_at) ?? (offered(picked.starts_at) || kept(picked.starts_at) ? picked : null));
   const over = lesson ?? slot;
   // Planned lessons everybody can come to, the chosen topic's first.
   const joins = o.join
-    .filter((j) => suits(j, ids) || j.session_id === join)
+    .filter((j) => fitOf(j, ids) !== 'busy' || j.session_id === join)
     .sort((a, b) => Number(String(b.topic.id) === topicId) - Number(String(a.topic.id) === topicId) || a.starts_at.localeCompare(b.starts_at))
     .slice(0, 3);
   const clashes = over ? clashesOf(over, o.students, ids.size ? ids : new Set([-1])) : [];
   // Own words from before are topics too, only not in the list.
-  const mine: { id: number; subject: Subject; name: string; minutes?: number }[] = [...(booking ? [booking.topic] : []), ...o.recent].filter((t, i, all) => !o.topics.some((x) => x.id === t.id) && all.findIndex((x) => x.id === t.id) === i);
+  const mine: { id: number; subject: Subject; name: string; minutes?: number }[] = [...(booking ? [booking.topic] : []), ...o.recent].filter((t, i, all) => gives(t.subject) && !o.topics.some((x) => x.id === t.id) && all.findIndex((x) => x.id === t.id) === i);
   const topic = o.topics.find((t) => String(t.id) === topicId);
   const ownOk = topicId !== OWN || own.trim().length >= 3;
   const tooMany = !!lesson && ids.size > lesson.places;
   const leftOut = booking?.status === 'booked' ? booking.students.filter((s) => s.status === 'booked' && !ids.has(s.id)) : [];
-  const ready = ids.size > 0 && !!over && clashes.length === 0 && !tooMany && (!!lesson || (!!topicId && ownOk));
+  // Times of another length are on their way: what is shown isn't for this topic yet.
+  const stale = q.isPlaceholderData;
+  const ready = !stale && ids.size > 0 && !!over && clashes.length === 0 && !tooMany && (!!lesson || (!!topicId && ownOk));
 
   const choose = (s: BookingSlot) => {
     setPicked(s);
@@ -110,9 +114,14 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
   const pickTopic = (v: string) => {
     setTopicPick(v);
     write.reset();
-    // Another length has other free times.
-    const t = [...o.topics, ...o.recent].find((x) => String(x.id) === v);
-    if (t && t.minutes !== o.minutes) setAsked((a) => ({ ...a, topic: t.id }));
+    // Another length has other free times: own words always take the same, a booking keeps its own.
+    if (v === OWN) {
+      if (o.minutes !== o.own_words_minutes) setAsked((a) => ({ ...a, topic: null, ownWords: true }));
+    } else if (v === old) setAsked((a) => ({ ...a, topic: null, ownWords: false }));
+    else {
+      const t = [...o.topics, ...o.recent].find((x) => String(x.id) === v);
+      if (t && t.minutes !== o.minutes) setAsked((a) => ({ ...a, topic: t.id, ownWords: false }));
+    }
   };
   const send = () => {
     if (sending.current || !ready || !over) return;
@@ -134,6 +143,7 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
       ...(lesson ? { session_id: lesson.session_id } : { ...(over.starts_at !== booking.starts_at || booking.status === 'cancelled' ? { starts_at: over.starts_at } : {}), ...(Number(topicId) === booking.topic.id ? {} : about) }),
       ...(same && booking.status !== 'cancelled' ? {} : { student_ids: [...ids] }),
       ...(note.trim() !== booking.note ? { note: note.trim() } : {}),
+      ...(!lesson && onlyMine !== booking.only_mine ? { only_mine: onlyMine } : {}),
       ...(leftOut.length && reason.trim() ? { reason: reason.trim() } : {}),
     };
     if (Object.keys(body).length === 0) return onClose();
@@ -149,7 +159,7 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
       footer={
         <>
           <p className="t-footnote min-w-0 flex-1 basis-40 self-center text-ink-2" aria-live="polite">
-            {ids.size === 0 ? 'Choose who needs help.' : !over ? (o.slots.length === 0 && joins.length === 0 ? 'There is no free time now.' : 'Choose a time.') : clashes.length > 0 ? 'Somebody can’t come then.' : !lesson && !topicId ? 'Choose a topic.' : !lesson && !ownOk ? 'Write the topic.' : `${sittingWhen(over.starts_at, over.ends_at)}, ${ids.size === 1 ? chosen[0]!.name.split(' ')[0] : `${ids.size} students`}`}
+            {ids.size === 0 ? 'Choose who needs help.' : !over ? (o.slots.length === 0 && joins.length === 0 ? 'There is no free time now.' : 'Choose a time.') : clashes.length > 0 ? 'Somebody can’t come then.' : !lesson && !topicId ? 'Choose a topic.' : !lesson && !ownOk ? 'Write the topic.' : stale ? 'Looking for free times…' : `${sittingWhen(over.starts_at, over.ends_at)}, ${ids.size === 1 ? chosen[0]!.name.split(' ')[0] : `${ids.size} students`}`}
           </p>
           <Action onClick={send} disabled={!ready || write.isPending}>
             {write.isPending ? 'Saving…' : booking ? (booking.status === 'cancelled' ? 'Book it again' : 'Save') : 'Book'}
@@ -237,6 +247,7 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
               />
             </div>
           )}
+          {over && clashes.length === 0 && <Maybes slot={over} students={o.students} ids={ids.size ? ids : new Set([-1])} />}
           {tooMany && <p className="t-footnote mt-2 text-bad">{lesson.places === 1 ? 'That lesson has 1 place left.' : `That lesson has ${lesson.places} places left.`}</p>}
           {write.isError && (
             <div className="mt-3" ref={inView}>
@@ -326,7 +337,7 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
                     ))}
                   </div>
                 )}
-                <p className="t-footnote text-ink-3">3 to 80 characters. Your students see it.</p>
+                <p className="t-footnote text-ink-3">3 to 80 characters. Your students see it. The lesson takes {o.own_words_minutes} minutes.</p>
               </div>
             ) : (
               topic && (
@@ -342,12 +353,12 @@ export function BookSheet({ group, students = [], booking, onClose, onDone }: { 
         <Field label={`A note for ${first} (optional)`} htmlFor="bk-note" hint={`Only ${first} reads it. Students and their parents never see it.`}>
           <textarea id="bk-note" value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="What to work on, and what they find hard" className={TEXTAREA} />
         </Field>
-        {!lesson && !booking && (
+        {!lesson && (
           <div>
             <Toggle on={!onlyMine} onChange={(v) => setOnlyMine(!v)} label="Others may join">
               Others may join
             </Toggle>
-            <p className="t-footnote mt-1.5 text-ink-3">{onlyMine ? 'Only your students come.' : 'Students who ask for the same topic may join while there are places.'}</p>
+            <p className="t-footnote mt-1.5 text-ink-3">{onlyMine ? (booking && !booking.only_mine ? 'Nobody else can join any more. Those who are in it already stay.' : 'Only your students come.') : 'Students who ask for the same topic may join while there are places.'}</p>
           </div>
         )}
       </div>

@@ -1,8 +1,8 @@
 // Teachers book support lessons for their own students (spec 36.7), for the
 // mock; support.cjs has the lessons and requests they share. demo.teacher's
 // attached support teacher is demo.support (Malika), with a lesson booked, one
-// that a student's own lesson now lies over, one Malika cancelled and one
-// from the days before. Sarvar booked one for demo.student.
+// that a student's own lesson now lies over, one over an extra lesson a student
+// may have, one Malika cancelled and 24 weeks of past ones. Sarvar booked one for demo.student.
 // `POST /v1/mock/switch` {"MOCK_BOOKING": "old" | "none" | "full"}: an API
 // from before all this, a teacher without a support teacher, no free time;
 // {"MOCK_TAKEN": "1"}: somebody takes the next time asked for just before.
@@ -30,12 +30,15 @@ module.exports = function bookings(x) {
   const english = [[1, 14, 15.5, 'Pre-SAT English'], [3, 14, 15.5, 'Pre-SAT English'], [5, 14, 15.5, 'Pre-SAT English']];
   const week = { 2001: [...english, [2, 12, 13, 'One-to-one English']], 2002: [...english, [2, 9, 10.5, 'SAT Math'], [4, 9, 10.5, 'SAT Math']], 2003: english, 2004: [...english, [2, 16, 17.5, 'Foundation Math'], [4, 16, 17.5, 'Foundation Math'], [6, 9, 10.5, 'Foundation Math']], 2005: english };
   const moved = { student: 2004, starts_at: iso(workday(4, 15)), ends_at: iso(workday(4, 16, 30)), name: 'SAT Math' };
+  // Extra lessons of their groups on days that aren't theirs: they may have them (`sure` false).
+  const extra = [{ students: [2001, 2005], starts_at: iso(workday(2, 10)), ends_at: iso(workday(2, 11, 30)), name: 'Foundation Math' }, { students: [2003], starts_at: iso(workday(6, 16)), ends_at: iso(workday(6, 17)), name: 'Pre-SAT English' }];
   const lessonsOf = (id) => {
-    const out = moved.student === id ? [{ kind: 'lesson', name: moved.name, starts_at: moved.starts_at, ends_at: moved.ends_at }] : [];
-    for (let d = 0; d <= 14; d++) { const wd = ((new Date(at(d, 12) + TZ).getUTCDay() + 6) % 7) + 1; for (const [w, a, b, name] of week[id] || []) if (w === wd) out.push({ kind: 'lesson', name, starts_at: iso(at(d, 0, a * 60)), ends_at: iso(at(d, 0, b * 60)) }); }
+    const out = moved.student === id ? [{ kind: 'lesson', name: moved.name, starts_at: moved.starts_at, ends_at: moved.ends_at, sure: true }] : [];
+    for (const e of extra) if (e.students.includes(id)) out.push({ kind: 'lesson', name: e.name, starts_at: e.starts_at, ends_at: e.ends_at, sure: false });
+    for (let d = 0; d <= 14; d++) { const wd = ((new Date(at(d, 12) + TZ).getUTCDay() + 6) % 7) + 1; for (const [w, a, b, name] of week[id] || []) if (w === wd) out.push({ kind: 'lesson', name, starts_at: iso(at(d, 0, a * 60)), ends_at: iso(at(d, 0, b * 60)), sure: true }); }
     return out;
   };
-  const busyOf = (id, but) => [...lessonsOf(id), ...requests.filter((r) => r.student_id === id && r.status === 'booked' && r.session_id !== but).map((r) => sessionOf(r.session_id)).filter((s) => s.status === 'scheduled').map((s) => ({ kind: 'support', name: topicOf(s.topic_id).name, starts_at: s.starts_at, ends_at: s.ends_at }))].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const busyOf = (id, but) => [...lessonsOf(id), ...requests.filter((r) => r.student_id === id && r.status === 'booked' && r.session_id !== but).map((r) => sessionOf(r.session_id)).filter((s) => s.status === 'scheduled').map((s) => ({ kind: 'support', name: topicOf(s.topic_id).name, starts_at: s.starts_at, ends_at: s.ends_at, sure: true }))].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 
   // Bookings ------------------------------------------------------------------
   const add = (teacher, s, ids, extra = {}) => {
@@ -55,14 +58,18 @@ module.exports = function bookings(x) {
   cancelOne(mine(bH)[0], 'student', 'I’m ill, sorry'); mine(bH)[2].status = 'missed';
   add(sarvar, session(made.id, 4, workday(3, 14), 60, { booked: true, note: 'Bring a ruler.' }), [student.id], { note: 'For Malika only: she guesses angles' });
 
+  add(nodira, session(made.id, 5, workday(6, 16), 60, { booked: true }), [2003], { note: 'Go through the last mock with him' });
+  for (let w = 1; w <= 24; w++) add(nodira, session(made.id, 1 + (w % 7), at(-3 - 7 * w, 12), 60, { booked: true, status: 'done' }), [2001 + (w % 5)]);
+
   const topicRef = (id) => { const t = topicOf(id); return { id: t.id, subject: t.subject, name: t.name }; };
   const teacherOf = (s) => teachers.find((t) => t.id === s.teacher_id);
   const problemOf = (b) => {
     const s = sessionOf(b.session_id);
     if (b.cancelled_by || s.status !== 'scheduled' || Date.parse(s.starts_at) <= now()) return null;
-    const hit = mine(b).filter((r) => r.status === 'booked').map((r) => ({ id: r.student_id, name: studentName(r.student_id), l: lessonsOf(r.student_id).find((l) => over(l, s)) })).filter((r) => r.l);
-    if (hit.length) return { code: 'lesson', message: `${hit.map((h) => h.name).join(' and ')} ${hit.length > 1 ? 'have' : 'has'} ${hit[0].l.name} then.`, students: hit.map(({ id, name }) => ({ id, name })) };
-    if (!inHours(teacherOf(s), Date.parse(s.starts_at), Date.parse(s.ends_at))) return { code: 'hours', message: `${teacherOf(s).name} doesn’t work at that time any more.`, students: [] };
+    const hit = mine(b).filter((r) => r.status === 'booked').map((r) => ({ id: r.student_id, name: studentName(r.student_id), l: lessonsOf(r.student_id).filter((l) => over(l, s)).sort((a, b) => Number(b.sure) - Number(a.sure))[0] })).filter((r) => r.l);
+    const sure = hit.every((h) => h.l.sure);
+    if (hit.length) return { code: 'lesson', message: `${hit.map((h) => h.name).join(' and ')} ${!sure ? 'may have' : hit.length > 1 ? 'have' : 'has'} ${hit[0].l.name} then.`, sure, students: hit.map(({ id, name }) => ({ id, name })) };
+    if (!inHours(teacherOf(s), Date.parse(s.starts_at), Date.parse(s.ends_at))) return { code: 'hours', message: `${teacherOf(s).name} doesn’t work at that time any more.`, sure: true, students: [] };
     return null;
   };
   const out = (b) => {
@@ -88,7 +95,7 @@ module.exports = function bookings(x) {
     return res;
   };
   const people = (ids, chosen, but) => ids.map((id) => ({ id, name: studentName(id), photo_url: null, chosen: chosen.includes(id), busy: busyOf(id, but) }));
-  const judged = (slot, listed, chosen) => { const busy = listed.filter((p) => p.busy.some((l) => over(l, slot))).map((p) => p.id); return { ...slot, suits: chosen.length ? !busy.some((id) => chosen.includes(id)) : !busy.length, busy }; };
+  const judged = (slot, listed, chosen) => { const has = (sure) => listed.filter((p) => p.busy.some((l) => l.sure === sure && over(l, slot))).map((p) => p.id); const busy = has(true); const maybe = has(false).filter((id) => !busy.includes(id)); const all = [...busy, ...maybe]; return { ...slot, suits: chosen.length ? !all.some((id) => chosen.includes(id)) : !all.length, busy, maybe }; };
   const best = (slots) => slots.sort((a, b) => Number(b.suits) - Number(a.suits) || a.busy.length - b.busy.length || a.starts_at.localeCompare(b.starts_at));
   const nearest = (t, minutes, ids, start, but) => { const l = people(ids, ids, but); return free(t, minutes, but).map((s) => judged(s, l, ids)).filter((s) => s.suits).sort((a, b) => Math.abs(Date.parse(a.starts_at) - start) - Math.abs(Date.parse(b.starts_at) - start)).slice(0, 3); };
   const refuse = (res, code, message, extra) => json(res, 409, { error: { code, message, request_id: 'mock', ...extra } });
@@ -99,7 +106,7 @@ module.exports = function bookings(x) {
     if (a > now() + 14 * DAY) { err(res, 422, 'invalid_support', 'a lesson is booked 14 days ahead at most'); return true; }
     if (a <= now() + t.notice_hours * HOUR && !own) { err(res, 422, 'invalid_support', `choose a time at least ${t.notice_hours} hours from now`); return true; }
     if (!free(t, minutes, but).some((s) => s.starts_at === slot.starts_at)) { refuse(res, 'support_slot_taken', 'That time isn’t free any more.', { nearest: nearest(t, minutes, ids, a, but) }); return true; }
-    const clashes = people(ids, ids, but).map((p) => ({ student: { id: p.id, name: p.name }, busy: p.busy.find((l) => over(l, slot)) })).filter((c) => c.busy);
+    const clashes = people(ids, ids, but).map((p) => ({ student: { id: p.id, name: p.name }, busy: p.busy.find((l) => l.sure && over(l, slot)) })).filter((c) => c.busy);
     if (clashes.length) { refuse(res, 'support_students_busy', 'A student has something else then.', { clashes, nearest: nearest(t, minutes, ids, a, but) }); return true; }
     return false;
   };
@@ -126,7 +133,8 @@ module.exports = function bookings(x) {
     if (url === '/v1/teacher/support-bookings' && req.method === 'GET') {
       const v = all(); const now_ = iso(now());
       const coming = v.filter((b) => b.status === 'booked' || (b.can_change && b.starts_at > now_)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-      json(res, 200, { ...withWhom, coming, past: v.filter((b) => !coming.includes(b)).sort((a, b) => b.starts_at.localeCompare(a.starts_at)) }); return true;
+      const past = v.filter((b) => !coming.includes(b)).sort((a, b) => b.starts_at.localeCompare(a.starts_at)); const from = Number(q.get('offset')) || 0;
+      json(res, 200, { ...withWhom, coming, past: past.slice(from, from + (Number(q.get('limit')) || 20)), past_total: past.length }); return true;
     }
     if (url === '/v1/teacher/support-bookings/options' && req.method === 'GET') {
       const b = q.get('booking_id') && list.find((y) => y.id === q.get('booking_id') && y.teacher.id === me.id);
@@ -138,12 +146,12 @@ module.exports = function bookings(x) {
       const group = Number(q.get('group_id'));
       const ids = [...new Set([...(group ? (group === 504 ? [2001] : ownStudents) : []), ...chosen])];
       const topic = topicOf(Number(q.get('topic_id')) || (s && s.topic_id) || lastTopic) || null;
-      const minutes = topic ? topic.minutes : 60;
+      const minutes = q.get('own_words') === 'true' ? 60 : s && !q.get('topic_id') ? (Date.parse(s.ends_at) - Date.parse(s.starts_at)) / MIN : topic ? topic.minutes : 60;
       const listed = none ? [] : people(ids, chosen, but);
       const slots = none ? [] : best(free(t, minutes, but).map((y) => judged(y, listed, chosen)));
       const recent = [...new Set(list.filter((y) => y.teacher.id === me.id).sort((y, z) => z.created_at.localeCompare(y.created_at)).map((y) => sessionOf(y.session_id).topic_id))].slice(0, 3).map(topicOf);
       const why = none ? {} : slots.length === 0 ? { why_not: 'no_free_time', message: `${t.name} has no free time in the next 14 days.` } : {};
-      json(res, 200, { ...withWhom, ...why, subject: 'math', topics: topics.filter((y) => !y.written && t.subjects.includes(y.subject)), recent, topic: topic ? topic.id : null, minutes, until: new Date(now() + 14 * DAY + TZ).toISOString().slice(0, 10), students: listed, slots,
+      json(res, 200, { ...withWhom, ...why, subject: 'math', topics: topics.filter((y) => !y.written && t.subjects.includes(y.subject)), recent, topic: topic ? topic.id : null, minutes, own_words_minutes: 60, until: new Date(now() + 14 * DAY + TZ).toISOString().slice(0, 10), students: listed, slots,
         join: none ? [] : sessions.filter((y) => y.teacher_id === t.id && y.id !== but && y.status === 'scheduled' && y.open && Date.parse(y.starts_at) > now() + t.notice_hours * HOUR && taken(y) < y.capacity).map((y) => ({ session_id: y.id, topic: topicRef(y.topic_id), room: y.room, places: y.capacity - taken(y), taken: taken(y), same_topic: !!topic && topic.id === y.topic_id, ...judged({ starts_at: y.starts_at, ends_at: y.ends_at }, listed, chosen) })).sort((a, y) => Number(y.same_topic) - Number(a.same_topic)) }); return true;
     }
     if (url === '/v1/teacher/support-bookings' && req.method === 'POST') {
@@ -188,7 +196,9 @@ module.exports = function bookings(x) {
         const ids = body.student_ids ? [...new Set(body.student_ids.map(Number))] : had;
         if (!ids.length || ids.some((id) => !ownStudents.includes(id))) { err(res, 422, 'invalid_support', 'you can book for the students of your own groups'); return true; }
         const topic = body.topic_id || body.topic_text ? topicFrom(body, t) : tp; if (!topic) { err(res, 422, 'invalid_support', 'choose a topic, or write it in 3 to 80 characters'); return true; }
+        if (body.only_mine !== undefined && body.only_mine && !body.starts_at && (v.others || !s.booked)) { err(res, 422, 'invalid_support', 'other students are in this lesson too: choose another time for a lesson of your own'); return true; }
         const moves = body.session_id || body.starts_at || topic.id !== tp.id;
+        if (body.only_mine !== undefined && !body.session_id) { b.only_mine = !!body.only_mine; if (s.booked && !v.others) s.open = !b.only_mine; }
         let to = s;
         if (body.session_id) { to = sessionOf(body.session_id); if (to.capacity - taken(to) < ids.length) { refuse(res, 'support_full', 'There aren’t enough places.', { places: to.capacity - taken(to) }); return true; } }
         else if (moves) {

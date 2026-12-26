@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
 import { useGroupRoadmap, useTeacherAssignments, type GroupRoadmap } from '@/api/assignments';
-import { useBookings } from '@/api/bookings';
-import type { Booking } from '@/api/coming';
+import { useBookings, type Booking } from '@/api/bookings';
 import { describeError } from '@/api/errors';
 import { useGroupHomeworkChecks } from '@/api/homework';
 import { useMe } from '@/api/queries';

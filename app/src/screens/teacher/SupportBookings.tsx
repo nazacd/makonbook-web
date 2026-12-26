@@ -1,9 +1,8 @@
-import { CalendarPlus, Clock, DoorOpen, LifeBuoy, Lock, Video } from 'lucide-react';
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, LifeBuoy, Lock, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { needsTeacher, useBooking, useBookings, useCancelBooking } from '@/api/bookings';
-import type { Booking } from '@/api/coming';
+import { needsTeacher, PAST_PAGE, useBooking, useBookings, useCancelBooking, useOlderBookings, type Booking } from '@/api/bookings';
 import { describeError } from '@/api/errors';
 import { useMe } from '@/api/queries';
 import { EmptyState, ErrorState, Skeleton } from '@/components/States';
@@ -50,7 +49,13 @@ export function SupportBookings() {
   const [booking, setBooking] = useState(false);
   const [done, setDone] = useState<{ b: Booking; what: 'booked' | 'changed' | 'cancelled' } | null>(null);
   const v = q.data;
-  const listed = !!v && [...v.coming, ...v.past].some((b) => b.id === id);
+  // The past in pages; the first comes with the rest.
+  const [turned, setTurned] = useState(0);
+  const pages = Math.max(1, Math.ceil((v?.past_total ?? 0) / PAST_PAGE));
+  const page = Math.min(turned, pages - 1);
+  const older = useOlderBookings(page);
+  const past = page > 0 ? (older.data?.past ?? []) : (v?.past ?? []);
+  const listed = !!v && [...v.coming, ...past].some((b) => b.id === id);
   const single = useBooking(id ?? '', !!id && !!v && !listed);
   const canBook = !!v && v.why_not !== 'no_support_teacher' && v.why_not !== 'support_off';
   const needs = v?.coming.filter(needsTeacher) ?? [];
@@ -122,12 +127,25 @@ export function SupportBookings() {
               </Card>
             )}
           </section>
-          {v.past.length > 0 && (
+          {v.past_total > 0 && (
             <section aria-labelledby="bk-past">
               <h2 id="bk-past" className="t-headline mb-2.5 text-ink">
                 Before
               </h2>
-              {list(v.past)}
+              {page > 0 && older.isPending ? <Skeleton height={140} radius={16} /> : page > 0 && older.isError ? <ErrorState title="Couldn’t load these" message={describeError(older.error)} onRetry={() => void older.refetch()} retrying={older.isFetching} /> : list(past)}
+              {pages > 1 && (
+                <div className="mt-3 flex items-center justify-center gap-3">
+                  <button type="button" aria-label="Newer lessons" disabled={page === 0} onClick={() => setTurned(page - 1)} className="flex size-9 items-center justify-center rounded-chip border border-line text-ink-2 disabled:opacity-35">
+                    <ChevronLeft size={17} aria-hidden="true" />
+                  </button>
+                  <span className="t-footnote tabular text-ink-2">
+                    {page + 1} of {pages}
+                  </span>
+                  <button type="button" aria-label="Older lessons" disabled={page >= pages - 1} onClick={() => setTurned(page + 1)} className="flex size-9 items-center justify-center rounded-chip border border-line text-ink-2 disabled:opacity-35">
+                    <ChevronRight size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -237,7 +255,7 @@ function BookingCard({ b, now, open, onDone }: { b: Booking; now: number; open: 
             <div className="mt-3 flex flex-wrap items-center gap-2.5">
               {b.can_change && (
                 <Action variant={needsTeacher(b) ? 'primary' : 'outline'} onClick={() => setChanging(true)}>
-                  {gone ? 'Choose another time' : b.problem ? 'Move it' : 'Change'}
+                  {gone ? 'Choose another time' : b.problem?.sure ? 'Move it' : 'Change'}
                 </Action>
               )}
               {b.can_cancel && (
