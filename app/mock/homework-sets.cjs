@@ -4,6 +4,7 @@
 // questions in about ten seconds, `notes` in the file's name fails kindly,
 // `password` can't be opened, `missing` has a question nobody could read,
 // `order` lists whose order may count, `unclear` can't be read well enough,
+// `busy` and `school` are held up until MOCK_SETS=go,
 // `broken` fails and can be retried, `month` stops for the month's money.
 // The rules and the shapes are the API's. MOCK_SETS=old answers 404, as the
 // API from before it does; off: the office hasn't switched importing on;
@@ -82,9 +83,12 @@ module.exports = function homeworkSets(ctx) {
   const qOut = (q) => ({ id: q.id, number: q.number, label: q.label ?? null, counts: countsOf(q), ...(process.env.MOCK_SETS === 'no-order' ? {} : { list_order: orderOf(q) }), state: stateOf(q), type: q.type, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind, passage: q.passage, stem: q.stem, choices: q.choices, figures: q.figures, correct: q.correct, accepted: q.accepted, answer: answerOf(q), explanation: q.explanation || '', domain: q.domain || '', skill: q.skill || '', difficulty: q.difficulty, why: q.why, suggestions: q.suggestions, page: q.page, cut: q.lost ? null : cutOf(q), edited: q.edited });
   const imagesOf = (qs) => Object.fromEntries(qs.flatMap((q) => q.figures).map((f) => [f.key, pictures.get(f.key)]));
 
+  /** What holds a reading up: `busy` or `school` in the file's name, until MOCK_SETS=go. */
+  const waitsFor = (s) => (['busy', 'school'].includes(s.fate) && process.env.MOCK_SETS !== 'go' && Date.now() - s.reading > 2e3 ? s.fate : null);
+  const WAITS = { busy: 'Still reading. It takes longer than usual, and goes on by itself. We tell you when it is done.', school: 'The school has to look at this first. You don’t have to do anything: the reading goes on by itself after that, and we tell you when it is done.' };
   /** A set being read becomes one to check, by the clock. */
   function settle(s) {
-    if (!s.reading) return;
+    if (!s.reading || waitsFor(s)) return;
     if (Date.now() - s.reading < READ_MS) return;
     s.reading = null; s.updated = Date.now();
     if (s.fate === 'notes') s.problem = { code: 'no_questions', message: 'We found no questions in this PDF. It looks like notes.', what_to_do: 'Choose a PDF with numbered exercises.', can_retry: false };
@@ -119,9 +123,9 @@ module.exports = function homeworkSets(ctx) {
     const kept = s.questions.filter((q) => !q.left); const to_check = kept.filter((q) => stateOf(q) === 'to_check').length;
     const at = s.reading ? (Date.now() - s.reading) / READ_MS : 1; const step = STEPS[Math.min(STEPS.length - 1, Math.floor(at * STEPS.length))];
     return { id: s.id, title: s.title, subject: s.subject, state: s.reading ? 'reading' : s.problem ? 'failed' : to_check || !kept.length ? 'check' : 'ready', questions: kept.length, to_check, left_out: s.questions.length - kept.length, pictures: s.questions.flatMap((q) => q.figures).length, note: s.note ?? null,
-      progress: s.reading ? { step: step[0], percent: Math.min(99, Math.round(at * 100)), text: step[1] } : null, problem: s.problem, created_at: iso(s.created), updated_at: iso(s.updated), archived: s.archived, given: givenOf(s), file: { name: s.file, pages: s.reading && Date.now() - s.reading < 2e3 ? null : s.pages } };
+      progress: s.reading ? { step: step[0], percent: Math.min(99, Math.round(at * 100)), text: WAITS[waitsFor(s)] ?? step[1], waiting: waitsFor(s) } : null, problem: s.problem, created_at: iso(s.created), updated_at: iso(s.updated), archived: s.archived, given: givenOf(s), file: { name: s.file, pages: s.reading && Date.now() - s.reading < 2e3 ? null : s.pages } };
   }
-  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : /month/i.test(file) ? 'month' : /password/i.test(file) ? 'password' : /missing/i.test(file) ? 'missing' : /order/i.test(file) ? 'order' : /unclear/i.test(file) ? 'unclear' : null }; sets.set(s.id, s); return s; };
+  const newSet = (owner, title, subject, file, size) => { const s = { id: id('5e'), owner, title, subject, file, size, pages: 3, created: Date.now(), updated: Date.now(), archived: false, reading: Date.now(), questions: [], problem: null, fate: /notes/i.test(file) ? 'notes' : /broken/i.test(file) ? 'broken' : /month/i.test(file) ? 'month' : /password/i.test(file) ? 'password' : /missing/i.test(file) ? 'missing' : /order/i.test(file) ? 'order' : /unclear/i.test(file) ? 'unclear' : /busy/i.test(file) ? 'busy' : /school/i.test(file) ? 'school' : null }; sets.set(s.id, s); return s; };
   const store = (s) => addQuestions(s.questions.map((q) => ({ ...q, subject: s.subject, own: true, answer_kind: q.type === 'mcq' ? 'choice' : q.answer_kind })), imagesOf(s.questions));
 
   // --- Groups ------------------------------------------------------------------

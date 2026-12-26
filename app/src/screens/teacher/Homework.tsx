@@ -437,11 +437,11 @@ function SetRow({ s, onGive }: { s: HomeworkSet; onGive: () => void }) {
             </Link>
           )}
           <p className="t-footnote mt-0.5 text-ink-2">
-            {s.state === 'reading' ? (s.progress ? `${s.progress.text}, ${s.progress.percent}%` : 'Being read') : s.state === 'failed' ? (s.problem?.message ?? 'It couldn’t be read.') : `${s.subject === 'math' ? 'Math' : 'English'}, ${questionsText(s.questions)}${s.given.times ? `, given to ${s.given.groups.map((g) => parseClassName(g.name).title).join(', ')}` : ', not given yet'}`}
+            {s.state === 'reading' ? (s.progress?.waiting ? s.progress.text : s.progress ? `${s.progress.text}, ${s.progress.percent}%` : 'Being read') : s.state === 'failed' ? (s.problem?.message ?? 'It couldn’t be read.') : `${s.subject === 'math' ? 'Math' : 'English'}, ${questionsText(s.questions)}${s.given.times ? `, given to ${s.given.groups.map((g) => parseClassName(g.name).title).join(', ')}` : ', not given yet'}`}
           </p>
         </div>
         {s.state === 'check' && <Pill tone="watch">{s.to_check} to check</Pill>}
-        {s.state === 'reading' && <Pill tone="info">Being read</Pill>}
+        {s.state === 'reading' && <Pill tone="info">{s.progress?.waiting === 'school' ? 'Waiting for the school' : 'Being read'}</Pill>}
         {s.state === 'failed' && <Pill tone="neutral">Not read</Pill>}
         {s.state === 'check' && (
           <Link to={`/homework/sets/${s.id}`} className="t-footnote inline-flex h-9 items-center rounded-full bg-accent-tint px-4 font-semibold text-accent hover:bg-accent/15">
@@ -460,14 +460,14 @@ function SetRow({ s, onGive }: { s: HomeworkSet; onGive: () => void }) {
           <button type="button" className={tool} disabled={change.isPending || s.state === 'reading'} onClick={() => change.mutate({ archived: !s.archived })} aria-label={s.archived ? `Bring back ${s.title}` : `Archive ${s.title}`} title={s.archived ? 'Bring back' : 'Archive'}>
             {s.archived ? <ArchiveRestore size={15} aria-hidden="true" /> : <Archive size={15} aria-hidden="true" />}
           </button>
-          {s.given.times === 0 && s.state !== 'reading' && (
+          {s.given.times === 0 && (s.state !== 'reading' || s.progress?.waiting === 'school') && (
             <button type="button" className={tool} disabled={remove.isPending} onClick={() => confirm({ title: `Delete “${s.title}”?`, message: 'Its questions go too. This can’t be undone.', onConfirm: () => remove.mutate() })} aria-label={`Delete ${s.title}`} title="Delete">
               <Trash2 size={15} aria-hidden="true" />
             </button>
           )}
         </span>
       </div>
-      {s.state === 'reading' && s.progress && <Progress className="mt-3" value={s.progress.percent / 100} tone="info" />}
+      {s.state === 'reading' && s.progress && !s.progress.waiting && <Progress className="mt-3" value={s.progress.percent / 100} tone="info" />}
       {problem && (
         <div className="mt-3">
           <Notice tone="error" message={problem instanceof ApiError && problem.code === 'set_used' ? 'This set was given to a group. Archive it instead.' : describeError(problem)} />

@@ -336,7 +336,8 @@ twice. Students answer an `answer_kind` of expression, list, equation or text
 in the courses' field (`components/practice/TypedAnswer`, loaded only then).
 The mock is `mock/homework-sets.cjs` (made-up questions whatever the PDF; a
 file named `notes`, `password`, `broken` or `month` fails, `missing` lacks a question, `order` asks
-about a list;
+about a list, `busy` and `school` are held up (`progress.waiting`: said
+calmly, nothing to press) until `MOCK_SETS=go`;
 `MOCK_SETS=on|off|limit|month|month-end|no-order|old`).
 
 Assignments (spec §23; `api/assignments.ts`): teachers give their groups
