@@ -438,6 +438,7 @@ h2 {
 .hero {display:grid;align-items:center;min-height:clamp(660px,93svh,1000px);padding-block:130px 100px}
 .hero video,.finish img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;object-position:65% center}
 .hero::before,.finish::before {content:'';position:absolute;inset:0;background:#160a2a36;z-index:-1}
+.hero::before {background:linear-gradient(90deg,#10071d80,#160a2a59 37%,#160a2a24 66%),linear-gradient(#10071d66,transparent 18%)}
 .hero h1 {font:400 clamp(70px,7.1vw,116px)/.99 var(--serif);letter-spacing:-.052em;color:#fffcf3}
 .hero em {display:block;color:#f6d497;font-weight:400}
 .hero p {font-size:clamp(18px,1.45vw,22px);line-height:1.5;max-width:min(41vw,490px);margin:30px 0 38px;color:#fff;text-wrap:pretty}
@@ -447,8 +448,6 @@ h2 {
 .actions,.grades {display:flex;gap:16px 30px;align-items:center;flex-wrap:wrap}
 .actions a+a {font-size:15px;text-decoration:none;color:white;border-bottom:1px solid #fffb;padding:6px 0}
 .actions span {margin-left:6px}
-#film {position:absolute;bottom:30px;right:var(--gut);display:grid;place-items:center;width:46px;height:46px;border:1px solid #fff9;background:#160a2a66;border-radius:50%;color:#fff;cursor:pointer}
-#film:hover {background:#160a2a}
 .top[data-tone="over"] {background:#14082566;border-color:#fffeea40;text-shadow:0 1px 5px #0007}
 .top .btn {text-shadow:none}
 .nav a,.signin,.langs a {opacity:.94}
@@ -523,12 +522,11 @@ footer .brand .shield {color:inherit}
 @media(max-width:700px){
   :root {--gut:21px}
   .hero {align-items:end;min-height:clamp(690px,94svh,900px);padding:270px 0 52px;background:#17092e}
-  .hero video {height:68%;object-position:82% center;mask-image:linear-gradient(black 50%,transparent)}
-  .hero::before {background:#160a2a26}
+  .hero video {height:68%;object-position:74% center;mask-image:linear-gradient(black 50%,transparent)}
+  .hero::before {background:linear-gradient(#10071d99,#160a2a26 17%)}
   .hero h1 {font-size:clamp(38px,10.8vw,68px)}
   .hero p {max-width:27em;font-size:17px;margin:18px 0 26px}
   .actions {align-items:start;flex-direction:column}
-  #film {bottom:48px;right:22px}
   .grades {gap:10px}
   .grades button {padding-inline:14px}
   .finish::before {background:#160a2a8c}

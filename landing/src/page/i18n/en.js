@@ -177,8 +177,6 @@ export default {
       scale: 'On the SAT’s scale, 400 to 1600',
     },
     steps: ['Build core skills', 'Practice by topic', 'Take timed modules', 'Review missed questions', 'Take a full mock test'],
-    play: 'Play video',
-    pause: 'Pause video',
     goal: 'Target score',
     all: 'All countries',
   },

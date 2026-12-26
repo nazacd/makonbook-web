@@ -83,16 +83,15 @@ function header(t, lang, home) {
 </header>`;
 }
 
-function hero({ copy: c, runtime }) {
+function hero({ copy: c }) {
   return `<section class="hero on-night">
-    <video muted playsinline loop preload="none" poster="/hero/morning.webp" data-hero-video aria-hidden="true"></video>
+    <video muted playsinline loop disablepictureinpicture disableremoteplayback preload="none" poster="/hero/morning.webp" data-hero-video aria-hidden="true"></video>
     <div class="wrap">
       <h1>${c.title} <em>${c.em}</em></h1>
       <p>${c.intro}</p>
       <div class="actions"><a class="btn" href="#practice">${c.start} ${arrow}</a>
         <a href="#universities">${c.explore} <span aria-hidden="true">↓</span></a></div>
     </div>
-    <button id="film" aria-label="${runtime.play}" hidden><svg viewBox="0 0 24 24" width="20" aria-hidden="true"><path fill="currentColor" d="M7 4L20 12 7 20Z"/></svg></button>
   </section>`;
 }
 

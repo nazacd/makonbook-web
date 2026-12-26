@@ -139,38 +139,22 @@ function lookup() {
 const byId = (id) => document.getElementById(id);
 function film() {
   const video = document.querySelector('[data-hero-video]');
-  const button = byId('film');
-  let enabled = !reduce.matches && !saveData;
   let visible = false;
   function sync() {
-    if (!enabled || !visible || document.hidden) return video.pause();
-    if (!video.src) video.src = '/hero/morning.mp4';
-    video.play().catch((error) => {
-      if (error.name !== 'AbortError') enabled = false;
-    });
+    if (reduce.matches || saveData || !visible || document.hidden) {
+      video.pause();
+      return;
+    }
+    if (!video.src) video.src = '/hero/study-loop.mp4';
+    // Keep the poster visible if autoplay is blocked.
+    video.play().catch(() => {});
   }
-  function icon() {
-    button.setAttribute('aria-label', video.paused ? W.play : W.pause);
-    button.querySelector('path').setAttribute('d', video.paused ? 'M7 4L20 12 7 20Z' : 'M5 4H10V20H5Z M14 4H19V20H14Z');
-  }
-  button.hidden = false;
-  button.onclick = () => {
-    enabled = video.paused;
-    sync();
-  };
-  video.onpause = video.onplay = icon;
-  video.onerror = () => {
-    button.hidden = true;
-  };
-  new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
     sync();
   }).observe(video);
   document.addEventListener('visibilitychange', sync);
-  reduce.onchange = () => {
-    enabled = !reduce.matches && !saveData;
-    sync();
-  };
+  reduce.addEventListener('change', sync);
 }
 
 function roadmap() {

@@ -177,8 +177,6 @@ export default {
       scale: 'SAT shkalasida, 400 dan 1600 gacha',
     },
     steps: ['Asoslarni oʻrganing', 'Mavzular boʻyicha ishlang', 'Vaqt bilan ishlang', 'Xatolarni tahlil qiling', 'Sinov testini topshiring'],
-    play: 'Videoni yoqish',
-    pause: 'Videoni toʻxtatish',
     goal: 'Maqsadli ball',
     all: 'Barcha mamlakatlar',
   },
