@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { checkResetCode, formatUzPhone, sendResetCode, sendVerifyCode, useAppConfig, verifyPhone } from '@/api/accounts';
+import { checkResetCode, formatUzPhone, sendResetCode, sendVerifyCode, useAppConfig, uzLocalDigits, verifyPhone } from '@/api/accounts';
 import { describeError } from '@/api/errors';
 import type { LoginResponse } from '@/api/types';
 import { TelegramButton } from '@/components/accounts/TelegramButton';
@@ -86,7 +86,7 @@ export function PhoneCode(props: Props) {
           prefix="+998"
           value={formatUzPhone(digits)}
           onChange={(e) => {
-            setDigits(e.target.value.replace(/\D/g, '').replace(/^998/, '').slice(0, 9));
+            setDigits(uzLocalDigits(e.target.value));
             setProblem(null);
           }}
           placeholder="90 123 45 67"

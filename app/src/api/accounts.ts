@@ -143,9 +143,20 @@ export function useRemovePhoto() {
   });
 }
 
-/** "+998 90 123 45 67" from what a person typed (9 digits, or with 998). */
+/**
+ * The 9 digits after +998 from what a person typed or pasted. A leading 998
+ * is the country code only when there are more than 9 digits: a number of
+ * its own can start with 998 (99 847 35 20), and stripping it then ate the
+ * digits as they were typed.
+ */
+export function uzLocalDigits(typed: string): string {
+  const d = typed.replace(/\D/g, '');
+  return (d.length > 9 && d.startsWith('998') ? d.slice(3) : d).slice(0, 9);
+}
+
+/** "90 123 45 67" from what a person typed (9 digits, or with 998 before them). */
 export function formatUzPhone(digits: string): string {
-  const d = digits.replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
+  const d = uzLocalDigits(digits);
   return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
 }
 
