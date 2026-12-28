@@ -15,13 +15,12 @@ type Props =
    * answers the session, which is the account that already had the number
    * when there was one.
    */
-  | { purpose: 'verify'; onSignedIn: (login: LoginResponse) => void; loginPhone?: string; returnTo?: string };
+  | { purpose: 'verify'; onSignedIn: (login: LoginResponse) => void; returnTo?: string };
 
 // The phone number, then the 6-digit code sent to it by SMS.
 export function PhoneCode(props: Props) {
   const { purpose } = props;
-  const login=props.purpose==='verify'?props.loginPhone:undefined;
-  const [digits, setDigits] = useState(login?.replace(/\D/g,'').slice(-9)??'');
+  const [digits, setDigits] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
@@ -30,7 +29,7 @@ export function PhoneCode(props: Props) {
   const codeRef = useRef<HTMLInputElement>(null);
   const phone = `+998${digits}`;
   const config = useAppConfig().data;
-  const telegram = login===undefined && config?.telegram;
+  const telegram = config?.telegram;
   // No SMS on this server: proving a number is Telegram only.
   const sms = config?.reset !== false;
 

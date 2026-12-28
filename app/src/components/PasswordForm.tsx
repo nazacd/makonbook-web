@@ -26,6 +26,9 @@ export function PasswordForm({ forced, onDone }: PasswordFormProps) {
   // Signed up with Telegram or Google, no password yet: the first one needs no current one.
   const me = useMe().data;
   const first = !forced && !!me && !me.has_password && !me.must_change_password;
+  // Right after signing in with the temporary password it isn't asked again:
+  // the API takes an empty one while the account is still on it.
+  const needsCurrent = !first && !forced;
   const newRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -40,7 +43,7 @@ export function PasswordForm({ forced, onDone }: PasswordFormProps) {
   // The server rejects the person's own phone number; the page doesn't know
   // it, so anything shaped like a phone number is flagged as it's typed.
   const looksLikePhone = /^\+?\d{9,12}$/.test(next.replace(/[\s()-]/g, ''));
-  const canSubmit = (first || current !== '') && longEnough && matches && !looksLikePhone && !change.isPending;
+  const canSubmit = (!needsCurrent || current !== '') && longEnough && matches && !looksLikePhone && !change.isPending;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -49,7 +52,7 @@ export function PasswordForm({ forced, onDone }: PasswordFormProps) {
     setNextError(null);
     setProblem(null);
     change.mutate(
-      { current_password: current, new_password: next },
+      { current_password: needsCurrent ? current : '', new_password: next },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: meKey });
@@ -74,9 +77,8 @@ export function PasswordForm({ forced, onDone }: PasswordFormProps) {
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
       {forced && <p className="t-body text-ink-2">You signed in with the temporary password. Choose your own to continue. Only you will know it.</p>}
       {first && <p className="t-body text-ink-2">Set a password to sign in with your phone number, email or username too, here and in the phone app.</p>}
-      {!first && <TextField
-        label={forced ? 'Temporary password' : 'Current password'}
-        hint={forced ? 'The last 4 digits of your phone number.' : undefined}
+      {needsCurrent && <TextField
+        label="Current password"
         error={currentError}
         secure
         value={current}
@@ -93,6 +95,7 @@ export function PasswordForm({ forced, onDone }: PasswordFormProps) {
           label="New password"
           error={nextError ?? (looksLikePhone ? 'Your phone number can’t be your password.' : null)}
           secure
+          autoFocus={forced}
           value={next}
           onChange={(e) => {
             setNext(e.target.value);

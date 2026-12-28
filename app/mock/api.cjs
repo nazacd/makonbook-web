@@ -526,7 +526,9 @@ http.createServer(async (req, res) => {
   }
   if (url === '/v1/auth/password') {
     const want = passwords.get(me.login) ?? (me.has_password || me.status !== 'registered' ? PW : null);
-    if (want != null && body.current_password !== want) return err(res, 403, 'wrong_password', 'wrong password');
+    // As the API: on the temporary password an empty current one isn't checked.
+    const skip = me.must_change_password && !body.current_password;
+    if (want != null && !skip && body.current_password !== want) return err(res, 403, 'wrong_password', 'wrong password');
     passwords.set(me.login, body.new_password); me.has_password = true;
     if ((body.new_password || '').length < 8) return err(res, 422, 'weak_password', 'password must be 8–128 characters');
     me.must_change_password = false; return json(res, 204);
