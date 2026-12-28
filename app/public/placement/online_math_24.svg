@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 320" font-family="Arial,sans-serif" fill="#171329">
+<title>Height over time</title>
+<path d="M62.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M79.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M97.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M114.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M132.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M149.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M167.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M184.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M202.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M219.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M237.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M254.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M272.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M289.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M307.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M324.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M342.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M359.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M377.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M394.5 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M412.0 18V260" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 260.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 242.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 225.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 207.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 190.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 172.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 155.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 137.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 120.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 102.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 85.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 67.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 50.0H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 32.5H412" stroke="#cac9d6" stroke-width="0.85" stroke-linejoin="round" fill="none"/>
+<path d="M62 12V260H422l-8 -4m8 4-8 4M58 20l4-8 4 8" stroke="#171329" stroke-width="1.7" stroke-linejoin="round" fill="none"/>
+<text x="431" y="264" text-anchor="middle" font-size="15" >x</text>
+<text x="62" y="11" text-anchor="middle" font-size="15" >y</text>
+<text x="51" y="276" text-anchor="middle" font-size="15" >0</text>
+<text x="236" y="311" text-anchor="middle" font-size="16" >Time (seconds)</text>
+<text x="0" y="0" text-anchor="middle" font-size="16" transform="translate(16 144) rotate(-90)">Height (feet)</text>
+<text x="114.5" y="282" text-anchor="middle" font-size="15" >1</text>
+<text x="167.0" y="282" text-anchor="middle" font-size="15" >2</text>
+<text x="219.5" y="282" text-anchor="middle" font-size="15" >3</text>
+<text x="272.0" y="282" text-anchor="middle" font-size="15" >4</text>
+<text x="324.5" y="282" text-anchor="middle" font-size="15" >5</text>
+<text x="377.0" y="282" text-anchor="middle" font-size="15" >6</text>
+<text x="52" y="212.5" text-anchor="end" font-size="15" >50</text>
+<text x="52" y="160.0" text-anchor="end" font-size="15" >100</text>
+<text x="52" y="107.5" text-anchor="end" font-size="15" >150</text>
+<text x="52" y="55.0" text-anchor="end" font-size="15" >200</text>
+<circle cx="87.8" cy="177.0" r="4" fill="#47148c"/>
+<circle cx="110.7" cy="137.8" r="4" fill="#47148c"/>
+<circle cx="131.7" cy="108.2" r="4" fill="#47148c"/>
+<circle cx="165.1" cy="77.7" r="4" fill="#47148c"/>
+<circle cx="192.8" cy="59.5" r="4" fill="#47148c"/>
+<circle cx="219.5" cy="51.0" r="4" fill="#47148c"/>
+<circle cx="245.3" cy="63.4" r="4" fill="#47148c"/>
+<circle cx="275.8" cy="95.8" r="4" fill="#47148c"/>
+<circle cx="303.5" cy="148.3" r="4" fill="#47148c"/>
+<circle cx="331.2" cy="217.0" r="4" fill="#47148c"/>
+</svg>

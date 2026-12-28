@@ -6,11 +6,24 @@ import type { Level } from './roadmaps';
 export type Subject = 'math' | 'english';
 export type Question = {
   id: number;
-  content: { text: string | null; image: string | null };
+  content: {
+    text: string | null;
+    image: string | null;
+    underline?: string;
+    table?: { title: string; headers: string[]; rows: string[][] };
+  };
   question: string;
   options: Record<string, string> | null;
 };
-export type Result = { subject: Subject; score: number; level: Level; finished: string };
+type Tally = { total: number; correct: number; blank: number };
+export type Result = {
+  subject: Subject;
+  online: boolean;
+  breakdown?: { first: Tally; second: Tally; topics: Record<string, Tally> };
+  score: number | null;
+  level: Level;
+  finished: string;
+};
 export type Review = Result & {
   id: number;
   answers: Record<number, string>;

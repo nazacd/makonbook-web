@@ -101,7 +101,7 @@ function Questions({history}:{history:Review[]}) {
   const [matches, setMatches] = useState<string[]>([]);
   const [graduation, setGraduation] = useState<Answers['graduation'] | null>(null);
   const [dates, setDates] = useState<string[] | null>(null); // [] = not decided
-  const [current, setCurrent] = useState<Current>(tested?{kind:'sections',math:mathCheck?.score??500,rw:englishCheck?.score??500}:{ kind: 'total', total: 1000 });
+  const [current, setCurrent] = useState<Current>(tested?{kind:'sections',math:mathCheck?mathCheck.score??400:500,rw:englishCheck?englishCheck.score??400:500}:{ kind: 'total', total: 1000 });
   const [target, setTarget] = useState<{ math: number; rw: number } | null>(null);
   const [focus, setFocus] = useState<Answers['focus'] | null>(null);
   const [days, setDays] = useState<Answers['schedule']['days']>(['mon', 'wed', 'fri']);
@@ -338,6 +338,7 @@ function Questions({history}:{history:Review[]}) {
                     <p className="mt-1.5 text-[12.5px] font-semibold text-[#7fe3d4]">{current.kind === 'total' ? `Your road starts at ${LEVEL_LABEL[levelFor(current.total / 2)]}` : 'No score yet'}</p>
                   </ScoreArc>
                 )}
+                {(mathCheck?.score===null||englishCheck?.score===null)&&<p className="mb-4 text-sm">Your result was below 500. Adjust the example score of 400 to your own estimate. Your starting level remains Foundation.</p>}
                 {tested && !(mathCheck && englishCheck) && <p className="mb-4 text-sm">The untested section starts at 500 as an example. Adjust it to your own estimate.</p>}
                 {current.kind === 'sections' && (
                   <>
@@ -349,7 +350,7 @@ function Questions({history}:{history:Review[]}) {
                         ] as const
                       ).map(([k, label]) => (
                         <div key={k}>
-                          {(k==='math'?mathCheck:englishCheck)?<div className="flex min-h-32 flex-col items-center justify-center rounded-2xl bg-white/10">
+                          {(k==='math'?mathCheck:englishCheck)?.score!=null?<div className="flex min-h-32 flex-col items-center justify-center rounded-2xl bg-white/10">
                             <span className="text-sm">Level Check</span><b className="text-3xl">{current[k]}</b>
                           </div>:<ScoreArc label={`${label} today`} min={200} max={800} value={current[k]} tone="today" onChange={(v) => setCurrent({ ...current, [k]: v })}>
                             <p className="text-[26px] font-bold leading-none tabular">{current[k]}</p>

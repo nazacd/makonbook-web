@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 320" font-family="Arial,sans-serif" fill="#171329">
+<title>Coordinate plane</title>
+<path d="M31.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M43.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M55.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M67.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M79.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M91.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M103.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M115.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M127.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M139.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M151.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 290.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M163.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 278.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M175.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 266.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M187.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 254.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M199.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 242.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M211.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 230.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M223.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 218.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M235.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 206.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M247.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 194.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M259.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 182.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M271.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 170.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M283.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 158.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M295.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 146.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M307.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 134.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M319.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 122.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M331.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 110.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M343.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 98.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M355.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 86.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M367.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 74.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M379.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 62.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M391.0 20V293" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M20 50.0H420" stroke="#cac9d6" stroke-width="1.15" stroke-linejoin="round" fill="none"/>
+<path d="M403.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 38.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M415.0 20V293" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M20 26.0H420" stroke="#cac9d6" stroke-width="0.65" stroke-linejoin="round" fill="none"/>
+<path d="M18 242H424l-8 -4m8 4-8 4M199 296V15l-4 8m4-8 4 8" stroke="#171329" stroke-width="1.7" stroke-linejoin="round" fill="none"/>
+<text x="431" y="247" text-anchor="middle" font-size="15" >x</text>
+<text x="212" y="17" text-anchor="middle" font-size="15" >y</text>
+<text x="55" y="261" text-anchor="middle" font-size="15" >-6</text>
+<text x="103" y="261" text-anchor="middle" font-size="15" >-4</text>
+<text x="151" y="261" text-anchor="middle" font-size="15" >-2</text>
+<text x="193" y="261" text-anchor="end" font-size="15" >0</text>
+<text x="247" y="261" text-anchor="middle" font-size="15" >2</text>
+<text x="193" y="199" text-anchor="end" font-size="15" >2</text>
+<text x="295" y="261" text-anchor="middle" font-size="15" >4</text>
+<text x="193" y="151" text-anchor="end" font-size="15" >4</text>
+<text x="343" y="261" text-anchor="middle" font-size="15" >6</text>
+<text x="193" y="103" text-anchor="end" font-size="15" >6</text>
+<text x="391" y="261" text-anchor="middle" font-size="15" >8</text>
+<text x="193" y="55" text-anchor="end" font-size="15" >8</text>
+<path d="M320.5 293L184.0 20" stroke="#47148c" stroke-width="3" stroke-linejoin="round" fill="none"/>
+</svg>

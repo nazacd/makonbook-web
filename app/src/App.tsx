@@ -138,6 +138,7 @@ export function App() {
             <Suspense fallback={<PageLoading full />}>
             <Routes>
                 <Route path="/level-check/:subject?" element={<LevelCheck />} />
+                <Route path="/online-level-check" element={<LevelCheck />} />
               {/* Signed in or not: a forgotten password, or a first one after signing up with Google. */}
               <Route path="/reset-password" element={<ResetPassword />} />
               {/* Signing in with Telegram, or (signed in) proving the number with it. */}

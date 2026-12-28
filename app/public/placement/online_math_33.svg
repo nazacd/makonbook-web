@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 215" font-family="Arial,sans-serif" fill="#171329">
+<title>A ray forming two adjacent angles on a straight line</title>
+<path d="M12 152H428M223 152L370 19" stroke="#171329" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+<circle cx="223" cy="152" r="4" fill="#47148c"/>
+<text x="195" y="123" text-anchor="middle" font-size="23" >a°</text>
+<text x="301" y="136" text-anchor="middle" font-size="23" >b°</text>
+<text x="220" y="198" text-anchor="middle" font-size="15" >Note: Figure not drawn to scale.</text>
+</svg>

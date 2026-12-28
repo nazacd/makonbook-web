@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { usePlacement, returnKey } from '@/api/placement';
 import { LEVEL_LABEL } from '@/api/roadmaps';
 import { Rich } from './lesson/Math';
-import { Prompt } from '@/screens/LevelCheck';
+import { Prompt } from '@/screens/PlacementRun';
 
 export function PlacementHistory() {
   const history = usePlacement();
@@ -22,8 +22,12 @@ export function PlacementHistory() {
       {history.data.map((a) => (
         <details key={a.id} className="border-t border-line py-3">
           <summary className="cursor-pointer font-bold">
-            <span className="capitalize">{a.subject}</span> · {a.score}/800 · {LEVEL_LABEL[a.level]} ·{' '}
-            {new Date(a.finished).toLocaleDateString()} · {a.missed.length} to review
+            <span className="capitalize">
+              {a.online ? 'Online ' : ''}
+              {a.subject}
+            </span>{' '}
+            · {a.score === null ? 'Below 500' : a.score + '/800'} · {LEVEL_LABEL[a.level]} · {new Date(a.finished).toLocaleDateString()} ·{' '}
+            {a.missed.length} to review
           </summary>
           {a.missed.map((q) => (
             <details key={q.id} className="mt-3 rounded-xl bg-surface-2 p-4">
@@ -39,7 +43,7 @@ export function PlacementHistory() {
                 </div>
               ))}
               <p className="my-3 font-bold">Correct answer: {q.correct}</p>
-              <Rich text={q.explanation} />
+              {q.explanation && <Rich text={q.explanation} />}
             </details>
           ))}
         </details>

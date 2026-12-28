@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 390" font-family="Arial,sans-serif" fill="#171329">
+<title>Mean adhesion strength</title>
+<text x="220" y="23" text-anchor="middle" font-size="17" >Mean Adhesion Strength of Graphite and</text>
+<text x="220" y="45" text-anchor="middle" font-size="17" >Acrylamide Gel, at Varying Voltages</text>
+<path d="M70 290H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="295" text-anchor="end" font-size="15" >0</text>
+<path d="M70 266H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="271" text-anchor="end" font-size="15" >5</text>
+<path d="M70 242H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="247" text-anchor="end" font-size="15" >10</text>
+<path d="M70 218H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="223" text-anchor="end" font-size="15" >15</text>
+<path d="M70 194H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="199" text-anchor="end" font-size="15" >20</text>
+<path d="M70 170H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="175" text-anchor="end" font-size="15" >25</text>
+<path d="M70 146H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="151" text-anchor="end" font-size="15" >30</text>
+<path d="M70 122H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="127" text-anchor="end" font-size="15" >35</text>
+<path d="M70 98H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="103" text-anchor="end" font-size="15" >40</text>
+<path d="M70 74H410" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="57" y="79" text-anchor="end" font-size="15" >45</text>
+<path d="M102 74V290" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="102" y="311" text-anchor="middle" font-size="15" >0</text>
+<path d="M192 74V290" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="192" y="311" text-anchor="middle" font-size="15" >1</text>
+<path d="M282 74V290" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="282" y="311" text-anchor="middle" font-size="15" >2</text>
+<path d="M372 74V290" stroke="#cac9d6" stroke-width="1" stroke-linejoin="round" fill="none"/>
+<text x="372" y="311" text-anchor="middle" font-size="15" >3</text>
+<path d="M70 72V290H410" stroke="#171329" stroke-width="1.7" stroke-linejoin="round" fill="none"/>
+<path d="M102 254H192L282 218L372 98" stroke="#47148c" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<text x="240" y="338" text-anchor="middle" font-size="16" >Voltage (V)</text>
+<text x="0" y="0" text-anchor="middle" font-size="16" transform="translate(18 182) rotate(-90)">Adhesion Strength (kPa)</text>
+<text x="249" y="372" text-anchor="middle" font-size="15" >graphite – AAm pair</text>
+<path d="M117 367H159" stroke="#47148c" stroke-width="3" stroke-linejoin="round" fill="none"/>
+<path d="M102 247l7 12h-14Z" stroke="#47148c" stroke-width="1" stroke-linejoin="round" fill="#47148c"/>
+<path d="M192 247l7 12h-14Z" stroke="#47148c" stroke-width="1" stroke-linejoin="round" fill="#47148c"/>
+<path d="M282 211l7 12h-14Z" stroke="#47148c" stroke-width="1" stroke-linejoin="round" fill="#47148c"/>
+<path d="M372 91l7 12h-14Z" stroke="#47148c" stroke-width="1" stroke-linejoin="round" fill="#47148c"/>
+<path d="M138 360l7 12h-14Z" stroke="#47148c" stroke-width="1" stroke-linejoin="round" fill="#47148c"/>
+</svg>
