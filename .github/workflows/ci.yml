@@ -46,6 +46,12 @@ jobs:
           curl -fsSI -H 'Host: makonbook.uz' http://localhost:8080/ | tee /dev/stderr | grep -qi '^content-security-policy:'
           curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/ | grep -q '<html lang="en"'
           curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/uz/ | grep -q '<html lang="uz"'
+          # Unknown addresses go home (in their language), built files keep a 404, and
+          # redirects are relative (no http://…:8080).
+          curl -sSI -H 'Host: makonbook.uz' http://localhost:8080/urine | tr -d '\r' | grep -qx 'Location: /'
+          curl -sSI -H 'Host: makonbook.uz' http://localhost:8080/uz/urine | tr -d '\r' | grep -qx 'Location: /uz/'
+          curl -sSI -H 'Host: makonbook.uz' http://localhost:8080/uz | tr -d '\r' | grep -qx 'Location: /uz/'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: makonbook.uz' http://localhost:8080/assets/missing.js)" = 404
           curl -fsS -H 'Host: makonbook.uz' http://localhost:8080/ru/ | grep -q '<html lang="ru"'
           curl -fsS -H 'Host: makonbook.uz' -o /dev/null -w '%{http_code}\n' http://localhost:8080/og.jpg | grep -q 200
           curl -fsS -H 'Host: makonbook.uz' -o /dev/null -w '%{http_code}\n' http://localhost:8080/hero/study-loop.mp4 | grep -q 200

@@ -158,7 +158,11 @@ export function PlacementRun({
     run.subject === 'english' ? 'Reading and Writing' : hasNext ? 'Math · No calculator' : calculator ? 'Math · Calculator' : 'Math';
   const blank = questions.filter((item) => !answers[item.id]?.trim());
   const marked = questions.filter((item) => flags[item.id]);
-  const split = !!(q.content.image || q.content.text || q.content.table);
+  // A question's own material (text, a figure, a table). Reading and Writing
+  // sets it beside the question (above it on phones); Math, as in Bluebook, is
+  // one column with nothing above the question's bar: the material under it.
+  const material = !!(q.content.image || q.content.text || q.content.table);
+  const split = run.subject === 'english' && material;
   const go = (i: number) => {
     update({ ...run, index: i });
     setReview(false);
@@ -307,6 +311,11 @@ export function PlacementRun({
                   Mark for Review
                 </button>
               </div>
+              {material && !split && (
+                <div className="mb-5 text-[17px]">
+                  <Passage q={q} />
+                </div>
+              )}
               <div className="mb-6 whitespace-pre-line text-[17px] font-semibold leading-7">
                 <Rich text={q.question} />
               </div>

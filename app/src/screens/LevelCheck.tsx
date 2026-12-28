@@ -11,6 +11,12 @@ import { useTitle } from '@/lib/title';
 const primary = 'rounded-full bg-primary text-on-primary px-6 py-3 font-bold disabled:opacity-50';
 const field = 'block w-full mt-1 rounded-xl bg-surface border border-line-strong p-3 text-ink';
 type Section = Pick<Attempt, 'questions' | 'calculator' | 'total' | 'hasNext'> & { remaining: number };
+// The online page also offers the full test: Reading and Writing, then Math,
+// as in the SAT. They are two checks to the API, one after the other with the
+// same details; `done` keeps the finished ones until the last is over.
+type Choice = Subject | 'full';
+type Part = { subject: Subject; ticket: string; result: Result };
+type Full = { values: Record<string, string>; done: Part[] };
 function Report({ data }: { data: NonNullable<Result['breakdown']> }) {
   const { first, second, topics } = data;
   const correct = first.correct + second.correct,
@@ -53,9 +59,17 @@ function Report({ data }: { data: NonNullable<Result['breakdown']> }) {
 const topics = {
   math: { title: 'Math', skills: 'Algebra, problem solving, geometry and trigonometry' },
   english: { title: 'English', skills: 'Reading comprehension, vocabulary, grammar and editing' },
+  full: { title: 'Full test', skills: 'English first, then Math, as in the real SAT: an estimated score out of 1600' },
 };
 
-function Artwork({ subject }: { subject: Subject }) {
+function Artwork({ subject }: { subject: Choice }) {
+  if (subject === 'full')
+    return (
+      <div className="grid grid-cols-2">
+        <Artwork subject="english" />
+        <Artwork subject="math" />
+      </div>
+    );
   return (
     <img
       alt=""
@@ -67,37 +81,43 @@ function Artwork({ subject }: { subject: Subject }) {
   );
 }
 
-function Details({ subject }: { subject?: Subject }) {
+function Details({ subject }: { subject?: Choice }) {
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-bold text-ink-2">
       <span className="inline-flex items-center gap-2">
         <ListChecks size={18} aria-hidden />
-        {subject === 'math' ? 38 : subject === 'english' ? 27 : 50} questions
+        {subject === 'math' ? 38 : subject === 'english' ? 27 : subject === 'full' ? 65 : 50} questions
       </span>
       <span className="inline-flex items-center gap-2">
         <Clock3 size={17} aria-hidden />
-        {subject === 'english' ? 32 : 60} minutes
+        {subject === 'english' ? 32 : subject === 'full' ? 92 : 60} minutes
       </span>
     </div>
   );
 }
 
 function SubjectPicker({ online }: { online: boolean }) {
+  const choices: Choice[] = online ? ['math', 'english', 'full'] : ['math', 'english'];
   return (
     <section className="mx-auto max-w-5xl px-5 py-6 sm:py-14">
       <div className="flex flex-col items-center gap-3 text-center sm:gap-4">
         <h1 className="text-[clamp(1.65rem,8vw,2.25rem)] font-extrabold tracking-tight sm:text-5xl">Choose your subject</h1>
         <p className="max-w-lg text-base text-ink-2 sm:text-lg">
-          Take one section to get your estimated SAT score out of 800 and a recommended starting level.
+          {online
+            ? 'Take one section for an estimated SAT score out of 800, or the full test for both, and a recommended starting level.'
+            : 'Take one section to get your estimated SAT score out of 800 and a recommended starting level.'}
         </p>
         {!online && <Details />}
       </div>
       <div className="mx-auto mt-5 grid max-w-4xl gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-7">
-        {(['math', 'english'] as const).map((id) => (
+        {choices.map((id) => (
           <Link
             key={id}
             to={'?topic=' + id}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:border-accent hover:shadow-md"
+            className={
+              'group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:border-accent hover:shadow-md' +
+              (id === 'full' ? ' sm:col-span-2' : '')
+            }
           >
             <div className="w-full overflow-hidden">
               <div className="motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105 max-sm:[&_img]:h-24">
@@ -136,10 +156,13 @@ export function LevelCheck() {
 function CheckSession({ direct, online }: { direct: Subject | null; online: boolean }) {
   const [params, setParams] = useSearchParams();
   const topic = params.get('topic');
-  const selected = direct ?? (topic === 'math' || topic === 'english' ? topic : null);
+  const picked: Choice | null = topic === 'math' || topic === 'english' ? topic : online && topic === 'full' ? 'full' : null;
+  const selected = direct ?? picked;
   const qr = !!direct;
   const key = 'placement.run.' + (online ? 'online' : (direct ?? 'website'));
   const [run, setRun] = useState<Attempt | null>(() => JSON.parse(sessionStorage.getItem(key) ?? 'null'));
+  const fullKey = key + '.full';
+  const [full, setFull] = useState<Full | null>(() => JSON.parse(sessionStorage.getItem(fullKey) ?? 'null'));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -150,6 +173,10 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
     if (run) sessionStorage.setItem(key, JSON.stringify(run));
     else sessionStorage.removeItem(key);
   }, [run, key]);
+  useEffect(() => {
+    if (full) sessionStorage.setItem(fullKey, JSON.stringify(full));
+    else sessionStorage.removeItem(fullKey);
+  }, [full, fullKey]);
   const active = !!run && !run.result;
   useEffect(() => {
     if (!active) return;
@@ -199,6 +226,36 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
       return () => clearTimeout(id);
     }
   }, [active, seconds, finish, problem, busy, run]);
+  const begin = async (subject: Subject, values: Record<string, string>) => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const data = await request<Section & { ticket: string }>('/placement/start', { ...values, subject, qr, online });
+      window.scrollTo(0, 0);
+      setNow(Date.now());
+      setRun({ ...data, subject, answers: {}, deadline: Date.now() + data.remaining, index: 0 });
+      return true;
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Please try again.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  // A full test between its two parts: English is done, Math is next.
+  const between = !!full && !!run?.result && run.subject === 'english';
+  const parts: Part[] = full && run?.result && run.subject === 'math' ? [...full.done, { subject: 'math', ticket: run.ticket, result: run.result }] : [];
+  const nextPart = async () => {
+    if (!full || !run?.result) return;
+    const done = full.done.some((d) => d.ticket === run.ticket) ? full.done : [...full.done, { subject: run.subject, ticket: run.ticket, result: run.result }];
+    setFull({ ...full, done });
+    await begin('math', full.values);
+  };
+  const startOver = () => {
+    setRun(null);
+    setFull(null);
+    if (!qr) setParams({}, { replace: true });
+  };
   if (run && !run.result)
     return (
       <PlacementRun
@@ -237,24 +294,10 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (busy) return;
-                const values = Object.fromEntries(new FormData(e.currentTarget));
-                setBusy(true);
-                setProblem('');
-                try {
-                  const data = await request<Section & { ticket: string }>('/placement/start', {
-                    ...values,
-                    subject: selected,
-                    qr,
-                    online,
-                  });
-                  window.scrollTo(0, 0);
-                  setNow(Date.now());
-                  setRun({ ...data, subject: selected, answers: {}, deadline: Date.now() + data.remaining, index: 0 });
-                } catch (e) {
-                  setProblem(e instanceof Error ? e.message : 'Please try again.');
-                } finally {
-                  setBusy(false);
-                }
+                const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]));
+                if (selected !== 'full') return void (await begin(selected, values));
+                setFull({ values, done: [] });
+                if (!(await begin('english', values))) setFull(null);
               }}
             >
               <section>
@@ -270,10 +313,17 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
                 <div className={qr ? 'mb-5 overflow-hidden rounded-2xl' : 'mb-5 hidden overflow-hidden rounded-2xl sm:block'}>
                   <Artwork subject={selected} />
                 </div>
-                <h1 className="mb-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{topics[selected].title} Level Check</h1>
+                <h1 className="mb-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+                  {selected === 'full' ? 'Full Level Check' : topics[selected].title + ' Level Check'}
+                </h1>
                 <Details subject={online ? selected : undefined} />
                 <p className="mt-4 text-sm leading-relaxed text-ink-2 sm:text-base">
                   Keep this tab open. The test submits automatically when time runs out.
+                  {selected === 'full' && (
+                    <span className="mt-2 block font-semibold">
+                      English first, 27 questions in 32 minutes. Then Math, 38 questions in 60 minutes, started when you are ready.
+                    </span>
+                  )}
                   {selected === 'math' && (
                     <span className="mt-2 block font-semibold">
                       Part 1 · {online ? 28 : 38} questions without a calculator.
@@ -323,6 +373,27 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
                 </button>
               </div>
             </form>
+          ) : between ? (
+            <div className="space-y-6">
+              <h1 className="text-2xl font-bold">English is done</h1>
+              <p className="text-ink-2">
+                Next is Math: 38 questions in 60 minutes, part 1 without a calculator and part 2 with Desmos. Its timer starts when you press
+                Start Math. Your scores come at the end.
+              </p>
+              <button className={primary} disabled={busy} onClick={() => void nextPart()}>
+                {busy ? 'Preparing…' : 'Start Math'}
+              </button>
+            </div>
+          ) : parts.length ? (
+            <FullResult
+              parts={parts}
+              onSave={() => {
+                sessionStorage.setItem(pendingKey, parts.map((p) => p.ticket).join(' '));
+                sessionStorage.removeItem(key);
+                sessionStorage.removeItem(fullKey);
+              }}
+              onStartOver={startOver}
+            />
           ) : (
             run?.result && (
               <div className="space-y-6">
@@ -347,13 +418,7 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
                 >
                   Save and go to Training Hall →
                 </Link>
-                <button
-                  className="block underline"
-                  onClick={() => {
-                    setRun(null);
-                    if (!qr) setParams({}, { replace: true });
-                  }}
-                >
+                <button className="block underline" onClick={startOver}>
                   Start over without saving
                 </button>
               </div>
@@ -362,5 +427,47 @@ function CheckSession({ direct, online }: { direct: Subject | null; online: bool
         </div>
       )}
     </main>
+  );
+}
+
+// The full test's end: the total out of 1600 when both sections have a score,
+// then each section's level, score and breakdown.
+function FullResult({ parts, onSave, onStartOver }: { parts: Part[]; onSave: () => void; onStartOver: () => void }) {
+  const scores = parts.map((p) => p.result.score);
+  const total = scores.every((s) => s !== null) ? scores.reduce<number>((a, s) => a + (s ?? 0), 0) : null;
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Full Level Check</h1>
+      <div className="rounded-card bg-primary p-8 text-on-primary">
+        <p>Estimated SAT score</p>
+        <h2 className="my-3 text-5xl font-bold">{total === null ? 'See each section' : total + ' / 1600'}</h2>
+        <p className="text-xl">
+          {parts.map((p, i) => (
+            <span key={p.ticket} className="block sm:inline">
+              {i > 0 && <span className="hidden sm:inline">, </span>}
+              {topics[p.subject].title} <b>{p.result.score === null ? 'below 500' : p.result.score}</b>
+            </span>
+          ))}
+        </p>
+      </div>
+      <p>This placement estimate is based on your answers. It is not an official SAT score.</p>
+      {parts.map((p) => (
+        <section key={p.ticket} className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-7">
+          <h2 className="text-xl font-bold">{topics[p.subject].title}</h2>
+          <p>
+            Recommended starting level <b>{LEVEL_LABEL[p.result.level]}</b>, estimated section score{' '}
+            <b>{p.result.score === null ? 'below 500' : p.result.score + ' / 800'}</b>
+          </p>
+          {p.result.breakdown && <Report data={p.result.breakdown} />}
+        </section>
+      ))}
+      <p>Continue with your student account to save both attempts and review missed questions in the Training Hall.</p>
+      <Link className={'inline-block ' + primary} to="/training-hall" onClick={onSave}>
+        Save and go to Training Hall →
+      </Link>
+      <button className="block underline" onClick={onStartOver}>
+        Start over without saving
+      </button>
+    </div>
   );
 }

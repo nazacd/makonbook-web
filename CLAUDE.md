@@ -864,7 +864,10 @@ reads `GET /v1/universities` on the same origin and uses the app's Natural
 Earth mask. The edge forwards requests to the API. Set MB_API for Vite or
 run the mock. Signup accepts university and target query parameters as
 editable onboarding defaults via `app/src/lib/landingGoal.ts`. Keep the
-landing CSP in sync with docker/nginx.conf (check:csp).
+landing CSP in sync with docker/nginx.conf (check:csp). An address the landing
+doesn't have redirects (302) to its home page, `/uz/` or `/ru/` by its path;
+`/assets/` and `/vendor/` keep a 404, and redirects are relative
+(`absolute_redirect off`: behind the edge an absolute one named port 8080).
 
 `app/mock/api.cjs` is a fictional API for working without the real one (its
 header comment says how; competitions in `mock/competitions.cjs`, one of them two minutes long to watch the clock run out): the password is `demo-pass` unless
