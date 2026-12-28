@@ -20,10 +20,19 @@ export function StudentEntry({ me }: { me: Profile }) {
   const [dismissed, setDismissed] = useState(false);
   const due = me.onboarded === false;
   const goals = useGoals(enrolled && due);
-  const ticket = sessionStorage.getItem(pendingKey);
+  // One ticket, or two from the online full test (space-separated hex).
+  const tickets = (sessionStorage.getItem(pendingKey) ?? '').split(' ').filter(Boolean);
   const back = sessionStorage.getItem(returnKey) === String(me.id);
   const claim = useMutation({
-    mutationFn: (key: string) => request('/me/placement/claim', { ticket: key }),
+    mutationFn: async (keys: string[]) => {
+      for (const key of keys) {
+        await request('/me/placement/claim', { ticket: key });
+        // Kept one by one, so trying again after a failure sends only what is left.
+        const left = (sessionStorage.getItem(pendingKey) ?? '').split(' ').filter((t) => t && t !== key);
+        if (left.length) sessionStorage.setItem(pendingKey, left.join(' '));
+        else sessionStorage.removeItem(pendingKey);
+      }
+    },
     onSuccess: () => {
       sessionStorage.removeItem(pendingKey);
       sessionStorage.setItem(returnKey, String(me.id));
@@ -31,15 +40,15 @@ export function StudentEntry({ me }: { me: Profile }) {
       navigate(due && !enrolled ? '/onboarding' : '/training-hall', { replace: true });
     },
   });
-  if (ticket)
+  if (tickets.length)
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">
-        <h1 className="text-3xl font-bold">Save your Level Check</h1>
+        <h1 className="text-3xl font-bold">{tickets.length > 1 ? 'Save your Level Checks' : 'Save your Level Check'}</h1>
         <p>
-          Save this result to {me.first_name} {me.last_name} and practice your missed questions.
+          Save {tickets.length > 1 ? 'these results' : 'this result'} to {me.first_name} {me.last_name} and practice your missed questions.
         </p>
         {claim.isError && <p role="alert">{claim.error.message}</p>}
-        <Button label="Save to my account" loading={claim.isPending} onClick={() => claim.mutate(ticket)} />
+        <Button label="Save to my account" loading={claim.isPending} onClick={() => claim.mutate(tickets)} />
         <Button label="Use another account" variant="plain" onClick={() => void signOut()} />
         <Button
           label="Continue without saving"
