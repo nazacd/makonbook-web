@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 194" fill="none">
+  <g stroke="#cc893f" opacity=".26"><path d="M0 35h460M0 66h460M0 97h460M0 128h460M0 159h460M66 0v194M70 0v194"/></g>
+  <g fill="#b45531" font-family="Georgia,serif" font-style="italic">
+    <text x="39" y="89" font-size="82">“</text><text x="364" y="173" font-size="82">”</text>
+  </g>
+  <g transform="rotate(-6 230 97)" stroke="#42205d" stroke-width="2.8" stroke-linejoin="round">
+    <path d="M107 41q58-12 123 11 70-23 123-11v127q-74-8-113 8h-20q-50-16-113-8z" fill="#51288b"/>
+    <path d="M115 35q56-8 115 17 64-24 115-17v124q-65-5-115 11-62-19-115-11z" fill="#f1c89f"/>
+    <path d="M123 24q66-3 107 28 40-30 107-28v123q-66-2-107 23-43-25-107-23z" fill="#fffbec"/>
+    <path d="M230 52v118" stroke-width="2"/>
+    <path d="M245 58q27-16 72-17M245 70q27-16 72-17M245 82q27-16 72-17M245 94q27-16 72-17M245 106q27-16 72-17M245 118q27-16 72-17M245 130q17-10 49-14M140 112q39 0 73 17M140 124q28 0 49 7" stroke-width="2" stroke="#927784"/>
+    <path d="M247 78q25-14 69-16" stroke="#ffb71d" stroke-width="10" opacity=".55"/>
+    <path d="M294 30v57l11-10 10 6V25z" fill="#e76d43" stroke-width="2"/>
+    <text transform="translate(137 88) skewY(11)" font-family="Georgia,serif" font-size="49" fill="#482073" stroke="none">Aa</text>
+  </g>
+</svg>
