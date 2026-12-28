@@ -1,26 +1,19 @@
 import { useAuth } from '@/auth/session';
 import { AuthCard } from '@/components/brand/AuthCard';
 import { Button } from '@/components/Button';
-import { PhoneCode } from '@/components/accounts/PhoneCode';
-import { useTitle } from '@/lib/title';
-import { useMe } from '@/api/queries';
 import { PasswordForm } from '@/components/PasswordForm';
+import { useTitle } from '@/lib/title';
 
+// The only screen while the temporary password is in use: a new password,
+// twice, and nothing else (no SMS code, no temporary password again). Saving
+// clears must_change_password and RequireAuth moves on to the dashboard. Never
+// a dead end: someone on the wrong account can sign out.
 export function ChoosePassword() {
-  useTitle('Verify your phone');
-  const { signOut, adopt } = useAuth();
-  const phone = useMe().data?.phone;
+  useTitle('Choose a password');
+  const { signOut } = useAuth();
   return (
-    <AuthCard
-      title="Verify your phone"
-      subtitle="Confirm the phone number on your school account. You can keep your temporary password."
-      aside={<Button label="Not you? Sign out" variant="plain" onClick={() => void signOut()} />}
-    >
-      <PhoneCode purpose="verify" loginPhone={phone ?? ''} onSignedIn={adopt} />
-      <details className="mt-5">
-        <summary className="cursor-pointer text-sm font-bold">Prefer to set a password?</summary>
-        <PasswordForm forced />
-      </details>
+    <AuthCard title="Choose a password" subtitle="Your first password was temporary. Pick one only you know." aside={<Button label="Not you? Sign out" variant="plain" onClick={() => void signOut()} />}>
+      <PasswordForm forced />
     </AuthCard>
   );
 }
